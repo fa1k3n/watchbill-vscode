@@ -2,7 +2,7 @@
 
 These pictures are the extension as it is meant to look, agreed on 2026-11-28. They are a target, not a promise: what is built may differ, and each difference is written into its issue.
 
-- Every figure on them comes from `wb`: `wb status --format json` (fa1k3n/watchbill#378), `wb doctor` and `wb check --format json` (#379), `wb log --format json` (#380), `wb start -n --format json` (#381), and the estimates of #360. The resources come from a design not yet decided (#382).
+- Every figure on them comes from `wb`: `wb status --format json` (fa1k3n/watchbill#378), `wb doctor` and `wb check --format json` (fa1k3n/watchbill#379), `wb log --format json` (fa1k3n/watchbill#380), `wb start -n --format json` (fa1k3n/watchbill#381), `wb answer --show --format json` (fa1k3n/watchbill#383), and the estimates of fa1k3n/watchbill#360. The resources come from a design not yet decided (fa1k3n/watchbill#382).
 - Every button types a `wb` command into the terminal. The extension decides nothing.
 - The jobs, runners, keys, times and figures on them are made up.
 
