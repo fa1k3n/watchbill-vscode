@@ -70,8 +70,8 @@ Every element of every picture, where it comes from in `wb`, the issue that buil
 | calm | Since this morning: rounds back, answers, merges | added up by the extension from `wb log --format json` of each job | — | no source for merges: `wb log` reads a job's ref, which no merge is on |
 | settings-checks | Each check: ok, warning, fault, and why | `wb doctor --format json` | fa1k3n/watchbill#379 | agreed |
 | settings-checks | The checks named: tools, runner, pin, signers, view, patterns, git, remote | not what `wb doctor` checks; reach, ports and the local runner are left out | #12, fa1k3n/watchbill#390 | differs: redrawn by #12 |
-| settings-runners | Each runner: where, model, reach, roles | nothing yet lists the runners and the roles each may run | — | no source |
-| settings-runners | Where: local or web | worked out from `uses` and `reach` | fa1k3n/watchbill#389 | agreed, once a source lists the runners |
+| settings-runners | Each runner: where, model, reach, roles | `wb doctor --format json`: every runner | fa1k3n/watchbill#424, fa1k3n/watchbill#379 | agreed |
+| settings-runners | Where: local or web | worked out from `uses` and `reach` | fa1k3n/watchbill#389 | agreed |
 | settings-runners | A change to a runner goes through a pull request | nothing: the organisation's file is on each machine | #12 | differs: redrawn by #12 |
 | settings-trust | The pinned revision; its files match the manifest; the installed wb is it | `wb check --format json`; `wb --version` | fa1k3n/watchbill#379 | agreed |
 | settings-trust | Compare with another revision | `wb compare` | — | agreed |
@@ -88,7 +88,7 @@ Every element of every picture, where it comes from in `wb`, the issue that buil
 | plan | A conflict, Resolve | the conflicts of the plan's file | fa1k3n/watchbill#401 | agreed |
 | plan | Edit the plan, Check, Accept | `wb plan edit`; `wb plan accept -n`; `wb accept` | fa1k3n/watchbill#401 | agreed |
 
-**No source, to be decided (4):** blocking: Checks red: the change's checks fail; calm: Since this morning: rounds back, answers, merges; settings-runners: Each runner: where, model, reach, roles; settings-trust: Signers: name, key, roles, added in. Each gets a `wb` issue or goes.
+**No source, to be decided (3):** blocking: the change's checks; calm: merges in Since this morning; settings-trust: the signers. Each gets a `wb` issue or goes.
 
 ## How the pictures are made
 
