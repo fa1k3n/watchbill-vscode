@@ -1,0 +1,36 @@
+# Every pull request and every push to main: the type check, the lints, the unit tests, and the .vsix built.
+# Issue #18.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: docker.io/library/node:22
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The packages, as the lockfile pins them, with no install scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: The type check and the build
+        run: npm run compile
+      - name: The lints
+        run: npm run lint
+      - name: The unit tests
+        run: npm test
+      - name: The .vsix can be made
+        run: npm run package
