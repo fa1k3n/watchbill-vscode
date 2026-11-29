@@ -24,11 +24,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # TEMPORARY, removed before this pull request is ready: the lockfile made again for @types/node 20, and printed.
-      - name: (temporary) make the lockfile and print it
-        run: |
-          npm install --ignore-scripts --no-audit --no-fund
-          echo '=====LOCK BEGIN'; cat package-lock.json; echo '=====LOCK END'
+      - name: The packages, as the lockfile pins them, with no install scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: The type check and the build
         run: npm run compile
       - name: The lints
