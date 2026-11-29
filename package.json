@@ -5,11 +5,22 @@
   "version": "0.0.0",
   "publisher": "fa1k3n",
   "license": "Apache-2.0",
-  "repository": { "type": "git", "url": "https://github.com/Fa1k3n/watchbill-vscode" },
-  "engines": { "vscode": "^1.95.0" },
-  "categories": ["Other"],
-  "extensionKind": ["workspace"],
-  "activationEvents": ["workspaceContains:.watchbill"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Fa1k3n/watchbill-vscode"
+  },
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "activationEvents": [
+    "workspaceContains:.watchbill"
+  ],
   "main": "./out/extension.js",
   "capabilities": {
     "untrustedWorkspaces": {
@@ -19,13 +30,17 @@
   },
   "contributes": {
     "commands": [
-      { "command": "watchbill.showVersion", "title": "Show the version of wb", "category": "Watchbill" }
+      {
+        "command": "watchbill.showVersion",
+        "title": "Show the version of wb",
+        "category": "Watchbill"
+      }
     ]
   },
   "scripts": {
     "compile": "tsc -p .",
     "lint": "eslint .",
-    "test": "node --test out/test/",
+    "test": "node --test \"out/test/**/*.test.js\"",
     "package": "vsce package --no-dependencies"
   },
   "devDependencies": {

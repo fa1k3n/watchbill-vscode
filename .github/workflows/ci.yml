@@ -24,15 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # TEMPORARY, removed before this pull request is ready: there is no package-lock.json yet, so it is made here
-      # and printed into the log, to be committed.
-      - name: (temporary) make the lockfile and print it
-        if: hashFiles('package-lock.json') == ''
-        run: |
-          npm install --ignore-scripts --no-audit --no-fund
-          echo '=====LOCK BEGIN'; cat package-lock.json; echo '=====LOCK END'
       - name: The packages, as the lockfile pins them, with no install scripts
-        if: hashFiles('package-lock.json') != ''
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: The type check and the build
         run: npm run compile
