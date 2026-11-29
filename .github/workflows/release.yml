@@ -54,4 +54,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes "The extension at $GITHUB_REF_NAME. Install with: code --install-extension watchbill-vscode-$GITHUB_REF_NAME.vsix" files/*
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
+            --notes "The extension at $GITHUB_REF_NAME. Install it with: code --install-extension watchbill-vscode-$GITHUB_REF_NAME.vsix" \
+            files/*
