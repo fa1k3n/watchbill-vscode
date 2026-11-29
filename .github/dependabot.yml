@@ -9,3 +9,14 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      # ESLint, its rules and typescript-eslint move together, or one is red until the other is in.
+      eslint:
+        patterns: ["eslint", "@eslint/*", "typescript-eslint"]
+    ignore:
+      # TypeScript's majors follow typescript-eslint, and Node's types follow the Node of VS Code's engine
+      # (package.json). A person raises them when those allow it.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
