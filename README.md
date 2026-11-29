@@ -55,6 +55,19 @@ code --install-extension watchbill-vscode-<version>.vsix
 
 It needs `wb` 0.13.0 or later on the machine where the repository is: on a remote machine, there (#14). Until 0.1.0, the extension shows nothing: it runs no `wb` command.
 
+## On a remote machine
+
+The extension is a workspace extension: VS Code runs it where the repository is, beside the `wb` installed there. Over Remote-SSH, in a dev container or in WSL, it runs on that machine, and its terminals are that machine's. What `wb` needs of a remote machine, and how signing works over SSH, is in `wb`'s README, "Working on a remote machine" (fa1k3n/watchbill).
+
+- **Installing it there.** Connected to the remote machine, run *Extensions: Install from VSIX…*: VS Code installs a workspace extension on the remote side. Installed only on your own machine, it does nothing in a remote window.
+- **Remote-SSH** to Enterprise Linux 9 or Fedora: `wb` and its views work as at any terminal of that machine. Start `tmux` in the terminal first, so a session goes on when the connection drops.
+- **A dev container** must allow user namespaces, or `wb` can make no view: `wb doctor` says so, and so does the extension. Rootless Podman allows them; Docker does with a profile that allows them.
+- **WSL** with a Fedora or Enterprise Linux 9 distribution: as Remote-SSH.
+- **A Flatpak VS Code** on your own machine cannot run `wb` in its terminal; a remote window is not affected, since the extension runs on the remote side.
+- **Workspace Trust** is asked of the remote folder too, and nothing runs until it is given.
+
+Which of these have been tried, and on what, is recorded in #14.
+
 ## Building
 
 ```sh
