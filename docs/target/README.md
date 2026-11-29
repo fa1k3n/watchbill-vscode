@@ -39,9 +39,10 @@ Every element of every picture, where it comes from in `wb`, the issue that buil
 | all | A job's row: badge of stage, title, what it waits for, for how long | `wb status --format json` | fa1k3n/watchbill#378 | agreed |
 | all | A running round's meter (34m/50m) | the estimate of a session | fa1k3n/watchbill#360 | agreed |
 | all | Status bar: who needs you, sessions running, pinned revision | `wb status --format json`; `wb check --format json` | fa1k3n/watchbill#378, fa1k3n/watchbill#379 | agreed |
-| main | Header: branch, change, commits not pushed | `wb status --format json` | fa1k3n/watchbill#378 | agreed; the change's checks go (2026-11-29) |
+| main, trust | Jobs not planned at the top of the sidebar, as `jobs.png` has it | `wb status`; `wb add -e`; `wb rm` | fa1k3n/watchbill#364 | agreed (2026-11-29, #13) |
+| main, trust | The job's page: branch, change, commits not pushed; no checks of the change | `wb status --format json` | fa1k3n/watchbill#378 | agreed; the change's checks go (2026-11-29) |
 | main | Waiting on you: the open question, Answer… | `wb answer --show --format json` | fa1k3n/watchbill#383 | agreed |
-| main | The stages of a job, with rounds | `wb status` and `wb log --format json` | fa1k3n/watchbill#378, fa1k3n/watchbill#380 | agreed; names change with fa1k3n/watchbill#406, and review and fix loop, so not a line |
+| main | The stages of a job, with rounds, under the roles' names: planned, accepted, tested, coded, reviewed, fixed | `wb status` and `wb log --format json` | fa1k3n/watchbill#378, fa1k3n/watchbill#380, fa1k3n/watchbill#406 | agreed; review and fix loop, so not a line |
 | main | A round's stamp: model, ran, runner, prompt, signed by, ended | `wb log --format json`; the end stamp | fa1k3n/watchbill#380, fa1k3n/watchbill#415 | agreed |
 | main | Prompt parts with their hashes, pinned | `wb prompt` (plumbing) and `wb log` | fa1k3n/watchbill#380 | agreed |
 | main | Asked and answered | `wb log --format json` | fa1k3n/watchbill#380 | agreed |
@@ -56,7 +57,7 @@ Every element of every picture, where it comes from in `wb`, the issue that buil
 | start | Session: none running; how the last round ended | `wb status --format json`; the end stamp | fa1k3n/watchbill#378, fa1k3n/watchbill#415 | agreed |
 | trust | The ref is as wb writes it; each commit, its kind, its signer and role, counts | `wb log --format json` | fa1k3n/watchbill#380 | agreed |
 | trust | Verify again | `wb log` run again | — | agreed |
-| trust | Check with git alone: `git log --show-signature` | nothing: git alone checks no role, and needs an allowed-signers file | #12 | differs: redrawn by #12 |
+| trust | Check without wb: an allowed-signers file made from `.watchbill/signers` (the `roles` option left out), then `ssh-keygen -Y verify` on each signature; git alone checks no role | the signatures `wb` checks itself (`ssh-keygen -Y find-principals`, `-Y verify`) | #12 | agreed (redrawn by #12, 2026-11-29) |
 | blocking | Your answers, your acceptance | `wb status --format json`; `wb answer --show --format json` | fa1k3n/watchbill#378, fa1k3n/watchbill#383 | agreed |
 | blocking | Not started: the rule table can move it, next role and runner | `wb start -n --format json` | fa1k3n/watchbill#381 | agreed |
 | blocking | Waiting for a resource, next in the queue, about 16 min | the queue of a local resource; a shared one's from the organisation's system | fa1k3n/watchbill#391, fa1k3n/watchbill#392 | provisional |
@@ -70,14 +71,22 @@ Every element of every picture, where it comes from in `wb`, the issue that buil
 | calm | Running, with meters | `wb status --format json`; the estimate | fa1k3n/watchbill#378, fa1k3n/watchbill#360 | agreed |
 | calm | Since this morning: rounds back, answers | added up by the extension from `wb log --format json` of each job | fa1k3n/watchbill#380 | agreed; merges go (2026-11-29) |
 | settings-checks | Each check: ok, warning, fault, and why | `wb doctor --format json` | fa1k3n/watchbill#379 | agreed |
-| settings-checks | The checks named: tools, runner, pin, signers, view, patterns, git, remote | not what `wb doctor` checks; reach, ports and the local runner are left out | #12, fa1k3n/watchbill#390 | differs: redrawn by #12 |
+| settings-checks | The checks named as `wb doctor` 0.12.0 prints them, in its order: bubblewrap, user namespaces, git, tools, organisation, default runner, binds, hooks, reach, needs, ports | `wb doctor --format json` | fa1k3n/watchbill#379 | agreed (redrawn by #12, 2026-11-29) |
+| settings-checks | Counts of ok, warning and fault; Run wb doctor | added up from `wb doctor --format json`; types `wb doctor` | fa1k3n/watchbill#379 | agreed |
+| settings-checks | One fault and one warning (here: `tools`, `needs`) | `wb doctor --format json`: the line of each check | fa1k3n/watchbill#379 | agreed |
+| settings-checks | The check `local runner`, dimmed and not counted | `wb doctor`: a fault where code is classed and no runner is local | fa1k3n/watchbill#390 | planned |
+| settings-checks | No check of pin, signers, patterns, remote or git version | not what `wb doctor` checks | #12 | goes (2026-11-29) |
 | settings-runners | Each runner: where, model, reach, roles | `wb doctor --format json`: every runner | fa1k3n/watchbill#424, fa1k3n/watchbill#379 | agreed |
 | settings-runners | Where: local or web | worked out from `uses` and `reach` | fa1k3n/watchbill#389 | agreed |
-| settings-runners | A change to a runner goes through a pull request | nothing: the organisation's file is on each machine | #12 | differs: redrawn by #12 |
+| settings-runners | A change to a runner is made in the organisation's file, `/etc/watchbill/organisation.yml`, laid out on each machine by the organisation's own means; the page is read only | README, "Confidentiality": `wb` reads the file from there and from nowhere else | #12 | agreed (redrawn by #12, 2026-11-29; the "pull request" words went) |
+| settings-runners | Which runner is yours, which is the default | `wb doctor --format json`: every runner | fa1k3n/watchbill#424 | agreed |
+| settings-runners | Reaches: each endpoint of the runner | `wb doctor --format json`: the endpoints it reaches | fa1k3n/watchbill#424 | agreed |
+| settings-runners | The note on Where and on Roles: a role the rule table gives no runner runs on the most restrictive | `wb doctor --format json`: the roles no runner may run | fa1k3n/watchbill#424 | agreed |
 | settings-trust | The pinned revision; its files match the manifest; the installed wb is it | `wb check --format json`; `wb --version` | fa1k3n/watchbill#379 | agreed |
 | settings-trust | Compare with another revision | `wb compare` | — | agreed |
 | settings-trust | Signers: name, key, roles, added in | — | — | goes (2026-11-29): the Trust tab of a job shows each commit's signer and role |
-| settings-trust | Check it without wb: `sha256sum -c`, `git log --show-signature` | the first holds; the second checks nothing alone | #12 | differs: redrawn by #12 |
+| settings-trust | Check it without wb: `sha256sum -c revision.sha256`; for the signatures an allowed-signers file made from `.watchbill/signers` and `ssh-keygen -Y verify`; git alone checks no role | the first holds as it is; the roles are `wb`'s | #12 | agreed (redrawn by #12, 2026-11-29) |
+| settings | Navigation: Setup, Checks (1 fault), Runners (3), Trust, Your settings | the extension alone; counts from `wb doctor --format json` | fa1k3n/watchbill#379 | agreed |
 | send | The box: what should be done, the excerpt, its source | the selection; `wb add --source` | fa1k3n/watchbill#364 | agreed |
 | send | The level wb will decide | `wb add -n` | fa1k3n/watchbill#422 | agreed, once fa1k3n/watchbill#422 is decided |
 | jobs | Jobs not planned: each with source, level, ✎, ✕; picked freely | `wb status`; `wb add -e`; `wb rm` | fa1k3n/watchbill#364 | agreed |
@@ -92,16 +101,22 @@ Every element of every picture, where it comes from in `wb`, the issue that buil
 
 ## How the pictures are made
 
-`send.png`, `jobs.png` and `plan.png` are drawn as HTML in [`src/`](src/): `kit.css` holds the look, and `build.py` writes each screen from one sidebar, so the screens agree. To change one, edit `build.py`, run it, and take each page at 1440 × 900:
+These pictures are drawn as HTML in [`src/`](src/): `send.png`, `jobs.png`, `plan.png`, `main.png`, `trust.png`, `settings-checks.png`, `settings-runners.png` and `settings-trust.png`. `kit.css` holds the look, and `build.py` writes each screen from one sidebar (or one settings shell), so the screens agree. To change one, edit `build.py`, run it, and take each page at 1440 × 900:
 
 ```sh
 cd docs/target/src && python3 build.py
 google-chrome --headless=new --hide-scrollbars --window-size=1440,900 --screenshot=../send.png "file://$PWD/send.html"
 ```
 
-The pictures of 2026-11-28 have no source yet. Each is drawn this way when it is next changed (#12).
+Any Chromium will do. One way is the one Playwright installs, `~/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome`, with the same flags. Never pass `--no-sandbox`.
+
+The other pictures of 2026-11-28 (`answer.png`, `start.png`, `blocking.png`, `resources.png`, `calm.png`) have no source yet. Each is drawn this way when it is next changed.
 
 ## Decisions
 
 - 2026-11-29: how work comes in (#13). Send to wb on any selection, which types `wb add --source` (fa1k3n/watchbill#364); Jobs not planned at the top of the sidebar, where the person picks freely which jobs go into a plan (fa1k3n/watchbill#365); a plan before acceptance with a ✕ on each job (`wb rm`) and on each row of its file (`wb plan edit --drop`, fa1k3n/watchbill#420), and the check (`wb plan accept -n`, fa1k3n/watchbill#401). The new pictures use the roles' new names (fa1k3n/watchbill#406): coder, not build.
 - 2026-11-29: three elements go, as they have no source in `wb` and little need of one (#11): the change's CI checks (CI shows them; they come back if a rule of `wb` uses them, fa1k3n/watchbill#403), merges in Since this morning, and the signers card of the trust settings (the Trust tab of a job shows each commit's signer). The runners come from `wb doctor` (fa1k3n/watchbill#424).
+- 2026-11-29: `settings-runners.png` redrawn (#12). A runner is changed in the organisation's file, `/etc/watchbill/organisation.yml`, which the organisation lays out on each machine by its own means; never "through a pull request". Where follows fa1k3n/watchbill#389 (local or web), and the runners are what `wb doctor` lists (fa1k3n/watchbill#424).
+- 2026-11-29: `trust.png` and `settings-trust.png` redrawn (#12). They no longer say that `git log --show-signature` alone checks the signatures: the check of roles is `wb`'s, or the `ssh-keygen -Y verify` steps against a file made from `.watchbill/signers`. The signers card goes (#11). The change's checks leave the header of the job's page (#11).
+- 2026-11-29: `settings-checks.png` redrawn (#12) with exactly the checks `wb doctor` prints today, in its order and under its names, and the planned check `local runner` (fa1k3n/watchbill#390), dimmed. No check of pin, signers, patterns, remote or git version.
+- 2026-11-29: `main.png` drawn whole from the HTML kit (#12, #13), with Jobs not planned at the top of the sidebar as `jobs.png` has it, and `trust.png` with it. The roles carry their new names (fa1k3n/watchbill#406).
