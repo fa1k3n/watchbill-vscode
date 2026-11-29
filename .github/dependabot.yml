@@ -20,3 +20,6 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # The types of VS Code follow engines.vscode in package.json: newer types let the code use what the oldest VS Code
+      # the extension supports does not have. A person raises both together.
+      - dependency-name: "@types/vscode"
