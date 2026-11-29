@@ -34,6 +34,11 @@
         "command": "watchbill.showVersion",
         "title": "Show the version of wb",
         "category": "Watchbill"
+      },
+      {
+        "command": "watchbill.status",
+        "title": "wb status, in a terminal",
+        "category": "Watchbill"
       }
     ]
   },
