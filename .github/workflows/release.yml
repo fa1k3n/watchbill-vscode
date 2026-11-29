@@ -1,0 +1,57 @@
+# A pushed tag <digits>.<digits>.<digits> makes the .vsix of that version and puts it on a GitHub release of the
+# tag, with its SHA256SUMS. Issue #18. Once fa1k3n/watchbill#410 is there, a release promotes a build here too.
+name: release
+
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: docker.io/library/node:22
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The packages, as the lockfile pins them, with no install scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: The version is the tag's
+        run: npm version --no-git-tag-version "$GITHUB_REF_NAME"
+      - name: Build, check and test
+        run: npm run compile && npm run lint && npm test
+      - name: The .vsix and its sum
+        run: |
+          set -eu
+          npm run package
+          sha256sum watchbill-vscode-"$GITHUB_REF_NAME".vsix > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vsix
+          path: |
+            watchbill-vscode-*.vsix
+            SHA256SUMS
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vsix
+          path: files
+      - name: The release of the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes "The extension at $GITHUB_REF_NAME. Install with: code --install-extension watchbill-vscode-$GITHUB_REF_NAME.vsix" files/*

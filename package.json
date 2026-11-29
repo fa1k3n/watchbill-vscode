@@ -1,0 +1,40 @@
+{
+  "name": "watchbill-vscode",
+  "displayName": "Watchbill",
+  "description": "Whose move each wb job is, and wb started in VS Code's terminal. The extension decides nothing: every rule is wb's.",
+  "version": "0.0.0",
+  "publisher": "fa1k3n",
+  "license": "Apache-2.0",
+  "repository": { "type": "git", "url": "https://github.com/Fa1k3n/watchbill-vscode" },
+  "engines": { "vscode": "^1.95.0" },
+  "categories": ["Other"],
+  "extensionKind": ["workspace"],
+  "activationEvents": ["workspaceContains:.watchbill"],
+  "main": "./out/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "wb runs the patterns of the repository, so in a workspace that is not trusted the extension runs no wb command."
+    }
+  },
+  "contributes": {
+    "commands": [
+      { "command": "watchbill.showVersion", "title": "Show the version of wb", "category": "Watchbill" }
+    ]
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "lint": "eslint .",
+    "test": "node --test out/test/",
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@types/node": "^22.0.0",
+    "@types/vscode": "~1.95.0",
+    "@vscode/vsce": "^3.0.0",
+    "eslint": "^9.0.0",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.0.0"
+  }
+}

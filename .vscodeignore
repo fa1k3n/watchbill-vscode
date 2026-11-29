@@ -1,0 +1,9 @@
+# What the .vsix leaves out: the sources, the tests, the target and the tools.
+src/**
+out/test/**
+docs/**
+.github/**
+**/*.map
+tsconfig.json
+eslint.config.mjs
+CLAUDE.md
