@@ -3,11 +3,20 @@
  * another control character is refused: typed into a terminal, it would run what follows it.
  */
 
-const CONTROL = /[\u0000-\u001f\u007f]/;
+/** Whether `value` holds a character below U+0020, or U+007F. */
+function hasControl(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const c = value.charCodeAt(i);
+    if (c < 0x20 || c === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /** `value` as one word of a POSIX shell, in single quotes. Throws on a control character. */
 export function quote(value: string): string {
-  if (CONTROL.test(value)) {
+  if (hasControl(value)) {
     throw new Error("a value with a control character cannot be typed safely into a terminal");
   }
   return "'" + value.replace(/'/g, "'\\''") + "'";
