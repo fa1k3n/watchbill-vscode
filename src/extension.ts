@@ -1,25 +1,46 @@
 import * as vscode from "vscode";
+import { handshake } from "./wb/handshake";
+import { WbRefusal, Where } from "./wb/run";
+import { Terminals } from "./wb/terminals";
+import { isFlatpak } from "./wb/where";
 
 /**
- * The extension starts where the workspace holds `.watchbill/`. Until the module that runs `wb` (#19) and the
- * panel of jobs (#1) are built, it does nothing but say that it is there: it runs no `wb` command.
+ * The extension starts where the workspace holds `.watchbill/`. Every part that runs `wb` goes through `src/wb/`
+ * (#19). Until the panel of jobs (#1), it offers two commands: the version of `wb`, and `wb status` typed in a
+ * terminal of its own.
  */
 export function activate(context: vscode.ExtensionContext): void {
   const output = vscode.window.createOutputChannel("Watchbill");
-  context.subscriptions.push(output);
+  const where = (): Where => ({ trusted: vscode.workspace.isTrusted, flatpak: isFlatpak() });
+  const terminals = new Terminals(() => vscode.window.createTerminal({ name: "wb" }));
+
   context.subscriptions.push(
-    vscode.commands.registerCommand("watchbill.showVersion", () => {
-      const version = context.extension.packageJSON.version as string;
-      void vscode.window.showInformationMessage(
-        `Watchbill ${version}: the panel of jobs comes with 0.1.0, once wb 0.13.0 is there.`,
-      );
+    output,
+    vscode.window.onDidEndTerminalShellExecution((e) => terminals.ended(e.terminal)),
+    vscode.window.onDidCloseTerminal((t) => terminals.closed(t)),
+    vscode.commands.registerCommand("watchbill.showVersion", async () => {
+      try {
+        const v = await handshake(where());
+        void vscode.window.showInformationMessage(`wb ${v.major}.${v.minor}.${v.patch}: the extension can read it.`);
+      } catch (err) {
+        say(err);
+      }
+    }),
+    vscode.commands.registerCommand("watchbill.status", () => {
+      const w = where();
+      if (!w.trusted) {
+        say(new WbRefusal("untrusted", "This workspace is not trusted, so no wb command runs: wb runs its patterns."));
+        return;
+      }
+      terminals.type(["status"]);
     }),
   );
-  output.appendLine(
-    vscode.workspace.isTrusted
-      ? "Watchbill is active. It runs no wb command yet."
-      : "Watchbill is active in a workspace that is not trusted: it runs no wb command.",
-  );
+
+  function say(err: unknown): void {
+    const line = err instanceof Error ? err.message : String(err);
+    output.appendLine(line);
+    void vscode.window.showWarningMessage(line);
+  }
 }
 
 export function deactivate(): void {}

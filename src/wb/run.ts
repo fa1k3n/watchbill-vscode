@@ -1,0 +1,83 @@
+import { execFile } from "node:child_process";
+
+/**
+ * The one module that runs `wb` (#19). Reading runs `wb` as a program with an argument list, never through a shell.
+ * Nothing runs in a workspace VS Code does not trust, since `wb` runs the patterns of the repository, nor in a
+ * Flatpak VS Code, whose terminal cannot run `wb`'s view.
+ */
+
+export interface Outcome {
+  code: number;
+  stdout: string;
+  stderr: string;
+}
+
+/** Runs a program with an argument list. Rejects with an error whose `code` is `ENOENT` where it is not there. */
+export type Exec = (program: string, args: string[]) => Promise<Outcome>;
+
+/** What the extension knows of where it runs. */
+export interface Where {
+  trusted: boolean;
+  flatpak: boolean;
+}
+
+export type RefusalKind = "untrusted" | "flatpak" | "missing" | "not-set-up" | "too-old" | "unknown-version";
+
+/** Why nothing was run, or nothing can be shown: said to the person in one line. */
+export class WbRefusal extends Error {
+  constructor(
+    readonly kind: RefusalKind,
+    message: string,
+  ) {
+    super(message);
+    this.name = "WbRefusal";
+  }
+}
+
+/** Runs the program with no shell, colour off, and the exit status kept. */
+export const execProgram: Exec = (program, args) =>
+  new Promise((resolve, reject) => {
+    execFile(
+      program,
+      args,
+      { shell: false, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, NO_COLOR: "1" } },
+      (err, stdout, stderr) => {
+        const code = (err as { code?: unknown } | null)?.code;
+        if (code === "ENOENT") {
+          reject(err);
+          return;
+        }
+        resolve({ code: typeof code === "number" ? code : err ? 1 : 0, stdout: String(stdout), stderr: String(stderr) });
+      },
+    );
+  });
+
+/**
+ * Runs `wb` with `args`. Exit statuses 0 and 1 are results (`wb` did it, or said it does not hold); 2 means the
+ * repository is not set up or the command was used wrongly, and is said in one line.
+ */
+export async function runWb(args: string[], where: Where, exec: Exec = execProgram): Promise<Outcome> {
+  if (!where.trusted) {
+    throw new WbRefusal("untrusted", "This workspace is not trusted, so no wb command runs: wb runs its patterns.");
+  }
+  if (where.flatpak) {
+    throw new WbRefusal(
+      "flatpak",
+      "This VS Code is a Flatpak, whose terminal cannot run wb or its view. Use a VS Code installed from the distribution.",
+    );
+  }
+  let outcome: Outcome;
+  try {
+    outcome = await exec("wb", args);
+  } catch (err) {
+    if ((err as { code?: unknown }).code === "ENOENT") {
+      throw new WbRefusal("missing", "wb is not on PATH. Install the watchbill RPM on the machine of the repository.");
+    }
+    throw err;
+  }
+  if (outcome.code === 2) {
+    const said = outcome.stderr.split("\n", 1)[0]?.trim() ?? "";
+    throw new WbRefusal("not-set-up", `wb says the repository is not set up, or was used wrongly${said ? `: ${said}` : "."}`);
+  }
+  return outcome;
+}
