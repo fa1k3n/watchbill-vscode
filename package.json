@@ -4,6 +4,7 @@
   "description": "Whose move each wb job is, and wb started in VS Code's terminal. The extension decides nothing: every rule is wb's.",
   "version": "0.0.0",
   "publisher": "fa1k3n",
+  "icon": "media/icon.png",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
