@@ -19,6 +19,7 @@ These pictures are the extension as it is meant to look, agreed on 2026-11-28. T
 | `send.png` | Send to wb: a selection taken in as a job, with its source and level | #13 |
 | `jobs.png` | Jobs not planned, at the top of the sidebar; a plan made of the jobs picked | #13 |
 | `plan.png` | A plan before acceptance: its jobs, its file, a ✕ on each row, the check | #13 |
+| `usage.png` | What it used: a job's turns, tokens and seconds, by session and by model | #39 |
 
 ## The elements
 
@@ -97,6 +98,12 @@ Every element of every picture, where it comes from in `wb`, the issue that buil
 | plan | Added by the planner | where each row came from | fa1k3n/watchbill#423 | agreed, once fa1k3n/watchbill#423 is decided |
 | plan | A conflict, Resolve | the conflicts of the plan's file | fa1k3n/watchbill#401 | agreed |
 | plan | Edit the plan, Check, Accept | `wb plan edit`; `wb plan accept -n`; `wb accept` | fa1k3n/watchbill#401 | agreed |
+| usage | Each session: role, round, provider, asked → mapped, turns, sent, new, written, seconds | `wb log <job> --format json`: each session's end stamp | fa1k3n/watchbill#459, fa1k3n/watchbill#380 | agreed |
+| usage | Not known, never 0 | the runner's report | fa1k3n/watchbill#459 | agreed |
+| usage | The job by model: sessions, turns, tokens, seconds | `wb log <job> --format json`: the sums per model | fa1k3n/watchbill#459 | provisional: the sums per model are proposed on fa1k3n/watchbill#459 |
+| usage | The job's total: sessions, turns, seconds; tokens by model only | `wb log <job> --format json`: the job's total | fa1k3n/watchbill#459 | provisional: proposed on fa1k3n/watchbill#459 |
+| usage | A round run lower or higher than its role's tier, and who decided it: the organisation, or the person with `--runner` | the end stamp: the tier asked, the tier run, `by` | fa1k3n/watchbill#463, fa1k3n/watchbill#459 | provisional: a higher run is asked on fa1k3n/watchbill#463 |
+| usage | How to read them, no price | the extension alone | — | agreed |
 
 
 ## How the pictures are made
@@ -120,3 +127,4 @@ The other pictures of 2026-11-28 (`answer.png`, `start.png`, `blocking.png`, `re
 - 2026-11-29: `trust.png` and `settings-trust.png` redrawn (#12). They no longer say that `git log --show-signature` alone checks the signatures: the check of roles is `wb`'s, or the `ssh-keygen -Y verify` steps against a file made from `.watchbill/signers`. The signers card goes (#11). The change's checks leave the header of the job's page (#11).
 - 2026-11-29: `settings-checks.png` redrawn (#12) with exactly the checks `wb doctor` prints today, in its order and under its names, and the planned check `local runner` (fa1k3n/watchbill#390), dimmed. No check of pin, signers, patterns, remote or git version.
 - 2026-11-29: `main.png` drawn whole from the HTML kit (#12, #13), with Jobs not planned at the top of the sidebar as `jobs.png` has it, and `trust.png` with it. The roles carry their new names (fa1k3n/watchbill#406).
+- 2026-11-30: what a job used (#39), from fa1k3n/watchbill#459: a tab of the job's page, each session and the job summed by model; tokens never summed across models; asked and mapped tier and effort both shown.
