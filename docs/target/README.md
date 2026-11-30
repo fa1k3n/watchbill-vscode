@@ -102,6 +102,7 @@ Every element of every picture, where it comes from in `wb`, the issue that buil
 | usage | Not known, never 0 | the runner's report | fa1k3n/watchbill#459 | agreed |
 | usage | The job by model: sessions, turns, tokens, seconds | `wb log <job> --format json`: the sums per model | fa1k3n/watchbill#459 | provisional: the sums per model are proposed on fa1k3n/watchbill#459 |
 | usage | The job's total: sessions, turns, seconds; tokens by model only | `wb log <job> --format json`: the job's total | fa1k3n/watchbill#459 | provisional: proposed on fa1k3n/watchbill#459 |
+| usage | A round run lower than its role's tier: chosen by a person | the end stamp: the tier asked, the tier run, chosen by a person | fa1k3n/watchbill#463, fa1k3n/watchbill#459 | provisional: fa1k3n/watchbill#463 not decided |
 | usage | How to read them, no price | the extension alone | — | agreed |
 
 
