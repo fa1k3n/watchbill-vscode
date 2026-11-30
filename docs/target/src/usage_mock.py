@@ -5,8 +5,8 @@ H=pathlib.Path('.')
 rows=[
  ("planner","1","local","small · medium → qwen3-coder-30b (small), medium","18","412 k","96 k","9 k","6m 40s"),
  ("tester","1","local","small · medium → qwen3-coder-30b (small), medium","31","1.9 M","not known","22 k","14m 05s"),
- ("coder","1","local","medium · high → qwen3-coder-30b (small), high <span class=\"low\">&#8595; run lower: chosen by you</span>","64","5.8 M","not known","41 k","31m 20s"),
- ("coder","2","local","medium · high → qwen3-coder-30b (small), high <span class=\"low\">&#8595; run lower: chosen by you</span>","27","2.2 M","not known","15 k","12m 50s"),
+ ("coder","1","local","medium · high → qwen3-coder-30b (small), high <span class=\"low\">&#8595; lower: the organisation's runner for classed code</span>","64","5.8 M","not known","41 k","31m 20s"),
+ ("coder","2","local","medium · high → qwen3-coder-30b (small), high <span class=\"low\">&#8595; lower: the organisation's runner for classed code</span>","27","2.2 M","not known","15 k","12m 50s"),
  ("reviewer","1","hosted","large · high → claude-opus-5-5 (large), high","22","1.1 M","180 k","12 k","9m 10s"),
 ]
 def tr(r,cls=""):
@@ -35,7 +35,7 @@ bd+=css+'''<div class="main"><div class="tabs"><div class="on">&#128737; #42 Deb
 <div class="seg"><span>Stages</span><span>Stamps</span><span class="on">What it used</span><span>Trust</span></div>
 <div class="card"><h3>EACH SESSION · FROM ITS END STAMP (fa1k3n/watchbill#459)</h3>'''+table+'''</div>
 <div class="card"><h3>THE JOB · SUMMED BY wb log 42</h3>'''+sums+'''
-<div class="note" style="padding:8px 16px 12px">Tokens are counted as each model counts them, so they are summed only within one model; turns and seconds are summed across. "not known": the runner could not count it, never 0. Seconds leave out the time a session waited for you. No price: what a token costs is the organisation's. &#8595; marks a round run on a lower tier than its role asks: a person chose it (fa1k3n/watchbill#463).</div></div>
+<div class="note" style="padding:8px 16px 12px">Tokens are counted as each model counts them, so they are summed only within one model; turns and seconds are summed across. "not known": the runner could not count it, never 0. Seconds leave out the time a session waited for you. No price: what a token costs is the organisation's. &#8595; marks a round run on a lower tier than its role asks, and who decided it: the organisation's file, or you with --runner (fa1k3n/watchbill#463).</div></div>
 </div></div>'''
 bd+=b.term("~/src/brake-controller (main) $ wb log 42 --format json | head -2\n{\"format\":1,\"session\":\"5d1e…\",\"role\":\"reviewer\",\"round\":1,\"provider\":\"hosted\",\"model\":\"claude-opus-5-5\",\"turns\":22,\"sent\":1104332,...}\n{\"format\":1,\"job\":\"42\",\"total\":{\"sessions\":5,\"turns\":162,\"seconds\":4445}}\n~/src/brake-controller (main) $ &#9612;")
 (H/'usage.html').write_text(b.page(bd))
