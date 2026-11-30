@@ -5,8 +5,8 @@ H=pathlib.Path('.')
 rows=[
  ("planner","1","local","small · medium → qwen3-coder-30b (small), medium","18","412 k","96 k","9 k","6m 40s"),
  ("tester","1","local","small · medium → qwen3-coder-30b (small), medium","31","1.9 M","not known","22 k","14m 05s"),
- ("coder","1","local","medium · high → qwen3-coder-30b (small), high <span class=\"low\">&#8595; lower: the organisation's runner for classed code</span>","64","5.8 M","not known","41 k","31m 20s"),
- ("coder","2","local","medium · high → qwen3-coder-30b (small), high <span class=\"low\">&#8595; lower: the organisation's runner for classed code</span>","27","2.2 M","not known","15 k","12m 50s"),
+ ("coder","1","local","medium · high → qwen3-coder-30b (small), high <span class=\"low\">&#8595; lower, by the organisation</span>","64","5.8 M","not known","41 k","31m 20s"),
+ ("coder","2","local","medium · high → qwen3-coder-30b (small), high <span class=\"low\">&#8595; lower, by the organisation</span>","27","2.2 M","not known","15 k","12m 50s"),
  ("reviewer","1","hosted","large · high → claude-opus-5-5 (large), high","22","1.1 M","180 k","12 k","9m 10s"),
 ]
 def tr(r,cls=""):
@@ -23,6 +23,8 @@ css='''<style>
 table.u{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:4px}
 table.u th{text-align:left;color:#9d9d9d;font-weight:400;padding:6px 10px;border-bottom:1px solid #333;font-size:11.5px}
 table.u td{padding:6px 10px;border-bottom:1px solid #2d2d2d;color:#e6e6e6;font-variant-numeric:tabular-nums}
+table.u td:nth-child(n+5){white-space:nowrap}
+table.u .low{white-space:nowrap}
 table.u td.nk{color:#9d9d9d;font-style:italic}
 table.u .low{background:#4a3a10;color:#f0c674;border-radius:3px;padding:0 5px;margin-left:6px;font-size:11px}
 table.u tr.tot td{border-top:1px solid #555;font-weight:600}
