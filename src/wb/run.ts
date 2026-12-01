@@ -21,7 +21,15 @@ export interface Where {
   flatpak: boolean;
 }
 
-export type RefusalKind = "untrusted" | "flatpak" | "missing" | "not-set-up" | "too-old" | "unknown-version";
+export type RefusalKind =
+  | "untrusted"
+  | "flatpak"
+  | "missing"
+  | "not-set-up"
+  | "too-old"
+  | "unknown-version"
+  | "unknown-format"
+  | "unreadable";
 
 /** Why nothing was run, or nothing can be shown: said to the person in one line. */
 export class WbRefusal extends Error {

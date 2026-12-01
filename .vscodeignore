@@ -8,3 +8,4 @@ tsconfig.json
 eslint.config.mjs
 CLAUDE.md
 media/icon.svg
+test/**
