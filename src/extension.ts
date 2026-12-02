@@ -1,12 +1,13 @@
 import * as vscode from "vscode";
 import { handshake } from "./wb/handshake";
 import { WbRefusal, Where } from "./wb/run";
+import { PanelView, VIEW_ID } from "./panel/view";
 import { Terminals } from "./wb/terminals";
 import { isFlatpak } from "./wb/where";
 
 /**
  * The extension starts where the workspace holds `.watchbill/`. Every part that runs `wb` goes through `src/wb/`
- * (#19). Until the panel of jobs (#1), it offers two commands: the version of `wb`, and `wb status` typed in a
+ * (#19). It shows the panel of jobs (#1), and offers two commands besides: the version of `wb`, and `wb status` typed in a
  * terminal of its own.
  */
 export function activate(context: vscode.ExtensionContext): void {
@@ -14,9 +15,19 @@ export function activate(context: vscode.ExtensionContext): void {
   const where = (): Where => ({ trusted: vscode.workspace.isTrusted, flatpak: isFlatpak() });
   const terminals = new Terminals(() => vscode.window.createTerminal({ name: "wb" }));
 
+  const panel = new PanelView(where, terminals, say);
+  void panel.refresh();
+
   context.subscriptions.push(
     output,
-    vscode.window.onDidEndTerminalShellExecution((e) => terminals.ended(e.terminal)),
+    panel,
+    vscode.window.registerWebviewViewProvider(VIEW_ID, panel),
+    vscode.commands.registerCommand("watchbill.refresh", () => panel.refresh()),
+    // A command typed by a button ended: what it did shows at once, without waiting for the file watcher.
+    vscode.window.onDidEndTerminalShellExecution((e) => {
+      terminals.ended(e.terminal);
+      void panel.refresh();
+    }),
     vscode.window.onDidCloseTerminal((t) => terminals.closed(t)),
     vscode.commands.registerCommand("watchbill.showVersion", async () => {
       try {

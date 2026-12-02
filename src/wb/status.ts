@@ -26,6 +26,15 @@ export interface Round {
   time: string;
 }
 
+/** A session that runs now; `since` is in seconds since 1970. */
+export interface Running {
+  role: string;
+  round: number;
+  runner: string | null;
+  since: number;
+  quiet: number | null;
+}
+
 export interface Plan {
   kind: "plan";
   number: string;
@@ -37,10 +46,13 @@ export interface Plan {
   waits_for: { role: string; reason: string | null; name: string | null };
   changes: unknown[];
   questions: string[];
-  needs_person: string | null;
+  /** The role whose session needs a person, and its round; null where none does. */
+  needs_person: { role: string; round: number } | null;
   unpushed: number;
+  /** The jobs the plan is made of, in its order; a job may have no name. */
+  jobs: { name: string | null; hash: string }[];
   rounds: Round[];
-  running: unknown[];
+  running: Running[];
   kept: unknown[];
   /** Why wb could not read the plan's ref, in wb's words; null where it could. */
   not_read: string | null;

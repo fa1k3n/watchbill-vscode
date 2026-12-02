@@ -65,15 +65,7 @@ export const execProgram: Exec = (program, args) =>
  * repository is not set up or the command was used wrongly, and is said in one line.
  */
 export async function runWb(args: string[], where: Where, exec: Exec = execProgram): Promise<Outcome> {
-  if (!where.trusted) {
-    throw new WbRefusal("untrusted", "This workspace is not trusted, so no wb command runs: wb runs its patterns.");
-  }
-  if (where.flatpak) {
-    throw new WbRefusal(
-      "flatpak",
-      "This VS Code is a Flatpak, whose terminal cannot run wb or its view. Use a VS Code installed from the distribution.",
-    );
-  }
+  checkWhere(where);
   let outcome: Outcome;
   try {
     outcome = await exec("wb", args);
@@ -88,4 +80,17 @@ export async function runWb(args: string[], where: Where, exec: Exec = execProgr
     throw new WbRefusal("not-set-up", `wb says the repository is not set up, or was used wrongly${said ? `: ${said}` : "."}`);
   }
   return outcome;
+}
+
+/** Refuses where no `wb` command may run or be typed: a workspace that is not trusted, and a Flatpak VS Code. */
+export function checkWhere(where: Where): void {
+  if (!where.trusted) {
+    throw new WbRefusal("untrusted", "This workspace is not trusted, so no wb command runs: wb runs its patterns.");
+  }
+  if (where.flatpak) {
+    throw new WbRefusal(
+      "flatpak",
+      "This VS Code is a Flatpak, whose terminal cannot run wb or its view. Use a VS Code installed from the distribution.",
+    );
+  }
 }

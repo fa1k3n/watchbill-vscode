@@ -1,0 +1,164 @@
+import * as vscode from "vscode";
+import { Throttle } from "../wb/throttle";
+import { Terminals } from "../wb/terminals";
+import { Where, WbRefusal } from "../wb/run";
+import { typeAction } from "./commands";
+import { panelHtml } from "./html";
+import { Loaded, loadPanel, statusBarOf } from "./load";
+import { filterRows } from "./model";
+
+export const VIEW_ID = "watchbill.panel";
+
+/**
+ * The side panel, its status bar item, and the one notification when the state turns to needs you. It is read
+ * again on a command, on a change of a path `wb status` names in `watch`, and when the panel is shown. Never on a
+ * timer. Nothing is kept but the last reading, which the next one replaces.
+ */
+export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable {
+  private view: vscode.WebviewView | undefined;
+  private loaded: Loaded | undefined;
+  private watchKey = "";
+  private watchers: vscode.Disposable[] = [];
+  private reading = false;
+  private again = false;
+  private readonly item: vscode.StatusBarItem;
+  /** Many paths change at once; one reading follows. */
+  private readonly throttle = new Throttle(1000, () => void this.refresh());
+
+  constructor(
+    private readonly where: () => Where,
+    private readonly terminals: Terminals,
+    private readonly say: (err: unknown) => void,
+  ) {
+    this.item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
+    this.item.command = `workbench.view.extension.watchbill`;
+    this.item.name = "Watchbill";
+  }
+
+  resolveWebviewView(view: vscode.WebviewView): void {
+    this.view = view;
+    view.webview.options = { enableScripts: true };
+    const nonce = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+    view.webview.html = panelHtml(nonce, view.webview.cspSource);
+    view.webview.onDidReceiveMessage((m: { type?: string; number?: string }) => {
+      if (m.type === "ready") {
+        this.post();
+      } else if (m.type === "refresh") {
+        void this.refresh();
+      } else if (m.type === "act" && typeof m.number === "string") {
+        this.act(m.number);
+      }
+    });
+    view.onDidChangeVisibility(() => {
+      if (view.visible) {
+        void this.refresh();
+      }
+    });
+    view.onDidDispose(() => {
+      this.view = undefined;
+    });
+    this.post();
+  }
+
+  /** Reads `wb` again, and shows it. A read asked for while one runs is run once after it. */
+  async refresh(): Promise<void> {
+    if (this.reading) {
+      this.again = true;
+      return;
+    }
+    this.reading = true;
+    try {
+      const before = this.loaded;
+      const loaded = await loadPanel(this.where());
+      this.loaded = loaded;
+      this.show(before, loaded);
+    } catch (err) {
+      this.say(err);
+    } finally {
+      this.reading = false;
+      if (this.again) {
+        this.again = false;
+        void this.refresh();
+      }
+    }
+  }
+
+  /** The one notification: the state turned from nothing needing the person to something that does. */
+  private show(before: Loaded | undefined, now: Loaded): void {
+    const bar = statusBarOf(now);
+    this.item.text = bar.reasons.length > 0 ? `${bar.text} · ${bar.reasons.join(" · ")}` : bar.text;
+    this.item.tooltip = "Watchbill: open the panel";
+    this.item.backgroundColor = bar.attention ? new vscode.ThemeColor("statusBarItem.warningBackground") : undefined;
+    this.item.show();
+    const count = now.state === "shown" ? filterRows(now.panel, "needs_you").length : 0;
+    if (this.view) {
+      this.view.badge = count > 0 ? { value: count, tooltip: bar.reasons.join(", ") } : undefined;
+    }
+    const was = before?.state === "shown" ? filterRows(before.panel, "needs_you").length : null;
+    if (was === 0 && count > 0 && vscode.workspace.getConfiguration("watchbill").get<boolean>("notifyWhenNeedsYou", true)) {
+      void vscode.window.showInformationMessage(`Watchbill: ${bar.text.replace(/^wb: /, "")} (${bar.reasons.join(", ")}).`);
+    }
+    this.post();
+    if (now.state === "shown") {
+      this.watch(now.watch);
+    }
+  }
+
+  private post(): void {
+    if (this.view && this.loaded) {
+      void this.view.webview.postMessage(this.loaded);
+    }
+  }
+
+  /** Types the action of the row the webview names. What is typed comes from the last reading, never from the webview. */
+  private act(number: string): void {
+    if (this.loaded?.state !== "shown") {
+      return;
+    }
+    const row = this.loaded.panel.groups.flatMap((g) => g.rows).find((r) => r.number === number);
+    if (!row?.action) {
+      return;
+    }
+    try {
+      typeAction(this.terminals, this.where(), row.number, row.action);
+    } catch (err) {
+      this.say(err instanceof WbRefusal || err instanceof Error ? err : new Error(String(err)));
+    }
+  }
+
+  /** Watches the paths that `wb status` names in `watch`, by VS Code's file watcher. */
+  private watch(paths: string[]): void {
+    const key = paths.join("\n");
+    if (key === this.watchKey) {
+      return;
+    }
+    this.watchKey = key;
+    this.watchers.forEach((w) => w.dispose());
+    this.watchers = [];
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    const changed = () => this.throttle.ask();
+    for (const p of paths) {
+      const bases: [vscode.Uri, string][] = [];
+      if (p.startsWith("/")) {
+        const cut = p.lastIndexOf("/");
+        bases.push([vscode.Uri.file(cut > 0 ? p.slice(0, cut) : "/"), p.slice(cut + 1)]);
+      } else if (folder) {
+        bases.push([folder.uri, p]);
+      }
+      for (const [base, pattern] of bases) {
+        for (const glob of [pattern, `${pattern}/**`]) {
+          const w = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(base, glob));
+          w.onDidChange(changed);
+          w.onDidCreate(changed);
+          w.onDidDelete(changed);
+          this.watchers.push(w);
+        }
+      }
+    }
+  }
+
+  dispose(): void {
+    this.watchers.forEach((w) => w.dispose());
+    this.item.dispose();
+  }
+}
