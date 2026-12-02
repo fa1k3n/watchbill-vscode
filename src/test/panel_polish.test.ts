@@ -36,6 +36,6 @@ test("all groups start open, and a folded group's rows are not drawn", () => {
 
 test("the `**` badge is drawn lower by moving its text, not by padding, and its text is not changed", () => {
   assert.doesNotMatch(html, /\.badge\.bad \{[^}]*padding-top/);
-  assert.match(html, /\.badge \.glyph \{[^}]*transform: translateY\(0\.2em\)/);
+  assert.match(html, /\.badge\.bad \.glyph \{[^}]*transform: translateY\(0\.2em\)/);
   assert.match(html, /el\("span", "glyph", r\.badge\)/);
 });
