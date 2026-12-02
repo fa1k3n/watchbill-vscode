@@ -1,3 +1,11 @@
+import { randomBytes } from "node:crypto";
+import { formatWait } from "./model";
+
+/** A nonce for the page's content security policy: 16 random bytes. */
+export function makeNonce(): string {
+  return randomBytes(16).toString("base64");
+}
+
 /**
  * The page of the side panel. It is given the panel as data by `postMessage` and writes it with `textContent`, never
  * as markup, so that a word from `wb` or a plan's name is never run. A button sends the row's number only: the
@@ -25,6 +33,9 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .chip { display: inline-block; margin-top: 2px; padding: 0 6px; border-radius: 8px; font-size: 11px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); opacity: .85; }
   .row.blocks .chip { opacity: 1; background: var(--vscode-editorWarning-foreground); color: var(--vscode-editor-background); }
   .row.blocks:not(.seen) .chip { animation: pulse 2s ease-in-out infinite; }
+  .badge { flex: none; min-width: 22px; text-align: center; font-size: 11px; font-weight: 600; padding: 0 4px; border-radius: 4px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
+  .row.blocks .badge { background: var(--vscode-editorWarning-foreground); color: var(--vscode-editor-background); }
+  .badge.bad { background: transparent; color: var(--vscode-errorForeground); border: 1px solid var(--vscode-errorForeground); }
   .waited { margin-left: 6px; font-size: 11px; opacity: .7; }
   .act { white-space: nowrap; }
   .line { margin: 12px 0; }
@@ -56,15 +67,15 @@ export function panelHtml(nonce: string, cspSource: string): string {
     return !t || [r.number, r.title, r.subtitle, r.chip.text].some((s) => s && s.toLowerCase().includes(t));
   }
 
-  function calm(panel) {
-    const needs = panel.strip.find((s) => s.key === "needs_you").count;
-    if (panel.groups.length === 0) {
-      return ["No job yet.", "A job is a text that wb add takes in. Run wb add in a terminal to add one."];
+  ${formatWait.toString()}
+
+  // The waits count on this page's own clock from the second each began; nothing here asks wb.
+  const tick = () => {
+    for (const e of document.querySelectorAll(".waited")) {
+      e.textContent = formatWait(Date.now() / 1000 - Number(e.dataset.since));
     }
-    if (needs > 0) return null;
-    const running = panel.strip.find((s) => s.key === "running").count;
-    return running > 0 ? ["Nothing needs you.", "What runs is listed below."] : ["All quiet.", "Nothing runs and nothing needs you."];
-  }
+  };
+  setInterval(tick, 60000);
 
   function render() {
     root.replaceChildren();
@@ -90,7 +101,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
     input.value = text;
     input.oninput = () => { text = input.value; render(); input.focus(); input.setSelectionRange(text.length, text.length); };
     root.append(input);
-    const message = calm(panel);
+    const message = panel.calm;
     if (message) { root.append(el("p", "line", message[0] + " " + message[1])); }
     for (const g of panel.groups) {
       const rows = g.rows.filter(matches);
@@ -99,13 +110,18 @@ export function panelHtml(nonce: string, cspSource: string): string {
       for (const r of rows) {
         const row = el("div", "row" + (r.chip.blocks ? " blocks" : "") + (seen.has(r.number) ? " seen" : ""));
         row.onclick = () => { if (!seen.has(r.number)) { seen.add(r.number); row.classList.add("seen"); } };
+        row.append(el("span", "badge" + (r.badge === "**" ? " bad" : ""), r.badge));
         const body = el("div", "body");
         body.append(el("div", "title", r.title));
         if (r.subtitle) body.append(el("div", "sub", r.subtitle));
         const chip = el("span", "chip", r.chip.text);
         const line = el("div");
         line.append(chip);
-        if (r.waited) line.append(el("span", "waited", r.waited));
+        if (r.waited) {
+          const w = el("span", "waited", r.waited);
+          if (r.since !== null) w.dataset.since = String(r.since);
+          line.append(w);
+        }
         body.append(line);
         if (r.detail) body.append(el("div", "detail", r.detail));
         row.append(body);

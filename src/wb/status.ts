@@ -40,14 +40,15 @@ export interface Plan {
   number: string;
   branch: string | null;
   stage: string | null;
-  /** Whose move it is, in wb's word. */
-  move: string;
+  /** Whose move it is, in wb's word; null for a plan that is done. */
+  move: string | null;
   person_move: string | null;
-  waits_for: { role: string; reason: string | null; name: string | null };
+  /** Null for a plan that is done, and for an open plan with no next role. */
+  waits_for: { role: string; reason: string | null; name: string | null } | null;
   changes: unknown[];
   questions: string[];
   /** The role whose session needs a person, and its round; null where none does. */
-  needs_person: { role: string; round: number } | null;
+  needs_person: { role: string; round: number | null } | null;
   unpushed: number;
   /** The jobs the plan is made of, in its order; a job may have no name. */
   jobs: { name: string | null; hash: string }[];

@@ -13,12 +13,14 @@ export interface Outcome {
 }
 
 /** Runs a program with an argument list. Rejects with an error whose `code` is `ENOENT` where it is not there. */
-export type Exec = (program: string, args: string[]) => Promise<Outcome>;
+export type Exec = (program: string, args: string[], cwd?: string) => Promise<Outcome>;
 
 /** What the extension knows of where it runs. */
 export interface Where {
   trusted: boolean;
   flatpak: boolean;
+  /** The workspace folder `wb` runs in: the one that holds `.watchbill`. */
+  folder?: string;
 }
 
 export type RefusalKind =
@@ -43,12 +45,12 @@ export class WbRefusal extends Error {
 }
 
 /** Runs the program with no shell, colour off, and the exit status kept. */
-export const execProgram: Exec = (program, args) =>
+export const execProgram: Exec = (program, args, cwd) =>
   new Promise((resolve, reject) => {
     execFile(
       program,
       args,
-      { shell: false, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, NO_COLOR: "1" } },
+      { shell: false, cwd, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, NO_COLOR: "1" } },
       (err, stdout, stderr) => {
         const code = (err as { code?: unknown } | null)?.code;
         if (code === "ENOENT") {
@@ -68,7 +70,7 @@ export async function runWb(args: string[], where: Where, exec: Exec = execProgr
   checkWhere(where);
   let outcome: Outcome;
   try {
-    outcome = await exec("wb", args);
+    outcome = await exec("wb", args, where.folder);
   } catch (err) {
     if ((err as { code?: unknown }).code === "ENOENT") {
       throw new WbRefusal("missing", "wb is not on PATH. Install the watchbill RPM on the machine of the repository.");

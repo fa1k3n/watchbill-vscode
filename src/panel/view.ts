@@ -3,9 +3,9 @@ import { Throttle } from "../wb/throttle";
 import { Terminals } from "../wb/terminals";
 import { Where, WbRefusal } from "../wb/run";
 import { typeAction } from "./commands";
-import { panelHtml } from "./html";
+import { makeNonce, panelHtml } from "./html";
 import { Loaded, loadPanel, statusBarOf } from "./load";
-import { filterRows } from "./model";
+import { filterRows, shouldNotify } from "./model";
 
 export const VIEW_ID = "watchbill.panel";
 
@@ -38,7 +38,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view = view;
     view.webview.options = { enableScripts: true };
-    const nonce = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+    const nonce = makeNonce();
     view.webview.html = panelHtml(nonce, view.webview.cspSource);
     view.webview.onDidReceiveMessage((m: { type?: string; number?: string }) => {
       if (m.type === "ready") {
@@ -86,7 +86,9 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   /** The one notification: the state turned from nothing needing the person to something that does. */
   private show(before: Loaded | undefined, now: Loaded): void {
     const bar = statusBarOf(now);
-    this.item.text = bar.reasons.length > 0 ? `${bar.text} · ${bar.reasons.join(" · ")}` : bar.text;
+    this.item.text = [bar.reasons.length > 0 ? `${bar.text} · ${bar.reasons.join(" · ")}` : bar.text, bar.sessions, bar.pinned]
+      .filter((x) => x)
+      .join(" · ");
     this.item.tooltip = "Watchbill: open the panel";
     this.item.backgroundColor = bar.attention ? new vscode.ThemeColor("statusBarItem.warningBackground") : undefined;
     this.item.show();
@@ -95,7 +97,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
       this.view.badge = count > 0 ? { value: count, tooltip: bar.reasons.join(", ") } : undefined;
     }
     const was = before?.state === "shown" ? filterRows(before.panel, "needs_you").length : null;
-    if (was === 0 && count > 0 && vscode.workspace.getConfiguration("watchbill").get<boolean>("notifyWhenNeedsYou", true)) {
+    if (shouldNotify(was, count, vscode.workspace.getConfiguration("watchbill").get<boolean>("notifyWhenNeedsYou", true))) {
       void vscode.window.showInformationMessage(`Watchbill: ${bar.text.replace(/^wb: /, "")} (${bar.reasons.join(", ")}).`);
     }
     this.post();
@@ -135,7 +137,9 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     this.watchKey = key;
     this.watchers.forEach((w) => w.dispose());
     this.watchers = [];
-    const folder = vscode.workspace.workspaceFolders?.[0];
+    // The folder `wb` runs in, so that a relative path of `watch` is the one `wb` meant.
+    const folderPath = this.where().folder;
+    const folder = folderPath ? { uri: vscode.Uri.file(folderPath) } : undefined;
     const changed = () => this.throttle.ask();
     for (const p of paths) {
       const bases: [vscode.Uri, string][] = [];

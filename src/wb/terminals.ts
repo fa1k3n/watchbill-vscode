@@ -31,11 +31,13 @@ export class Terminals<T extends TerminalLike = TerminalLike> {
     return terminal;
   }
 
-  /** The command in `terminal` ended. */
-  ended(terminal: T): void {
+  /** The command in `terminal` ended. True where the terminal is one of the extension's own. */
+  ended(terminal: T): boolean {
     if (this.all.has(terminal)) {
       this.idle.add(terminal);
+      return true;
     }
+    return false;
   }
 
   /** The person closed `terminal`. */

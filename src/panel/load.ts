@@ -30,5 +30,5 @@ export function statusBarOf(loaded: Loaded): Bar {
   if (loaded.state === "shown") {
     return statusBar(loaded.panel);
   }
-  return { text: "wb: cannot read", reasons: [], attention: false };
+  return { text: "wb: cannot read", reasons: [], attention: false, sessions: "", pinned: null };
 }
