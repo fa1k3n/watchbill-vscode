@@ -21,10 +21,13 @@ export interface Where {
   flatpak: boolean;
   /** The workspace folder `wb` runs in: the one that holds `.watchbill`. */
   folder?: string;
+  /** True where no workspace folder holds `.watchbill`: nothing runs. */
+  noRepository?: boolean;
 }
 
 export type RefusalKind =
   | "untrusted"
+  | "no-repository"
   | "flatpak"
   | "missing"
   | "not-set-up"
@@ -87,7 +90,13 @@ export async function runWb(args: string[], where: Where, exec: Exec = execProgr
 /** Refuses where no `wb` command may run or be typed: a workspace that is not trusted, and a Flatpak VS Code. */
 export function checkWhere(where: Where): void {
   if (!where.trusted) {
-    throw new WbRefusal("untrusted", "This workspace is not trusted, so no wb command runs: wb runs its patterns.");
+    throw new WbRefusal(
+      "untrusted",
+      "This workspace is not trusted, so no wb command runs: wb runs its patterns. The panel reads wb once the workspace is trusted.",
+    );
+  }
+  if (where.noRepository) {
+    throw new WbRefusal("no-repository", "No folder of this workspace holds .watchbill, so no wb command runs.");
   }
   if (where.flatpak) {
     throw new WbRefusal(

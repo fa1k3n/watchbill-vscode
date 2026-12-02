@@ -12,7 +12,7 @@ export const FORMAT = 1;
 export interface Repository {
   kind: "repository";
   default_branch: string;
-  pinned: { version: string; revision: string };
+  pinned: { version: string | null; revision: string | null };
   installed_is_pinned: boolean;
   /** The paths whose change means `wb status` may say something new, as wb names them. */
   watch: string[];

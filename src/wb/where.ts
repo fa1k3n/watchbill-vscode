@@ -15,3 +15,8 @@ export function pickFolder(
 ): string | undefined {
   return folders.find((f) => f.scheme === "file" && hasWatchbill(f.path))?.path;
 }
+
+/** The options of a terminal of the extension's own: `cwd` is the folder that was read. */
+export function terminalOptions(where: { folder?: string }): { name: string; cwd: string | undefined } {
+  return { name: "wb", cwd: where.folder };
+}

@@ -33,11 +33,14 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .chip { display: inline-block; margin-top: 2px; padding: 0 6px; border-radius: 8px; font-size: 11px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); opacity: .85; }
   .row.blocks .chip { opacity: 1; background: var(--vscode-editorWarning-foreground); color: var(--vscode-editor-background); }
   .row.blocks:not(.seen) .chip { animation: pulse 2s ease-in-out infinite; }
-  .badge { flex: none; min-width: 22px; text-align: center; font-size: 11px; font-weight: 600; padding: 0 4px; border-radius: 4px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
+  .badge { flex: none; display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; box-sizing: border-box; height: 16px; line-height: 16px; min-width: 22px; text-align: center; font-size: 11px; font-weight: 600; padding: 0 4px; border-radius: 4px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
   .row.blocks .badge { background: var(--vscode-editorWarning-foreground); color: var(--vscode-editor-background); }
-  .badge.bad { background: transparent; color: var(--vscode-errorForeground); border: 1px solid var(--vscode-errorForeground); }
+  .badge.bad { padding-top: 3px; background: transparent; color: var(--vscode-errorForeground); border: 1px solid var(--vscode-errorForeground); }
   .waited { margin-left: 6px; font-size: 11px; opacity: .7; }
-  .act { white-space: nowrap; }
+  .act { white-space: nowrap; align-self: center; font: inherit; font-size: 11px; cursor: pointer; padding: 1px 10px; border-radius: 999px; background: transparent; border: 1px solid var(--vscode-button-background); color: var(--vscode-button-background); }
+  .act:hover { background: var(--vscode-toolbar-hoverBackground); }
+  .act:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+  .row.blocks .act { border-color: var(--vscode-editorWarning-foreground); color: var(--vscode-editorWarning-foreground); }
   .line { margin: 12px 0; }
   .toolbar { display: flex; justify-content: flex-end; }
   @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }

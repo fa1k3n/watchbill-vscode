@@ -54,7 +54,7 @@ export interface Panel {
   /** The sessions running, all plans together. */
   sessions: number;
   /** The revision the repository pins, and whether the installed `wb` is it. */
-  pinned: { revision: string; installedIsPinned: boolean };
+  pinned: { revision: string | null; installedIsPinned: boolean };
 }
 
 export interface Bar {
@@ -284,6 +284,6 @@ export function statusBar(panel: Panel): Bar {
   const { revision, installedIsPinned } = panel.pinned;
   const sessions =
     panel.sessions === 0 ? "no sessions running" : `${panel.sessions} ${panel.sessions === 1 ? "session" : "sessions"} running`;
-  const pinned = `${revision.slice(0, 7)} pinned${installedIsPinned ? "" : ", installed differs"}`;
+  const pinned = revision ? `${revision.slice(0, 7)} pinned${installedIsPinned ? "" : ", installed differs"}` : "not pinned";
   return { text, reasons, attention: rows.length > 0, sessions, pinned };
 }

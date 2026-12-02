@@ -1,9 +1,9 @@
 import * as vscode from "vscode";
 import { handshake } from "./wb/handshake";
-import { WbRefusal, Where } from "./wb/run";
+import { checkWhere, Where } from "./wb/run";
 import { PanelView, VIEW_ID } from "./panel/view";
 import { Terminals } from "./wb/terminals";
-import { isFlatpak, pickFolder } from "./wb/where";
+import { isFlatpak, pickFolder, terminalOptions } from "./wb/where";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
@@ -14,15 +14,14 @@ import { join } from "node:path";
  */
 export function activate(context: vscode.ExtensionContext): void {
   const output = vscode.window.createOutputChannel("Watchbill");
-  const where = (): Where => ({
-    trusted: vscode.workspace.isTrusted,
-    flatpak: isFlatpak(),
-    folder: pickFolder(
+  const where = (): Where => {
+    const folder = pickFolder(
       (vscode.workspace.workspaceFolders ?? []).map((f) => ({ scheme: f.uri.scheme, path: f.uri.fsPath })),
       (p) => existsSync(join(p, ".watchbill")),
-    ),
-  });
-  const terminals = new Terminals(() => vscode.window.createTerminal({ name: "wb" }));
+    );
+    return { trusted: vscode.workspace.isTrusted, flatpak: isFlatpak(), folder, noRepository: folder === undefined };
+  };
+  const terminals = new Terminals(() => vscode.window.createTerminal(terminalOptions(where())));
 
   const panel = new PanelView(where, terminals, say);
   void panel.refresh();
@@ -39,6 +38,8 @@ export function activate(context: vscode.ExtensionContext): void {
         void panel.refresh();
       }
     }),
+    // Trust granted after the panel opened: read wb at once.
+    vscode.workspace.onDidGrantWorkspaceTrust(() => void panel.refresh()),
     vscode.window.onDidCloseTerminal((t) => terminals.closed(t)),
     vscode.commands.registerCommand("watchbill.showVersion", async () => {
       try {
@@ -49,9 +50,10 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     }),
     vscode.commands.registerCommand("watchbill.status", () => {
-      const w = where();
-      if (!w.trusted) {
-        say(new WbRefusal("untrusted", "This workspace is not trusted, so no wb command runs: wb runs its patterns."));
+      try {
+        checkWhere(where());
+      } catch (err) {
+        say(err);
         return;
       }
       terminals.type(["status"]);
