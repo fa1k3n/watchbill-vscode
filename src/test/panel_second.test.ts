@@ -5,7 +5,7 @@ import { buildPanel, statusBar } from "../panel/model";
 import { Exec, runWb, checkWhere, WbRefusal } from "../wb/run";
 import { parseStatus } from "../wb/status";
 import { terminalOptions } from "../wb/where";
-import { lines, together } from "./golden";
+import { lines } from "./golden";
 
 // The answer to the second look at #1 (PR #42).
 
@@ -21,7 +21,8 @@ test("a null pinned revision and version: the bar leaves the pinned part out and
 });
 
 test("a pinned revision that is there is still said short", () => {
-  const bar = statusBar(buildPanel(parseStatus(together([], "in_the_flow")), 0));
+  const repo = { ...lines("in_the_flow")[0], pinned: { version: "0.13.0", revision: "a1b2c3d4e5f6" } };
+  const bar = statusBar(buildPanel(parseStatus(JSON.stringify(repo) + "\n"), 0));
   assert.match(bar.pinned ?? "", /^[0-9a-f]{7} pinned/);
 });
 
@@ -42,7 +43,7 @@ test("where no folder holds .watchbill, wb is not run, and the line says so", as
 });
 
 test("the terminals are made in the folder that was read", () => {
-  assert.deepEqual(terminalOptions({ trusted: true, flatpak: false, folder: "/work/brake" }), {
+  assert.deepEqual(terminalOptions({ folder: "/work/brake" }), {
     name: "wb",
     cwd: "/work/brake",
   });
@@ -72,4 +73,20 @@ test("the badge is centred: flex, a height and an equal line height", () => {
 
 test("makeNonce still makes a nonce", () => {
   assert.ok(makeNonce().length >= 16);
+});
+
+// Buttons: outline pills, centred in their row, in theme colours only.
+
+test("the buttons are outline pills centred in the row, with theme colours and a focus ring", () => {
+  const html = panelHtml("n", "x:");
+  const rule = /\.act \{([^}]*)\}/.exec(html)?.[1] ?? "";
+  assert.match(rule, /align-self: center/);
+  assert.match(rule, /border-radius: 999px/);
+  assert.match(rule, /background: transparent/);
+  assert.match(rule, /border: 1px solid var\(--vscode-button-background\)/);
+  assert.match(rule, /color: var\(--vscode-button-background\)/);
+  assert.match(html, /\.act:hover \{[^}]*--vscode-toolbar-hoverBackground/);
+  assert.match(html, /\.act:focus-visible \{[^}]*--vscode-focusBorder/);
+  assert.match(html, /\.row\.blocks \.act \{[^}]*--vscode-editorWarning-foreground/);
+  assert.doesNotMatch(rule, /#[0-9a-fA-F]{3,6}\b|rgb\(/);
 });
