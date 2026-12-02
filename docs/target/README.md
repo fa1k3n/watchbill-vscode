@@ -21,6 +21,8 @@ These pictures are the extension as it is meant to look, agreed on 2026-11-28. T
 | `plan.png` | A plan before acceptance: its jobs, its file, a ✕ on each row, the check | #13 |
 | `usage.png` | What it used: a job's turns, tokens and seconds, by session and by model | #39 |
 
+The folder `built/` holds `main.png` and `calm.png`: the panel as built at 0.1.0, from the made-up data (brake-controller), PR #42. Each sits beside the target of the same name.
+
 ## The elements
 
 Every element of every picture, where it comes from in `wb`, the issue that builds it, and its state. Decided on 2026-11-29 (#11): no picture is added or redrawn before its elements have rows here.
