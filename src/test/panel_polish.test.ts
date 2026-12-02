@@ -9,7 +9,7 @@ const html = panelHtml("n", "x:");
 test("a 1px line sits between the rows of a group, in the theme's colour, and none above the first row", () => {
   const rule = /\.row \+ \.row \{([^}]*)\}/.exec(html)?.[1] ?? "";
   assert.match(rule, /border-top: 1px solid var\(--vscode-panel-border, var\(--vscode-widget-border, var\(--vscode-sideBarSectionHeader-border\)\)\)/);
-  assert.doesNotMatch(html, /\.row \{[^}]*border-top/);
+  assert.doesNotMatch(html, /\n {2}\.row \{[^}]*border-top/);
   assert.doesNotMatch(rule, /#[0-9a-fA-F]{3,6}\b|rgb\(/);
 });
 

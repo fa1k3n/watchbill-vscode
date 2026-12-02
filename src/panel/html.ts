@@ -24,8 +24,11 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .strip .count { font-weight: 600; margin-right: 4px; }
   .strip .needs.on .count { color: var(--vscode-editorWarning-foreground); }
   input { width: 100%; box-sizing: border-box; margin-bottom: 6px; background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, transparent); padding: 3px 6px; }
-  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin: 12px 0 4px; opacity: .8; }
+  .fold { display: flex; align-items: center; gap: 4px; width: 100%; margin: 12px 0 4px; padding: 2px 0; font: inherit; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: inherit; background: transparent; border: 0; cursor: pointer; text-align: left; }
+  .fold .chev { flex: none; width: 12px; text-align: center; }
+  .fold:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
   .row { display: flex; align-items: flex-start; gap: 6px; padding: 5px 6px 5px 8px; border-left: 3px solid transparent; cursor: default; }
+  .row + .row { border-top: 1px solid var(--vscode-panel-border, var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border))); }
   .row.blocks { border-left-color: var(--vscode-editorWarning-foreground); background: color-mix(in srgb, var(--vscode-editorWarning-foreground) 8%, transparent); }
   .row .body { flex: 1; min-width: 0; }
   .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -35,7 +38,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .row.blocks:not(.seen) .chip { animation: pulse 2s ease-in-out infinite; }
   .badge { flex: none; display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; box-sizing: border-box; height: 16px; line-height: 16px; min-width: 22px; text-align: center; font-size: 11px; font-weight: 600; padding: 0 4px; border-radius: 4px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
   .row.blocks .badge { background: var(--vscode-editorWarning-foreground); color: var(--vscode-editor-background); }
-  .badge.bad { padding-top: 3px; background: transparent; color: var(--vscode-errorForeground); border: 1px solid var(--vscode-errorForeground); }
+  .badge.bad { background: transparent; color: var(--vscode-errorForeground); border: 1px solid var(--vscode-errorForeground); }
+  .badge.bad .glyph { display: inline-block; transform: translateY(0.2em); }
   .waited { margin-left: 6px; font-size: 11px; opacity: .7; }
   .act { white-space: nowrap; align-self: center; font: inherit; font-size: 11px; cursor: pointer; padding: 1px 10px; border-radius: 999px; background: transparent; border: 1px solid var(--vscode-button-background); color: var(--vscode-button-background); }
   .act:hover { background: var(--vscode-toolbar-hoverBackground); }
@@ -56,6 +60,9 @@ export function panelHtml(nonce: string, cspSource: string): string {
   const root = document.getElementById("root");
   const seen = new Set();
   let data = null, kind = null, text = "";
+  // Which groups are folded is the one thing kept, in the webview's own state; all start open.
+  const saved = vscode.getState();
+  const folded = new Set(saved && Array.isArray(saved.folded) ? saved.folded : []);
 
   function el(tag, cls, content) {
     const e = document.createElement(tag);
@@ -109,11 +116,25 @@ export function panelHtml(nonce: string, cspSource: string): string {
     for (const g of panel.groups) {
       const rows = g.rows.filter(matches);
       if (rows.length === 0) continue;
-      root.append(el("h2", "", g.title + " (" + rows.length + ")"));
+      const head = el("button", "fold");
+      head.setAttribute("aria-expanded", String(!folded.has(g.key)));
+      head.append(el("span", "chev", folded.has(g.key) ? "\u203A" : "\u2304"), el("span", "", g.title + " (" + rows.length + ")"));
+      head.onclick = () => {
+        if (folded.has(g.key)) folded.delete(g.key); else folded.add(g.key);
+        vscode.setState({ folded: [...folded] });
+        render();
+        const again = [...root.querySelectorAll(".fold")].find((b) => b.dataset.key === g.key);
+        if (again) again.focus();
+      };
+      head.dataset.key = g.key;
+      root.append(head);
+      if (folded.has(g.key)) continue;
       for (const r of rows) {
         const row = el("div", "row" + (r.chip.blocks ? " blocks" : "") + (seen.has(r.number) ? " seen" : ""));
         row.onclick = () => { if (!seen.has(r.number)) { seen.add(r.number); row.classList.add("seen"); } };
-        row.append(el("span", "badge" + (r.badge === "**" ? " bad" : ""), r.badge));
+        const badge = el("span", "badge" + (r.badge === "**" ? " bad" : ""));
+        badge.append(el("span", "glyph", r.badge));
+        row.append(badge);
         const body = el("div", "body");
         body.append(el("div", "title", r.title));
         if (r.subtitle) body.append(el("div", "sub", r.subtitle));
