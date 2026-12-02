@@ -12,7 +12,7 @@ export const FORMAT = 1;
 export interface Repository {
   kind: "repository";
   default_branch: string;
-  pinned: { version: string; revision: string };
+  pinned: { version: string | null; revision: string | null };
   installed_is_pinned: boolean;
   /** The paths whose change means `wb status` may say something new, as wb names them. */
   watch: string[];
@@ -26,21 +26,34 @@ export interface Round {
   time: string;
 }
 
+/** A session that runs now; `since` is in seconds since 1970. */
+export interface Running {
+  role: string;
+  round: number;
+  runner: string | null;
+  since: number;
+  quiet: number | null;
+}
+
 export interface Plan {
   kind: "plan";
   number: string;
   branch: string | null;
   stage: string | null;
-  /** Whose move it is, in wb's word. */
-  move: string;
+  /** Whose move it is, in wb's word; null for a plan that is done. */
+  move: string | null;
   person_move: string | null;
-  waits_for: { role: string; reason: string | null; name: string | null };
+  /** Null for a plan that is done, and for an open plan with no next role. */
+  waits_for: { role: string; reason: string | null; name: string | null } | null;
   changes: unknown[];
   questions: string[];
-  needs_person: string | null;
+  /** The role whose session needs a person, and its round; null where none does. */
+  needs_person: { role: string; round: number | null } | null;
   unpushed: number;
+  /** The jobs the plan is made of, in its order; a job may have no name. */
+  jobs: { name: string | null; hash: string }[];
   rounds: Round[];
-  running: unknown[];
+  running: Running[];
   kept: unknown[];
   /** Why wb could not read the plan's ref, in wb's words; null where it could. */
   not_read: string | null;

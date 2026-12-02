@@ -37,7 +37,7 @@ test("a plan in the flow is the agent's move, and names the role it waits for", 
   assert.equal(plan.number, "183");
   assert.equal(plan.stage, "tested");
   assert.equal(plan.move, "agent");
-  assert.equal(plan.waits_for.role, "coder");
+  assert.equal(plan.waits_for?.role, "coder");
   assert.deepEqual(
     plan.rounds.map((r) => [r.role, r.round]),
     [["tester", 1]],
@@ -48,7 +48,7 @@ test("a plan waiting on a person names the person's move and the question", () =
   const [plan] = parseStatus(example("waiting_on_a_person")).plans;
   assert.equal(plan.move, "person");
   assert.equal(plan.person_move, "question");
-  assert.equal(plan.waits_for.name, "176.coder.q1");
+  assert.equal(plan.waits_for?.name, "176.coder.q1");
   assert.deepEqual(plan.questions, ["176.coder.q1"]);
 });
 

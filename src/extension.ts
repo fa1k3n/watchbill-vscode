@@ -1,22 +1,45 @@
 import * as vscode from "vscode";
 import { handshake } from "./wb/handshake";
-import { WbRefusal, Where } from "./wb/run";
+import { checkWhere, Where } from "./wb/run";
+import { PanelView, VIEW_ID } from "./panel/view";
 import { Terminals } from "./wb/terminals";
-import { isFlatpak } from "./wb/where";
+import { isFlatpak, pickFolder, terminalOptions } from "./wb/where";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 
 /**
  * The extension starts where the workspace holds `.watchbill/`. Every part that runs `wb` goes through `src/wb/`
- * (#19). Until the panel of jobs (#1), it offers two commands: the version of `wb`, and `wb status` typed in a
+ * (#19). It shows the panel of jobs (#1), and offers two commands besides: the version of `wb`, and `wb status` typed in a
  * terminal of its own.
  */
 export function activate(context: vscode.ExtensionContext): void {
   const output = vscode.window.createOutputChannel("Watchbill");
-  const where = (): Where => ({ trusted: vscode.workspace.isTrusted, flatpak: isFlatpak() });
-  const terminals = new Terminals(() => vscode.window.createTerminal({ name: "wb" }));
+  const where = (): Where => {
+    const folder = pickFolder(
+      (vscode.workspace.workspaceFolders ?? []).map((f) => ({ scheme: f.uri.scheme, path: f.uri.fsPath })),
+      (p) => existsSync(join(p, ".watchbill")),
+    );
+    return { trusted: vscode.workspace.isTrusted, flatpak: isFlatpak(), folder, noRepository: folder === undefined };
+  };
+  const terminals = new Terminals(() => vscode.window.createTerminal(terminalOptions(where())));
+
+  const panel = new PanelView(where, terminals, say);
+  void panel.refresh();
 
   context.subscriptions.push(
     output,
-    vscode.window.onDidEndTerminalShellExecution((e) => terminals.ended(e.terminal)),
+    panel,
+    vscode.window.registerWebviewViewProvider(VIEW_ID, panel),
+    vscode.commands.registerCommand("watchbill.refresh", () => panel.refresh()),
+    // A command typed by a button ended: what it did shows at once, without waiting for the file watcher.
+    vscode.window.onDidEndTerminalShellExecution((e) => {
+      // Only a command the extension typed: each other command of the person is seen by the file watcher.
+      if (terminals.ended(e.terminal)) {
+        void panel.refresh();
+      }
+    }),
+    // Trust granted after the panel opened: read wb at once.
+    vscode.workspace.onDidGrantWorkspaceTrust(() => void panel.refresh()),
     vscode.window.onDidCloseTerminal((t) => terminals.closed(t)),
     vscode.commands.registerCommand("watchbill.showVersion", async () => {
       try {
@@ -27,9 +50,10 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     }),
     vscode.commands.registerCommand("watchbill.status", () => {
-      const w = where();
-      if (!w.trusted) {
-        say(new WbRefusal("untrusted", "This workspace is not trusted, so no wb command runs: wb runs its patterns."));
+      try {
+        checkWhere(where());
+      } catch (err) {
+        say(err);
         return;
       }
       terminals.type(["status"]);

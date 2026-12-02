@@ -1,0 +1,168 @@
+import { randomBytes } from "node:crypto";
+import { formatWait } from "./model";
+
+/** A nonce for the page's content security policy: 16 random bytes. */
+export function makeNonce(): string {
+  return randomBytes(16).toString("base64");
+}
+
+/**
+ * The page of the side panel. It is given the panel as data by `postMessage` and writes it with `textContent`, never
+ * as markup, so that a word from `wb` or a plan's name is never run. A button sends the row's number only: the
+ * extension looks up what the row's action is, and the webview never says which command is typed.
+ */
+export function panelHtml(nonce: string, cspSource: string): string {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${cspSource} 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style nonce="${nonce}">
+  body { padding: 0 8px 12px; font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); }
+  .strip { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+  .strip button { border: 1px solid var(--vscode-panel-border); background: transparent; color: inherit; border-radius: 10px; padding: 1px 8px; cursor: pointer; }
+  .strip button[aria-pressed="true"] { background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
+  .strip .count { font-weight: 600; margin-right: 4px; }
+  .strip .needs.on .count { color: var(--vscode-editorWarning-foreground); }
+  input { width: 100%; box-sizing: border-box; margin-bottom: 6px; background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, transparent); padding: 3px 6px; }
+  .fold { display: flex; align-items: center; gap: 4px; width: 100%; margin: 12px 0 4px; padding: 2px 0; font: inherit; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: inherit; background: transparent; border: 0; cursor: pointer; text-align: left; }
+  .fold .chev { flex: none; width: 12px; text-align: center; }
+  .fold:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+  .row { display: flex; align-items: flex-start; gap: 6px; padding: 5px 6px 5px 8px; border-left: 3px solid transparent; cursor: default; }
+  .row + .row { border-top: 1px solid var(--vscode-panel-border, var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border))); }
+  .row.blocks { border-left-color: var(--vscode-editorWarning-foreground); background: color-mix(in srgb, var(--vscode-editorWarning-foreground) 8%, transparent); }
+  .row .body { flex: 1; min-width: 0; }
+  .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sub, .detail { opacity: .7; font-size: 11px; overflow-wrap: anywhere; }
+  .chip { display: inline-block; margin-top: 2px; padding: 0 6px; border-radius: 8px; font-size: 11px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); opacity: .85; }
+  .row.blocks .chip { opacity: 1; background: var(--vscode-editorWarning-foreground); color: var(--vscode-editor-background); }
+  .row.blocks:not(.seen) .chip { animation: pulse 2s ease-in-out infinite; }
+  .badge { flex: none; display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; box-sizing: border-box; height: 16px; line-height: 16px; min-width: 22px; text-align: center; font-size: 11px; font-weight: 600; padding: 0 4px; border-radius: 4px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
+  .row.blocks .badge { background: var(--vscode-editorWarning-foreground); color: var(--vscode-editor-background); }
+  .badge.bad { background: transparent; color: var(--vscode-errorForeground); border: 1px solid var(--vscode-errorForeground); }
+  .badge.bad .glyph { display: inline-block; transform: translateY(0.2em); }
+  .waited { margin-left: 6px; font-size: 11px; opacity: .7; }
+  .act { white-space: nowrap; align-self: center; font: inherit; font-size: 11px; cursor: pointer; padding: 1px 10px; border-radius: 999px; background: transparent; border: 1px solid var(--vscode-button-background); color: var(--vscode-button-background); }
+  .act:hover { background: var(--vscode-toolbar-hoverBackground); }
+  .act:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+  .row.blocks .act { border-color: var(--vscode-editorWarning-foreground); color: var(--vscode-editorWarning-foreground); }
+  .line { margin: 12px 0; }
+  .toolbar { display: flex; justify-content: flex-end; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) {
+    .row.blocks:not(.seen) .chip { animation: none; outline: 2px solid var(--vscode-editorWarning-foreground); outline-offset: 1px; }
+  }
+</style></head>
+<body>
+<div id="root"></div>
+<script nonce="${nonce}">
+(function () {
+  const vscode = acquireVsCodeApi();
+  const root = document.getElementById("root");
+  const seen = new Set();
+  let data = null, kind = null, text = "";
+  // Which groups are folded is the one thing kept, in the webview's own state; all start open.
+  const saved = vscode.getState();
+  const folded = new Set(saved && Array.isArray(saved.folded) ? saved.folded : []);
+
+  function el(tag, cls, content) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (content !== undefined && content !== null) e.textContent = content;
+    return e;
+  }
+
+  function matches(r) {
+    if (kind && r.category !== kind) return false;
+    const t = text.trim().toLowerCase();
+    return !t || [r.number, r.title, r.subtitle, r.chip.text].some((s) => s && s.toLowerCase().includes(t));
+  }
+
+  ${formatWait.toString()}
+
+  // The waits count on this page's own clock from the second each began; nothing here asks wb.
+  const tick = () => {
+    for (const e of document.querySelectorAll(".waited")) {
+      e.textContent = formatWait(Date.now() / 1000 - Number(e.dataset.since));
+    }
+  };
+  setInterval(tick, 60000);
+
+  function render() {
+    root.replaceChildren();
+    const bar = el("div", "toolbar");
+    const refresh = el("button", "act", "Refresh");
+    refresh.onclick = () => vscode.postMessage({ type: "refresh" });
+    bar.append(refresh);
+    root.append(bar);
+    if (!data) { root.append(el("p", "line", "Reading wb status.")); return; }
+    if (data.state === "cannot-read") { root.append(el("p", "line", data.line)); return; }
+    const panel = data.panel;
+    const strip = el("div", "strip");
+    for (const s of panel.strip) {
+      const b = el("button", s.key === "needs_you" ? "needs" + (s.count > 0 ? " on" : "") : "");
+      b.setAttribute("aria-pressed", String(kind === s.key));
+      b.append(el("span", "count", String(s.count)), document.createTextNode(s.label));
+      b.onclick = () => { kind = kind === s.key ? null : s.key; render(); };
+      strip.append(b);
+    }
+    root.append(strip);
+    const input = el("input");
+    input.placeholder = "Filter";
+    input.value = text;
+    input.oninput = () => { text = input.value; render(); input.focus(); input.setSelectionRange(text.length, text.length); };
+    root.append(input);
+    const message = panel.calm;
+    if (message) { root.append(el("p", "line", message[0] + " " + message[1])); }
+    for (const g of panel.groups) {
+      const rows = g.rows.filter(matches);
+      if (rows.length === 0) continue;
+      const head = el("button", "fold");
+      head.setAttribute("aria-expanded", String(!folded.has(g.key)));
+      head.append(el("span", "chev", folded.has(g.key) ? "\u203A" : "\u2304"), el("span", "", g.title + " (" + rows.length + ")"));
+      head.onclick = () => {
+        if (folded.has(g.key)) folded.delete(g.key); else folded.add(g.key);
+        vscode.setState({ folded: [...folded] });
+        render();
+        const again = [...root.querySelectorAll(".fold")].find((b) => b.dataset.key === g.key);
+        if (again) again.focus();
+      };
+      head.dataset.key = g.key;
+      root.append(head);
+      if (folded.has(g.key)) continue;
+      for (const r of rows) {
+        const row = el("div", "row" + (r.chip.blocks ? " blocks" : "") + (seen.has(r.number) ? " seen" : ""));
+        row.onclick = () => { if (!seen.has(r.number)) { seen.add(r.number); row.classList.add("seen"); } };
+        const badge = el("span", "badge" + (r.badge === "**" ? " bad" : ""));
+        badge.append(el("span", "glyph", r.badge));
+        row.append(badge);
+        const body = el("div", "body");
+        body.append(el("div", "title", r.title));
+        if (r.subtitle) body.append(el("div", "sub", r.subtitle));
+        const chip = el("span", "chip", r.chip.text);
+        const line = el("div");
+        line.append(chip);
+        if (r.waited) {
+          const w = el("span", "waited", r.waited);
+          if (r.since !== null) w.dataset.since = String(r.since);
+          line.append(w);
+        }
+        body.append(line);
+        if (r.detail) body.append(el("div", "detail", r.detail));
+        row.append(body);
+        if (r.action) {
+          const label = r.action.kind === "start" ? "Start " + r.action.role : r.action.kind === "accept" ? "Accept" : "Answer";
+          const b = el("button", "act", label);
+          b.onclick = (e) => { e.stopPropagation(); seen.add(r.number); vscode.postMessage({ type: "act", number: r.number }); };
+          row.append(b);
+        }
+        root.append(row);
+      }
+    }
+  }
+
+  window.addEventListener("message", (e) => { data = e.data; render(); });
+  render();
+  vscode.postMessage({ type: "ready" });
+})();
+</script></body></html>`;
+}

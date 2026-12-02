@@ -21,6 +21,8 @@ These pictures are the extension as it is meant to look, agreed on 2026-11-28. T
 | `plan.png` | A plan before acceptance: its jobs, its file, a ✕ on each row, the check | #13 |
 | `usage.png` | What it used: a job's turns, tokens and seconds, by session and by model | #39 |
 
+The folder `built/` holds `main.png` and `calm.png`: the panel as built at 0.1.0, from the made-up data (brake-controller), PR #42. Each sits beside the target of the same name.
+
 ## The elements
 
 Every element of every picture, where it comes from in `wb`, the issue that builds it, and its state. Decided on 2026-11-29 (#11): no picture is added or redrawn before its elements have rows here.
@@ -128,3 +130,7 @@ The other pictures of 2026-11-28 (`answer.png`, `start.png`, `blocking.png`, `re
 - 2026-11-29: `settings-checks.png` redrawn (#12) with exactly the checks `wb doctor` prints today, in its order and under its names, and the planned check `local runner` (fa1k3n/watchbill#390), dimmed. No check of pin, signers, patterns, remote or git version.
 - 2026-11-29: `main.png` drawn whole from the HTML kit (#12, #13), with Jobs not planned at the top of the sidebar as `jobs.png` has it, and `trust.png` with it. The roles carry their new names (fa1k3n/watchbill#406).
 - 2026-11-30: what a job used (#39), from fa1k3n/watchbill#459: a tab of the job's page, each session and the job summed by model; tokens never summed across models; asked and mapped tier and effort both shown.
+- 2026-12-01: a job's row in `main.png` shows the plan's name where it was given one (`wb plan -b`), and its first job's name where the plan is named by its hash (7 or more hex digits alone, which `wb plan` refuses as a name), in place of the tracker's `#42 Debounce …`; the row's source is `wb status --format json`, `jobs` of a plan's line (#1, fa1k3n/watchbill#516). The owner's decision on #1.
+- 2026-12-02: two parts of `main.png` that the extension cannot build as drawn, listed so that the difference is not read as an omission (#1). The badge of stage is the stage letter of `wb status -s` (P A T B R F) and then the letter of why the person must move (Q N W P L), so a coder's round shows `B`, not `C`. The activity bar's badge shows the count of what needs the person, and does not pulse: VS Code gives no way to animate it.
+- 2026-12-02: the buttons are outline pills, centred in their row (the owner, on #1).
+- 2026-12-02: a line between rows, and the groups fold (the owner, on #1)

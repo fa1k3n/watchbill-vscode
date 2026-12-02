@@ -40,8 +40,41 @@
         "command": "watchbill.status",
         "title": "wb status, in a terminal",
         "category": "Watchbill"
+      },
+      {
+        "command": "watchbill.refresh",
+        "title": "Read wb status again",
+        "category": "Watchbill"
       }
-    ]
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "watchbill",
+          "title": "Watchbill",
+          "icon": "media/activitybar.svg"
+        }
+      ]
+    },
+    "views": {
+      "watchbill": [
+        {
+          "id": "watchbill.panel",
+          "name": "Jobs",
+          "type": "webview"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Watchbill",
+      "properties": {
+        "watchbill.notifyWhenNeedsYou": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show one notification when the state turns from nothing needing you to something that does."
+        }
+      }
+    }
   },
   "scripts": {
     "compile": "tsc -p .",
