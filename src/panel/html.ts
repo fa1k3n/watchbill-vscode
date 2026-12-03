@@ -41,12 +41,13 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .list { outline: none; }
   .row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 10px; padding: 6px 6px 6px 8px; cursor: pointer; }
   .row:hover { background: var(--vscode-list-hoverBackground); }
-  .row.selected { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
+  .row.selected { background: var(--vscode-list-inactiveSelectionBackground); color: var(--vscode-list-inactiveSelectionForeground, var(--vscode-foreground)); }
+  .list:focus-within .row.selected { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
   .list:focus .row.selected { outline: 1px solid var(--vscode-list-focusOutline, var(--vscode-focusBorder)); outline-offset: -1px; }
   .row .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .row svg, .out svg { fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
   svg.codicon { fill: currentColor; stroke: none; }
-  .state { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; align-self: center; }
+  .state { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; align-self: stretch; }
   .state svg { width: 22px; height: 22px; }
   .state.needs { color: var(--vscode-editorWarning-foreground); }
   .state.unread { color: var(--vscode-errorForeground); }
@@ -71,12 +72,23 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .badge { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 16px; line-height: 16px; min-width: 22px; text-align: center; font-family: var(--vscode-editor-font-family); font-size: 11px; padding: 0 4px; border-radius: 3px; background: var(--vscode-textCodeBlock-background); color: inherit; }
   .badge.bad { background: transparent; color: var(--vscode-errorForeground); border: 1px solid var(--vscode-errorForeground); }
   .badge.bad .glyph { display: inline-block; transform: translateY(0.2em); }
-  .out { flex-basis: 100%; box-sizing: border-box; margin: 8px 12px 2px 2px; font-size: 12px; cursor: default; background: var(--vscode-editorHoverWidget-background); color: var(--vscode-editorHoverWidget-foreground); border: 1px solid var(--vscode-editorHoverWidget-border); border-radius: 3px; }
-  .out.peek { position: absolute; z-index: 3; margin: 0; box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent); }
-  .out.peek[hidden] { display: none; }
+  .out { font-size: 12px; cursor: default; }
   .out .head { display: flex; align-items: center; gap: 8px; padding: 5px 10px; }
   .out .quiet { opacity: .8; font-size: 11px; }
-  .out dl { display: grid; grid-template-columns: minmax(84px, max-content) 1fr; gap: 3px 8px; margin: 0; padding: 6px 10px; border-top: 1px solid var(--vscode-editorHoverWidget-border); }
+  .out dl { display: grid; grid-template-columns: minmax(84px, max-content) 1fr; gap: 3px 8px; margin: 0; padding: 6px 10px; }
+  .out.peek { box-sizing: border-box; position: absolute; z-index: 3; margin: 0; background: var(--vscode-editorHoverWidget-background); color: var(--vscode-editorHoverWidget-foreground); border: 1px solid var(--vscode-editorHoverWidget-border); border-radius: 3px; box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent); }
+  .out.peek[hidden] { display: none; }
+  .out.peek dl { border-top: 1px solid var(--vscode-editorHoverWidget-border); }
+  .out.inplace { box-sizing: border-box; position: relative; flex-basis: calc(100% - 42px); margin-left: 42px; margin-top: 2px; background: none; border: 0; border-radius: 0; box-shadow: none; color: inherit; }
+  .out.inplace::before { content: ""; position: absolute; left: -26px; top: 0; bottom: 0; border-left: 1px solid var(--vscode-tree-indentGuidesStroke, rgba(128, 128, 128, .4)); }
+  .row.open .state { position: relative; }
+  .row.open .state::after { content: ""; position: absolute; left: 50%; top: calc(50% + 14px); bottom: -2px; border-left: 1px solid var(--vscode-tree-indentGuidesStroke, rgba(128, 128, 128, .4)); }
+  .out.inplace .head { padding: 4px 0; }
+  .out.inplace dl { padding: 6px 0; border-top: 1px solid var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35))); }
+  .row.selected .out.inplace { color: var(--vscode-list-inactiveSelectionForeground, var(--vscode-foreground)); }
+  .list:focus-within .row.selected .out.inplace { color: var(--vscode-list-activeSelectionForeground); }
+  .row.selected .out.inplace code, .row.selected .out.inplace .badge { background: transparent; }
+  .row.selected .out.inplace .next { color: inherit; text-decoration: underline; }
   .out dt { opacity: .7; }
   .out dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   .out dd svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 3px; }
@@ -365,7 +377,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
       list.append(head);
       if (folded.has(g.key)) continue;
       for (const r of rows) {
-        const row = el("div", "row" + (selected === r.number ? " selected" : ""));
+        const isOpen = open.has(r.number);
+        const row = el("div", "row" + (isOpen ? " open" : "") + (selected === r.number ? " selected" : ""));
         row.dataset.number = r.number;
         // VS Code's own menu of the row, on a right click or the gear: it holds the row's commands (#61).
         row.dataset.vscodeContext = JSON.stringify({ webviewSection: "job", job: r.number, preventDefaultContextMenuItems: true });
@@ -373,7 +386,6 @@ export function panelHtml(nonce: string, cspSource: string): string {
         row.setAttribute("aria-selected", String(selected === r.number));
         // The letters of wb status -s are read with the name, as the icon is not.
         row.setAttribute("aria-label", [r.title + ", " + r.foldOut.letters, r.says, r.stage, r.subtitle].filter((x) => x).join(", "));
-        const isOpen = open.has(r.number);
         row.setAttribute("aria-expanded", String(isOpen));
         // A click selects this row alone, drawn solid; opening it in the editor is the job's page (#2).
         row.onclick = () => { selected = r.number; render(); list.focus(); };
@@ -434,8 +446,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
         line3.append(gear);
         body.append(line3);
         row.append(body);
-        // Folded out by its icon: in place, under the row, and the rows below move down.
-        if (isOpen) row.append(foldOut(r, "out"));
+        // Folded out by its icon: in place, under the row, as one block with it, and the rows below move down.
+        if (isOpen) row.append(foldOut(r, "out inplace"));
         list.append(row);
       }
     }
