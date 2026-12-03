@@ -49,7 +49,7 @@ def xrow(name,icon,l2,age,stage,branch,cls="",act="",gear="",fold=""):
     a=(f'<span class="age">{CLOCK}{age}</span>' if age else '')+f'<span class="chev">{UP if "open" in cls else DOWN}</span>'
     st=f'{stage} &middot; ' if stage else ''
     b=f'<span class="act2">{act}</span>' if act else ''
-    # The row's tone, the colour of its icon, which the guide line of its fold-out takes (2026-12-03).
+    # The row's tone, the colour of its icon; the guide line of its fold-out is grey (#67, 2026-12-03).
     tone={"answer":" needs","accept":" needs","notread":" unread"}.get(icon,"")
     return (f'<div class="xr {cls}{tone}"><div class="ic">{ICON[icon]}</div><div class="tx"><div class="l1"><b>{name}</b>{a}</div>'
             f'<div class="l2">{l2}</div><div class="l3"><span class="br">{st}&#9095; {branch}</span><span class="end">{b}<span class="gear {gear}">{GEAR}</span></span></div></div>{fold}</div>')
@@ -71,12 +71,17 @@ FOLD={
 # A value of parts breaks only between its parts, each a unit that does not break, the dot held to the part before it (#67).
 def parts(*ps):
     return ' '.join(f'<span class="p">{x}{"&nbsp;&middot;" if i<len(ps)-1 else ""}</span>' for i,x in enumerate(ps))
+# Rounds break only between roles, each comma held to the role before it; a job's name is kept with its hash; the Next
+# command breaks only between its words (#67, the review of PR #68).
+def commas(text):
+    ps=text.split(", ")
+    return ' '.join(f'<span class="p">{x}{"," if i<len(ps)-1 else ""}</span>' for i,x in enumerate(ps))
 def fold(name,over=False):
     l,why,stg,br,jobs,last,cmd=FOLD[name]
     kv=lambda k,v:f'<div><span class="k">{k}</span><span class="v">{v}</span></div>'
     return (f'<div class="fold{" over" if over else ""}"><div class="hs"><code>{l}</code> <span class="note">&nbsp;{why}</span></div>'
-            f'<div class="hs">{kv("Stage",stg[0])}{kv("Rounds",stg[1])}{kv("Branch",parts("&#9095; "+br,"0 not pushed"))}{kv("Jobs",jobs)}</div>'
-            f'<div class="hs">{kv("Last session",parts(*last))}{kv("Next",f"<a>{cmd}</a>")}</div></div>')
+            f'<div class="hs">{kv("Stage",stg[0])}{kv("Rounds",commas(stg[1]))}{kv("Branch",parts("&#9095; "+br,"0 not pushed"))}{kv("Jobs",f'<span class="u">{jobs}</span>')}</div>'
+            f'<div class="hs">{kv("Last session",parts(*last))}{kv("Next","<a>"+" ".join(f'<span class="p">{w}</span>' for w in cmd.split(" "))+"</a>")}</div></div>')
 def rows(lst,sel=None,hov=None,gear=None,open_=()):
     out=''
     for n,i,l2,a,s,b,act in lst:

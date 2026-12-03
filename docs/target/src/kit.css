@@ -184,3 +184,9 @@ table.t2 td{padding:11px 18px;border-top:1px solid #2d2d2d;color:#e6e6e6;vertica
 .xr.sel .fold:not(.over) .k,.xr.sel .fold:not(.over) .note{color:#ffffff;opacity:.75}
 .xr.sel .fold:not(.over) code{background:transparent;color:inherit}
 .xr.sel .fold:not(.over) a{color:inherit;text-decoration:underline}
+/* #67, 2026-12-03, after the build of PR #68 at 05817f2: the guide line is grey, solid, 1 px, as the lines between the fold-out's parts, and it and the line across the foot read as one "L". It brightens a little on a row hovered or selected, as VS Code's active indent guide (tree.indentGuidesStroke, #585858 in Dark Modern). Colour is on the icon alone. */
+.fold:not(.over){--guide:#313131}
+.xr.sel .fold:not(.over),.xr.hov .fold:not(.over){--guide:#585858}
+.fold:not(.over)::before{width:1px;bottom:1px;background:var(--guide)}
+.fold:not(.over)::after{background:var(--guide)}
+.fold .u{white-space:nowrap}
