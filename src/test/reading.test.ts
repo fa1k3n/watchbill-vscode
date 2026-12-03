@@ -57,8 +57,17 @@ test("the status bar's text spins while reading, and not after", async () => {
   assert.equal(spinning("wb: 1 needs you", false), "wb: 1 needs you");
 });
 
-test("the toolbar sits below the view's progress bar, which VS Code draws along the top edge of the view", async () => {
+test("Refresh is a ↻ in the view's title bar, as in Explorer and Source Control, and not a button in the panel", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const pkg = JSON.parse(readFileSync(join(__dirname, "..", "..", "package.json"), "utf8"));
+  const command = pkg.contributes.commands.find((c: { command: string }) => c.command === "watchbill.refresh");
+  assert.equal(command.icon, "$(refresh)");
+  const title = pkg.contributes.menus["view/title"];
+  assert.ok(title.some((m: { command: string; when: string; group: string }) =>
+    m.command === "watchbill.refresh" && m.when === "view == watchbill.panel" && m.group === "navigation"));
   const { panelHtml } = await import("../panel/html");
-  const toolbar = /\n {2}\.toolbar \{([^}]*)\}/.exec(panelHtml("n", "x:"))?.[1] ?? "";
-  assert.match(toolbar, /margin-top: 6px/);
+  const html = panelHtml("n", "x:");
+  assert.doesNotMatch(html, /"Refresh"/);
+  assert.doesNotMatch(html, /type: "refresh"/);
 });

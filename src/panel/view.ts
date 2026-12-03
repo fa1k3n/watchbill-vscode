@@ -56,8 +56,6 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     view.webview.onDidReceiveMessage((m: { type?: string; number?: string }) => {
       if (m.type === "ready") {
         this.post();
-      } else if (m.type === "refresh") {
-        void this.refresh();
       } else if (m.type === "act" && typeof m.number === "string") {
         this.act(m.number);
       }

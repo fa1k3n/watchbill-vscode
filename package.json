@@ -44,9 +44,19 @@
       {
         "command": "watchbill.refresh",
         "title": "Read wb status again",
-        "category": "Watchbill"
+        "category": "Watchbill",
+        "icon": "$(refresh)"
       }
     ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "watchbill.refresh",
+          "when": "view == watchbill.panel",
+          "group": "navigation"
+        }
+      ]
+    },
     "viewsContainers": {
       "activitybar": [
         {
