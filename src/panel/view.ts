@@ -69,13 +69,13 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     view.webview.options = { enableScripts: true };
     const nonce = makeNonce();
     view.webview.html = panelHtml(nonce, view.webview.cspSource);
-    view.webview.onDidReceiveMessage((m: { type?: string; number?: string; job?: unknown }) => {
+    view.webview.onDidReceiveMessage((m: { type?: string; number?: string; job?: unknown; shown?: unknown }) => {
       if (m.type === "ready") {
         this.post();
       } else if (m.type === "act" && typeof m.number === "string") {
         this.act(m.number);
       } else if (m.type === "copy") {
-        this.copy(m.number, m.job);
+        this.copy(m.number, m.job, m.shown);
       }
     });
     view.onDidChangeVisibility(() => {
@@ -201,14 +201,15 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   }
 
   /**
-   * Copies a job's whole hash (#67). The webview names the row and the job's index; the hash is the last reading's,
-   * never the webview's word. It runs nothing and writes nothing of `wb`.
+   * Copies a job's whole hash (#67). The webview names the row, the job's index and the short hash it shows; the hash is
+   * the last reading's, never the webview's word, and nothing is copied where the reading has another job there. It
+   * runs nothing and writes nothing of `wb`.
    */
-  private copy(number: unknown, job: unknown): void {
+  private copy(number: unknown, job: unknown, shown: unknown): void {
     if (this.loaded?.state !== "shown") {
       return;
     }
-    const hash = hashOf(this.loaded.panel, number, job);
+    const hash = hashOf(this.loaded.panel, number, job, shown);
     if (hash === null) {
       return;
     }

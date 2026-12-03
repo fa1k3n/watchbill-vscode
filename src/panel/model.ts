@@ -58,10 +58,10 @@ export interface FoldOut {
   branch: string | null;
   unpushed: number;
   jobs: { name: string | null; hash: string }[];
-  /** Each role with its last round, in the order the roles first came: "tester 1 · coder 2"; null where none ran. */
-  rounds: string | null;
-  /** The last round: its role and round, its model where `wb` gives one, its time; null where none ran. */
-  last: string | null;
+  /** Each role with its last round, in the order the roles first came: ["tester 1", "coder 2"]; null where none ran. */
+  rounds: string[] | null;
+  /** The last round as its parts: its role and round, its model where `wb` gives one, its time; null where none ran. */
+  last: string[] | null;
   /** The command the row's action types, as it would be typed; null where the row has no action. */
   next: string | null;
 }
@@ -187,12 +187,12 @@ function meaningOf(plan: Plan): string {
 }
 
 /** Each role with its last round, in the order the roles first came. */
-function roundsOf(plan: Plan): string | null {
+function roundsOf(plan: Plan): string[] | null {
   const last = new Map<string, number>();
   for (const r of plan.rounds ?? []) {
     last.set(r.role, Math.max(r.round, last.get(r.role) ?? 0));
   }
-  return last.size === 0 ? null : [...last].map(([role, round]) => `${role} ${round}`).join(", ");
+  return last.size === 0 ? null : [...last].map(([role, round]) => `${role} ${round}`);
 }
 
 const two = (n: number): string => String(n).padStart(2, "0");
@@ -206,12 +206,12 @@ function shortTime(iso: string): string {
   return `${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
-function lastOf(plan: Plan): string | null {
+function lastOf(plan: Plan): string[] | null {
   const r = plan.rounds?.[plan.rounds.length - 1];
   if (!r) {
     return null;
   }
-  return [`${r.role} round ${r.round}`, r.model, shortTime(r.time)].filter((x) => x).join(" · ");
+  return [`${r.role} round ${r.round}`, r.model, shortTime(r.time)].filter((x): x is string => !!x);
 }
 
 function rowOf(plan: Plan, now: number): Row {
@@ -398,14 +398,19 @@ export function shouldNotify(before: number | null, now: number, enabled: boolea
 
 /**
  * The whole hash of a job, by its row's number and its index in the fold-out (#67): a click on a hash in the webview
- * names these two only, and the hash copied is the one of the last reading, never a word of the webview.
+ * names these two, and the short hash it shows. The hash copied is the one of the last reading, never a word of the
+ * webview, and only where it starts with the one shown: a reading that has put another job at that place copies none.
  */
-export function hashOf(panel: Panel, number: unknown, index: unknown): string | null {
+export function hashOf(panel: Panel, number: unknown, index: unknown, shown: unknown): string | null {
   if (typeof number !== "string" || typeof index !== "number" || !Number.isInteger(index) || index < 0) {
     return null;
   }
+  if (typeof shown !== "string" || shown === "") {
+    return null;
+  }
   const row = panel.groups.flatMap((g) => g.rows).find((r) => r.number === number);
-  return row?.foldOut.jobs[index]?.hash ?? null;
+  const hash = row?.foldOut.jobs[index]?.hash;
+  return hash !== undefined && hash.startsWith(shown) ? hash : null;
 }
 
 /** The rows of one kind of the summary strip, in the order shown. */

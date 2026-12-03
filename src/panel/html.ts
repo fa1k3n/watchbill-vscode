@@ -17,6 +17,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${cspSource} 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style nonce="${nonce}">
+  html { scrollbar-gutter: stable; }
   body { padding: 0 8px 12px; font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); }
   .search { display: flex; align-items: center; gap: 1px; position: relative; margin-bottom: 6px; padding-right: 2px; background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); }
   .search:focus-within { border-color: var(--vscode-focusBorder); }
@@ -80,12 +81,12 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .out.peek[hidden] { display: none; }
   .out.peek dl { border-top: 1px solid var(--vscode-editorHoverWidget-border); }
   .out.inplace { box-sizing: border-box; position: relative; flex-basis: calc(100% - 42px); margin-left: 42px; margin-top: 2px; background: none; border: 0; border-radius: 0; box-shadow: none; color: inherit; }
-  .out.inplace::before { content: ""; position: absolute; left: -27px; top: 0; bottom: -2px; width: 2px; background-image: linear-gradient(to bottom, currentColor 50%, transparent 50%); background-size: 2px 6px; background-position: left top; background-repeat: repeat round; clip-path: inset(0 0 2px 0); }
-  .out.inplace::after { content: ""; position: absolute; left: -27px; right: 0; bottom: 0; height: 1px; background: var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35))); }
-  .row.open:has(> .state.needs) .out.inplace::before { color: var(--vscode-editorWarning-foreground); }
-  .row.open:has(> .state.unread) .out.inplace::before { color: var(--vscode-errorForeground); }
+  .row.open { --guide: var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35))); }
+  .row.open:hover, .row.open.selected { --guide: var(--vscode-tree-indentGuidesStroke, var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35)))); }
+  .out.inplace::before { content: ""; position: absolute; left: -27px; top: 0; bottom: 1px; width: 1px; background: var(--guide); }
+  .out.inplace::after { content: ""; position: absolute; left: -27px; right: 0; bottom: 0; height: 1px; background: var(--guide); }
   .row.open .state { position: relative; }
-  .row.open .state::after { content: ""; position: absolute; left: calc(50% - 1px); top: calc(50% + 14px); bottom: -2px; width: 2px; background-image: linear-gradient(to bottom, currentColor 50%, transparent 50%); background-size: 2px 6px; background-position: left bottom; }
+  .row.open .state::after { content: ""; position: absolute; left: calc(50% - 1px); top: calc(50% + 14px); bottom: -2px; width: 1px; background: var(--guide); }
   .out.inplace dl { border-top: 1px solid var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35))); }
   .row.selected .out.inplace { color: var(--vscode-list-inactiveSelectionForeground, var(--vscode-foreground)); }
   .list:focus-within .row.selected .out.inplace { color: var(--vscode-list-activeSelectionForeground); }
@@ -98,11 +99,13 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .out .part { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
   .out .unit { display: inline-flex; max-width: 100%; white-space: nowrap; vertical-align: top; }
   .out .unit .part { min-width: 0; }
+  .out .unit code { flex: none; }
   .out .dot { flex: none; }
   .out .hash { cursor: pointer; }
   .out .hash:hover { text-decoration: underline; }
   .out .hash:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
   .out .next { font-family: var(--vscode-editor-font-family); font-size: 11px; color: var(--vscode-textLink-foreground); text-decoration: none; cursor: pointer; }
+  .out .next .part { text-decoration: inherit; }
   .out .next:hover { color: var(--vscode-textLink-activeForeground); text-decoration: underline; }
   .out .next:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
   .line { margin: 12px 0; }
@@ -218,22 +221,33 @@ export function panelHtml(nonce: string, cspSource: string): string {
       }
       if (dl.childElementCount > 0) box.append(dl);
     };
-    const jobs = el("span");
+    // Each job is one unit: its name, cut where it is too wide, held to its hash, and the comma after them (#67).
+    const jobs = [];
     d.jobs.forEach((j, i) => {
-      if (i > 0) jobs.append(document.createTextNode(", "));
-      if (j.name) jobs.append(document.createTextNode(j.name + " "));
-      // A click on the hash, or Enter or Space on it, copies the whole hash (#67): the page names the row and the job's
-      // index, and the extension takes the hash from its last reading.
+      // A click on the hash, or Enter or Space on it, copies the whole hash (#67): the page names the row, the job's
+      // index and the short hash it shows, and the extension takes the hash from its last reading.
       const short = j.hash.slice(0, 12);
       const hash = el("code", "hash", short);
       hash.setAttribute("role", "button");
       hash.setAttribute("aria-label", "Copy hash " + short);
       hash.title = "Copy hash";
       hash.tabIndex = 0;
-      const copy = (e) => { e.preventDefault(); e.stopPropagation(); vscode.postMessage({ type: "copy", number: r.number, job: i }); };
+      const copy = (e) => { e.preventDefault(); e.stopPropagation(); vscode.postMessage({ type: "copy", number: r.number, job: i, shown: short }); };
       hash.onclick = copy;
       hash.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") copy(e); };
-      jobs.append(hash);
+      const unit = el("span", "unit");
+      if (j.name) {
+        const name = el("span", "part", j.name);
+        cutTitle(name, j.name);
+        unit.append(name, el("span", "dot", "\u00A0"));
+      }
+      unit.append(hash);
+      if (i < d.jobs.length - 1) {
+        unit.append(el("span", "dot", ","));
+        jobs.push(unit, document.createTextNode(" "));
+      } else {
+        jobs.push(unit);
+      }
     });
     let branch = null;
     if (d.branch) {
@@ -242,33 +256,45 @@ export function panelHtml(nonce: string, cspSource: string): string {
       cutTitle(name, d.branch);
       branch = parts([name, d.unpushed + " not pushed"]);
     }
-    part([["Stage", d.stage], ["Rounds", d.rounds], ["Branch", branch], ["Jobs", d.jobs.length > 0 ? jobs : null]]);
+    part([["Stage", d.stage], ["Rounds", d.rounds ? parts(d.rounds, ",") : null], ["Branch", branch], ["Jobs", d.jobs.length > 0 ? jobs : null]]);
     let link = null;
     if (d.next) {
       // The page sends the row's number alone: the extension types the row's action, from what wb printed.
-      const next = el("a", "next", d.next);
+      const next = el("a", "next");
+      next.append(...words(d.next));
       next.href = "#";
       next.onclick = (e) => { e.preventDefault(); e.stopPropagation(); vscode.postMessage({ type: "act", number: r.number }); };
       link = next;
     }
-    part([["Last session", d.last ? parts(d.last.split(" \u00B7 ")) : null], ["Next", link]]);
+    part([["Last session", d.last ? parts(d.last) : null], ["Next", link]]);
   }
   // Text cut with an ellipsis shows whole on hover; text that fits has no tooltip (#67).
   function cutTitle(e, whole) {
     e.onmouseenter = () => { e.title = e.scrollWidth > e.clientWidth ? whole : ""; };
   }
   // A value of parts, as "planner round 4 \u00B7 claude-opus-5-5 \u00B7 12-03 06:34", breaks only between its parts
-  // (#67): each part is one unit, cut with an ellipsis where it is wider than the column. The dot is held in one unit
-  // with the part before it, so that a line never starts with it, even after a part cut short.
-  function parts(list) {
+  // (#67): each part is one unit, cut with an ellipsis where it is wider than the column. The dot, or the comma, is held
+  // in one unit with the part before it, so that a line never starts with it, even after a part cut short.
+  function parts(list, sep = "\u00A0\u00B7") {
     const out = [];
     list.forEach((p, i) => {
       let e = p;
       if (typeof p === "string") { e = el("span", "part", p); cutTitle(e, p); }
       if (i === list.length - 1) { out.push(e); return; }
       const unit = el("span", "unit");
-      unit.append(e, el("span", "dot", "\u00A0\u00B7"));
+      unit.append(e, el("span", "dot", sep));
       out.push(unit, document.createTextNode(" "));
+    });
+    return out;
+  }
+  // A command breaks only between its words (#67): each word is one part, and the line may break at the space between.
+  function words(text) {
+    const out = [];
+    text.split(" ").forEach((w, i) => {
+      if (i > 0) out.push(document.createTextNode(" "));
+      const e = el("span", "part", w);
+      cutTitle(e, w);
+      out.push(e);
     });
     return out;
   }
