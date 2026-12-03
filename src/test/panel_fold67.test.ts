@@ -217,7 +217,10 @@ const plan = {
     { name: "debounce", hash: HASH },
     { name: "filter", hash: "a41f3c07be92aa55aa55aa55aa55aa55aa55aa55" },
   ],
-  rounds: [{ role: "planner", round: 4, model: "claude-opus-5-5", ran: null, time: "2026-12-03T06:34:00Z" }],
+  rounds: [
+    { role: "tester", round: 1, model: "claude-opus-5-5", ran: null, time: "2026-12-03T06:00:00Z" },
+    { role: "planner", round: 4, model: "claude-opus-5-5", ran: null, time: "2026-12-03T06:34:00Z" },
+  ],
 };
 const panel = buildPanel(parseStatus(together([plan])), 0);
 const row = panel.groups.flatMap((g) => g.rows).find((r) => r.number === "42-debounce")!;
@@ -239,11 +242,13 @@ test("the last session is drawn as its parts, each a unit of its own, joined by 
   const { out } = openRow();
   const dd = ddOf(out, "Last session");
   const parts = all(dd).filter((n) => has(n, "part"));
+  // The model gives the parts as a list, and the page draws them as they are, never splitting a string again.
   assert.deepEqual(
     parts.map((n) => n.text),
-    row.foldOut.last!.split(" \u00B7 "),
+    row.foldOut.last,
   );
   assert.equal(parts.length, 3);
+  assert.doesNotMatch(html, /\.split\(" \\u00B7 "\)/);
   // Each part but the last is held in one unit with the dot after it, behind a space that does not break; the line
   // may break at the space between the units.
   const units = dd.children.filter((n) => has(n, "unit"));
@@ -256,7 +261,7 @@ test("the last session is drawn as its parts, each a unit of its own, joined by 
     dd.children.filter((n) => n.tag === "#text").map((n) => n.text),
     [" ", " "],
   );
-  assert.equal(dd.text, row.foldOut.last!.replaceAll(" \u00B7 ", "\u00A0\u00B7 "));
+  assert.equal(dd.text, row.foldOut.last!.join("\u00A0\u00B7 "));
 });
 
 test("the branch and its commits not pushed are two parts", () => {
@@ -303,14 +308,14 @@ test("a job's hash is a button for screen readers, says Copy hash, and can take 
   assert.equal(h.tabIndex, 0);
 });
 
-test("a click on a job's hash sends the row's number and the job's index, never the hash", () => {
+test("a click on a job's hash sends the row's number, the job's index and the short hash it shows, never the whole hash", () => {
   const { out, posted } = openRow();
   const hashes = all(out).filter((n) => has(n, "hash"));
   let stopped = false;
   (hashes[1].onclick as (e: unknown) => void)({ preventDefault: () => {}, stopPropagation: () => (stopped = true) });
-  assert.deepEqual(posted.at(-1), { type: "copy", number: "42-debounce", job: 1 });
+  assert.deepEqual(posted.at(-1), { type: "copy", number: "42-debounce", job: 1, shown: "a41f3c07be92" });
   assert.ok(stopped, "the click does not also select the row");
-  assert.ok(!JSON.stringify(posted).includes(HASH.slice(0, 12)));
+  assert.ok(!JSON.stringify(posted).includes(HASH.slice(0, 13)));
 });
 
 test("Enter or Space on a job's hash with the focus copies it as a click does; another key does not", () => {
@@ -323,8 +328,8 @@ test("Enter or Space on a job's hash with the focus copies it as a click does; a
   assert.deepEqual(
     posted.filter((m) => (m as { type: string }).type === "copy"),
     [
-      { type: "copy", number: "42-debounce", job: 0 },
-      { type: "copy", number: "42-debounce", job: 0 },
+      { type: "copy", number: "42-debounce", job: 0, shown: HASH.slice(0, 12) },
+      { type: "copy", number: "42-debounce", job: 0, shown: HASH.slice(0, 12) },
     ],
   );
 });
@@ -336,17 +341,107 @@ test("the hash looks as a thing to click: a pointer, and underlined under the po
 });
 
 test("the extension looks the hash up in its last reading, by the row's number and the job's index", () => {
-  assert.equal(hashOf(panel, "42-debounce", 0), HASH);
-  assert.equal(hashOf(panel, "42-debounce", 1), "a41f3c07be92aa55aa55aa55aa55aa55aa55aa55");
+  assert.equal(hashOf(panel, "42-debounce", 0, HASH.slice(0, 12)), HASH);
+  assert.equal(hashOf(panel, "42-debounce", 1, "a41f3c07be92"), "a41f3c07be92aa55aa55aa55aa55aa55aa55aa55");
   for (const bad of [2, -1, 0.5, "0", null, undefined, Number.NaN]) {
-    assert.equal(hashOf(panel, "42-debounce", bad), null, String(bad));
+    assert.equal(hashOf(panel, "42-debounce", bad, HASH.slice(0, 12)), null, String(bad));
   }
-  assert.equal(hashOf(panel, "43-other", 0), null);
+  assert.equal(hashOf(panel, "43-other", 0, HASH.slice(0, 12)), null);
+});
+
+test("the extension copies the hash only where the reading's hash at that place starts with the one the page showed", () => {
+  // A refresh between the drawing and the click may have put another job at that index: then nothing is copied.
+  assert.equal(hashOf(panel, "42-debounce", 0, "a41f3c07be92"), null);
+  assert.equal(hashOf(panel, "42-debounce", 1, HASH.slice(0, 12)), null);
+  // The page must say what it showed: nothing, an empty word or another type copies nothing.
+  for (const bad of [undefined, null, "", 3, ["3f9a1c2b7e01"]]) {
+    assert.equal(hashOf(panel, "42-debounce", 0, bad), null, String(bad));
+  }
+  // The value copied is still the reading's, never the page's word.
+  assert.equal(hashOf(panel, "42-debounce", 0, "3f9a"), HASH);
 });
 
 test("the extension writes the hash to the clipboard and says Copied with its short hash, for two seconds", () => {
   assert.match(view, /m\.type === "copy"/);
-  assert.match(view, /hashOf\(this\.loaded\.panel, number, job\)/);
+  assert.match(view, /this\.copy\(m\.number, m\.job, m\.shown\)/);
+  assert.match(view, /hashOf\(this\.loaded\.panel, number, job, shown\)/);
   assert.match(view, /vscode\.env\.clipboard\.writeText\(hash\)/);
   assert.match(view, /vscode\.window\.setStatusBarMessage\(`Copied \$\{hash\.slice\(0, 12\)\}`, 2000\)/);
+});
+
+// The review of PR #68 at 05817f2.
+
+test("the Next command breaks only between its words: each word is one unit that does not break (#67, review 1)", () => {
+  const { out } = openRow();
+  const a = all(ddOf(out, "Next")).find((n) => n.tag === "a")!;
+  const next = row.foldOut.next!;
+  assert.ok(next.includes(" "), next);
+  const words = a.children.filter((n) => has(n, "part"));
+  assert.deepEqual(
+    words.map((n) => n.text),
+    next.split(" "),
+  );
+  // Between the words a plain space, where the line may break; the link reads as the command.
+  assert.deepEqual(
+    a.children.filter((n) => n.tag === "#text").map((n) => n.text),
+    next.split(" ").slice(1).map(() => " "),
+  );
+  assert.equal(a.text, next);
+  // A word wider than the column is cut with an ellipsis and shows whole on hover, as a part does.
+  Object.assign(words[0], { scrollWidth: 90, clientWidth: 40 });
+  (words[0].onmouseenter as () => void)();
+  assert.equal(words[0].title, words[0].text);
+  // A word is an inline block, which takes no underline from the link unless it is asked to.
+  assert.match(rule(".out .next .part"), /text-decoration: inherit/);
+});
+
+test("Rounds are drawn as parts, one a role with its round, each comma held to the part before it (#67, review 2)", () => {
+  const { out } = openRow();
+  const dd = ddOf(out, "Rounds");
+  const parts = all(dd).filter((n) => has(n, "part"));
+  assert.deepEqual(
+    parts.map((n) => n.text),
+    ["tester 1", "planner 4"],
+  );
+  const units = dd.children.filter((n) => has(n, "unit"));
+  assert.equal(units.length, 1);
+  assert.equal(units[0].children[1].text, ",");
+  assert.equal(dd.text, "tester 1, planner 4");
+});
+
+test("a job's name is kept with its hash in one unit, and the comma after it with them (#67, review 2)", () => {
+  const { out } = openRow();
+  const dd = ddOf(out, "Jobs");
+  const units = dd.children.filter((n) => has(n, "unit"));
+  assert.equal(units.length, 2);
+  assert.deepEqual(
+    units.map((u) => u.children.map((c) => (has(c, "part") ? "part" : has(c, "hash") ? "hash" : c.text))),
+    [
+      ["part", "\u00A0", "hash", ","],
+      ["part", "\u00A0", "hash"],
+    ],
+  );
+  assert.deepEqual(
+    dd.children.filter((n) => n.tag === "#text").map((n) => n.text),
+    [" "],
+  );
+  assert.equal(dd.text, `debounce\u00A0${HASH.slice(0, 12)}, filter\u00A0a41f3c07be92`);
+  // The name gives way before the hash does.
+  assert.match(rule(".out .unit code"), /flex: none/);
+});
+
+test("the row sets no text size or spacing of its own, which the hover, a child of the page, would not share (#67, review 3)", () => {
+  // The hover's fold-out inherits its text from the page's body, the open one from the row: a font size, line height or
+  // spacing set on the row, its body, the list or one fold-out alone would make the two lay out their text apart, while
+  // the tests of their geometry still passed. Text sizes are set on the parts of the fold-out, which both share.
+  const own = /(?:^|[ ;])(font|font-size|font-family|line-height|letter-spacing|word-spacing): /;
+  for (const s of [".list", ".row", ".row:hover", ".row.selected", ".row.open", ".row .body", ".out.peek", ".out.inplace", ".row.open:hover, .row.open.selected"]) {
+    assert.doesNotMatch(rule(s), own, s);
+  }
+  assert.notEqual(rule(".row"), "");
+  assert.notEqual(rule(".row .body"), "");
+});
+
+test("the page keeps room for a scroll bar, so that one appearing does not narrow the fold-out's column (#67, review 4)", () => {
+  assert.match(rule("html"), /scrollbar-gutter: stable/);
 });

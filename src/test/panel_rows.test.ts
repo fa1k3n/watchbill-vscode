@@ -88,22 +88,22 @@ test("the fold-out: the jobs, each with its name and its hash as wb gives them",
   assert.deepEqual(rowOf(planOf("running")).foldOut.jobs, []);
 });
 
-test("the fold-out: the rounds by role, each role's last round, in the order the roles first came", () => {
+test("the fold-out: the rounds by role, each role's last round, in the order the roles first came, as a list of parts (#67)", () => {
   const plan = planOf("running");
-  assert.equal(rowOf(plan).foldOut.rounds, "tester 1, coder 1");
+  assert.deepEqual(rowOf(plan).foldOut.rounds, ["tester 1", "coder 1"]);
   const more = {
     ...plan,
     rounds: [...plan.rounds, { role: "reviewer", round: 1, model: null, ran: null, time: "2000-01-02T00:00:00Z" }, { role: "coder", round: 2, model: null, ran: null, time: "2000-01-03T00:00:00Z" }],
   };
-  assert.equal(rowOf(more).foldOut.rounds, "tester 1, coder 2, reviewer 1");
+  assert.deepEqual(rowOf(more).foldOut.rounds, ["tester 1", "coder 2", "reviewer 1"]);
   assert.equal(rowOf(planOf("plan_to_accept")).foldOut.rounds, null);
 });
 
-test("the fold-out: the last session, its role, round, model and time; a model wb does not give is left out", () => {
+test("the fold-out: the last session, its role, round, model and time, as a list of parts; a model wb does not give is left out (#67)", () => {
   const plan = planOf("needs_a_person");
-  assert.equal(rowOf(plan).foldOut.last, "coder round 1 · 01-01 00:00");
+  assert.deepEqual(rowOf(plan).foldOut.last, ["coder round 1", "01-01 00:00"]);
   const withModel = { ...plan, rounds: [{ ...plan.rounds[0], model: "claude-opus-5-5", time: "2026-11-27T10:37:00Z" }] };
-  assert.equal(rowOf(withModel).foldOut.last, "coder round 1 · claude-opus-5-5 · 11-27 10:37");
+  assert.deepEqual(rowOf(withModel).foldOut.last, ["coder round 1", "claude-opus-5-5", "11-27 10:37"]);
   assert.equal(rowOf(planOf("plan_to_accept")).foldOut.last, null);
 });
 

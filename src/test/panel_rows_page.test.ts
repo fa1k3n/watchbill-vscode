@@ -60,12 +60,9 @@ test("colour is on the icon alone: amber for what needs the person, red for what
     .filter(([, body]) => /editorWarning-foreground|errorForeground/.test(body))
     .map(([selector]) => selector.trim());
   // The `**` of the fold-out is not on the row; the strip of pills has gone to the status bar (#61). The guide line of a
-  // row folded out takes its icon's colour (the owner, 2026-12-03, after the build at 37c9dc7); the line across the
-  // fold-out's foot that closes it stays quiet (after the build at 8f7e7db).
+  // row folded out is grey, as the line across its foot (the owner, 2026-12-03, after the build of PR #68, #67).
   assert.deepEqual(coloured.sort(), [
     ".badge.bad",
-    ".row.open:has(> .state.needs) .out.inplace::before",
-    ".row.open:has(> .state.unread) .out.inplace::before",
     ".state.needs",
     ".state.unread",
   ]);
