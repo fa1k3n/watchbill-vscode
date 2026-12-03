@@ -31,6 +31,8 @@ export function activate(context: vscode.ExtensionContext): void {
     panel,
     vscode.window.registerWebviewViewProvider(VIEW_ID, panel),
     vscode.commands.registerCommand("watchbill.refresh", () => panel.refresh()),
+    vscode.commands.registerCommand("watchbill.collapseAll", () => panel.fold("collapse")),
+    vscode.commands.registerCommand("watchbill.expandAll", () => panel.fold("expand")),
     // A command typed by a button ended: what it did shows at once, without waiting for the file watcher.
     vscode.window.onDidEndTerminalShellExecution((e) => {
       // Only a command the extension typed: each other command of the person is seen by the file watcher.

@@ -113,6 +113,13 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     }
   }
 
+  /** Folds every group of the panel, or opens every one: Collapse All and Expand All of the view's "…" menu (#54). */
+  fold(all: "collapse" | "expand"): void {
+    if (this.view) {
+      void this.view.webview.postMessage({ type: "fold", all });
+    }
+  }
+
   /** Types the action of the row the webview names. What is typed comes from the last reading, never from the webview. */
   private act(number: string): void {
     if (this.loaded?.state !== "shown") {

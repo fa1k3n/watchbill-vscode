@@ -232,7 +232,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
       head.append(el("span", "chev", folded.has(g.key) ? "\u203A" : "\u2304"), el("span", "", g.title + " (" + rows.length + ")"));
       head.onclick = () => {
         if (folded.has(g.key)) folded.delete(g.key); else folded.add(g.key);
-        vscode.setState({ folded: [...folded] });
+        keepFolded();
         render();
         const again = [...list.querySelectorAll(".fold")].find((b) => b.dataset.key === g.key);
         if (again) again.focus();
@@ -275,7 +275,19 @@ export function panelHtml(nonce: string, cspSource: string): string {
     }
   }
 
-  window.addEventListener("message", (e) => { data = e.data; render(); });
+  // The groups of the panel, as GROUPS of model.ts: Collapse All folds each, even one not shown yet (#54).
+  function keepFolded() { vscode.setState({ folded: [...folded] }); }
+  const GROUP_KEYS = ["your_move", "agents_move", "not_read"];
+  window.addEventListener("message", (e) => {
+    if (e.data && e.data.type === "fold") {
+      if (e.data.all === "collapse") { for (const key of GROUP_KEYS) folded.add(key); } else { folded.clear(); }
+      keepFolded();
+      render();
+      return;
+    }
+    data = e.data;
+    render();
+  });
   render();
   vscode.postMessage({ type: "ready" });
 })();
