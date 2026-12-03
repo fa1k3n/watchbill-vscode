@@ -190,3 +190,6 @@ table.t2 td{padding:11px 18px;border-top:1px solid #2d2d2d;color:#e6e6e6;vertica
 .fold:not(.over)::before{width:1px;bottom:1px;background:var(--guide)}
 .fold:not(.over)::after{background:var(--guide)}
 .fold .u{white-space:nowrap}
+/* #67, the owner, 2026-12-03, later on PR #68: VS Code's codicon copy right after each job's hash, 14 px, in descriptionForeground, always shown; it is the button that copies the hash. */
+.fold .cp{display:inline-flex;vertical-align:-2px;margin-left:3px;color:#9d9d9d}
+.xr.sel .fold:not(.over) .cp{color:inherit}

@@ -40,6 +40,8 @@ ICON={
 # VS Code's codicons (16 x 16): the gear of the Extensions view (`settings-gear`), and the fold-out icon (`chevron-down`, `chevron-up`)
 GEAR='<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M9.1 4.4L8.6 2H7.4l-.5 2.4-.7.3-2-1.3-.9.8 1.3 2-.2.7-2.4.5v1.2l2.4.5.3.8-1.3 2 .8.8 2-1.3.8.3.4 2.3h1.2l.5-2.4.8-.3 2 1.3.8-.8-1.3-2 .3-.8 2.3-.4V7.4l-2.4-.5-.3-.8 1.3-2-.8-.8-2 1.3-.7-.2zM9.4 1l.5 2.4L12 2.1l2 2-1.4 2.1 2.4.4v2.8l-2.4.5L14 12l-2 2-2.1-1.4-.5 2.4H6.6l-.5-2.4L4 13.9l-2-2 1.4-2.1L1 9.4V6.6l2.4-.5L2.1 4l2-2 2.1 1.4.4-2.4h2.8zm.6 7c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zM8 9c.6 0 1-.4 1-1s-.4-1-1-1-1 .4-1 1 .4 1 1 1z"/></svg>'
 DOWN='<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M7.976 10.072l4.357-4.357.62.618L8.284 11h-.618L3 6.333l.619-.618 4.357 4.357z"/></svg>'
+# VS Code's codicon `copy`, beside each job's hash: the button that copies it, always shown (#67, the owner, 2026-12-03)
+COPY='<span class="cp"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M3 5V12.73C2.4 12.38 2 11.74 2 11V5C2 2.79 3.79 1 6 1H9C9.74 1 10.38 1.4 10.73 2H6C4.35 2 3 3.35 3 5ZM11 15H6C4.897 15 4 14.103 4 13V5C4 3.897 4.897 3 6 3H11C12.103 3 13 3.897 13 5V13C13 14.103 12.103 15 11 15ZM12 5C12 4.448 11.552 4 11 4H6C5.448 4 5 4.448 5 5V13C5 13.552 5.448 14 6 14H11C11.552 14 12 13.552 12 13V5Z"/></svg></span>'
 UP='<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M8.024 5.928l-4.357 4.357-.62-.618L7.716 5h.618L13 9.667l-.619.618-4.357-4.357z"/></svg>'
 CLOCK=svg('<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',"#9d9d9d",13)
 def grp(name,n,open=True):
@@ -65,8 +67,8 @@ NOTREAD=[("31-flash-wear","notread","Not read: refs/watchbill/plans/31-flash-wea
 # `wb status -s` (`stage`, `person_move`), the `stage` and `rounds[]` by role, `branch` and `unpushed`, `jobs[]` (name, hash),
 # the last of `rounds[]` (role, round, model, time), and the command the row's action types, as a link to a terminal.
 FOLD={
- "42-debounce":("BQ","built, waits for your answer",("built","planner 1, tester 1, coder 2, reviewer 1"),"issue-42-debounce","debounce <code>3f9a1c2b7e01</code>",("reviewer round 1","claude-opus-5-5","11-27 11:02"),"wb answer 42-debounce --show"),
- "44-can-timeout":("PP","planned, waits for your acceptance",("planned","planner 1"),"issue-44-can-timeout","can-timeout <code>a41f3c07be92</code>",("planner round 1","claude-opus-5-5","11-27 10:37"),"wb accept 44-can-timeout"),
+ "42-debounce":("BQ","built, waits for your answer",("built","planner 1, tester 1, coder 2, reviewer 1"),"issue-42-debounce","debounce <code>3f9a1c2b7e01</code>"+COPY,("reviewer round 1","claude-opus-5-5","11-27 11:02"),"wb answer 42-debounce --show"),
+ "44-can-timeout":("PP","planned, waits for your acceptance",("planned","planner 1"),"issue-44-can-timeout","can-timeout <code>a41f3c07be92</code>"+COPY,("planner round 1","claude-opus-5-5","11-27 10:37"),"wb accept 44-can-timeout"),
 }
 # A value of parts breaks only between its parts, each a unit that does not break, the dot held to the part before it (#67).
 def parts(*ps):
