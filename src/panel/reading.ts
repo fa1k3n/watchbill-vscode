@@ -38,7 +38,13 @@ export class Reader {
   }
 }
 
-/** The status bar's text, with VS Code's spinning icon before it while a read runs. */
+/**
+ * The status bar's text, with VS Code's spinning icon while a read runs: in place of the codicon the text starts with,
+ * so that the item stays one icon and its words (#61), else before it.
+ */
 export function spinning(text: string, busy: boolean): string {
-  return busy ? `$(sync~spin) ${text}` : text;
+  if (!busy) {
+    return text;
+  }
+  return /^\$\([^)]*\) /.test(text) ? text.replace(/^\$\([^)]*\) /, "$(sync~spin) ") : `$(sync~spin) ${text}`;
 }

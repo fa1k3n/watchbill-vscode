@@ -35,7 +35,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .menu .n { margin-left: auto; opacity: .7; }
   .fold { display: flex; align-items: center; gap: 4px; width: 100%; margin: 8px 0 2px; padding: 3px 0; font: inherit; font-weight: 700; color: inherit; background: transparent; border: 0; cursor: pointer; text-align: left; }
   .fold .chev { flex: none; width: 12px; text-align: center; }
-  .fold .tally { margin-left: auto; box-sizing: border-box; min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; font-weight: 400; text-align: center; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
+  .fold .tally { margin-left: auto; box-sizing: border-box; min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; font-weight: 400; text-align: center; background: var(--vscode-keybindingLabel-background, rgba(128, 128, 128, .17)); color: var(--vscode-descriptionForeground); }
   .fold ~ .fold { border-top: 1px solid var(--vscode-sideBarSectionHeader-border, var(--vscode-panel-border)); padding-top: 8px; }
   .fold:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
   .list { outline: none; }
@@ -80,10 +80,10 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .out.peek[hidden] { display: none; }
   .out.peek dl { border-top: 1px solid var(--vscode-editorHoverWidget-border); }
   .out.inplace { box-sizing: border-box; position: relative; flex-basis: calc(100% - 42px); margin-left: 42px; margin-top: 2px; background: none; border: 0; border-radius: 0; box-shadow: none; color: inherit; }
-  .out.inplace::before { content: ""; position: absolute; left: -27px; top: 0; bottom: 5px; width: 2px; background-image: linear-gradient(to bottom, currentColor 50%, transparent 50%); background-size: 2px 6px; background-position: left top; }
-  .out.inplace::after { content: ""; position: absolute; left: -27px; bottom: 0; box-sizing: border-box; width: 6px; height: 5px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; }
-  .row.open:has(> .state.needs) .out.inplace::before, .row.open:has(> .state.needs) .out.inplace::after { color: var(--vscode-editorWarning-foreground); }
-  .row.open:has(> .state.unread) .out.inplace::before, .row.open:has(> .state.unread) .out.inplace::after { color: var(--vscode-errorForeground); }
+  .out.inplace::before { content: ""; position: absolute; left: -27px; top: 0; bottom: -2px; width: 2px; background-image: linear-gradient(to bottom, currentColor 50%, transparent 50%); background-size: 2px 6px; background-position: left top; background-repeat: repeat round; clip-path: inset(0 0 2px 0); }
+  .out.inplace::after { content: ""; position: absolute; left: -27px; right: 0; bottom: 0; height: 1px; background: var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35))); }
+  .row.open:has(> .state.needs) .out.inplace::before { color: var(--vscode-editorWarning-foreground); }
+  .row.open:has(> .state.unread) .out.inplace::before { color: var(--vscode-errorForeground); }
   .row.open .state { position: relative; }
   .row.open .state::after { content: ""; position: absolute; left: calc(50% - 1px); top: calc(50% + 14px); bottom: -2px; width: 2px; background-image: linear-gradient(to bottom, currentColor 50%, transparent 50%); background-size: 2px 6px; background-position: left bottom; }
   .out.inplace .head { padding: 4px 0; }

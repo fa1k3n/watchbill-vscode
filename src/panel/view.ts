@@ -13,12 +13,6 @@ export const VIEW_ID = "watchbill.panel";
 /** The kinds counted in the status bar, in the strip's order. */
 const KINDS: StripItem["key"][] = ["needs_you", "running", "not_started", "not_read"];
 
-/** A count in the status bar: a dot of the kind's colour, then the count, each an item of its own (VS Code colours an item whole). */
-interface CountItems {
-  dot: vscode.StatusBarItem;
-  text: vscode.StatusBarItem;
-}
-
 /**
  * The side panel, its status bar items, and the one notification when the state turns to needs you. It is read
  * again on a command, on a change of a path `wb status` names in `watch`, and when the panel is shown. Never on a
@@ -30,7 +24,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   private watchKey = "";
   private watchers: vscode.Disposable[] = [];
   /** The counts of the status bar, beside the branch (#61): the strip of pills, moved there. */
-  private readonly counts: Map<StripItem["key"], CountItems>;
+  private readonly counts: Map<StripItem["key"], vscode.StatusBarItem>;
   /** The revision the repository pins, on the right of the status bar. */
   private readonly pinned: vscode.StatusBarItem;
   /** The text of Needs you in the last reading, which spins while the next one runs (#48). */
@@ -45,16 +39,13 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     private readonly terminals: Terminals,
     private readonly say: (err: unknown) => void,
   ) {
-    // Left, after the branch of VS Code's own source control item; each count's dot just before its text.
+    // Left, after the branch of VS Code's own source control item; each count one item, its codicon and its text.
     this.counts = new Map(
       KINDS.map((key, i) => {
-        const make = (priority: number, id: string): vscode.StatusBarItem => {
-          const item = vscode.window.createStatusBarItem(`watchbill.${key}.${id}`, vscode.StatusBarAlignment.Left, priority);
-          item.name = "Watchbill";
-          item.command = { title: "Filter the jobs", command: "watchbill.filter", arguments: [key] };
-          return item;
-        };
-        return [key, { dot: make(59 - 2 * i, "dot"), text: make(58 - 2 * i, "count") }];
+        const item = vscode.window.createStatusBarItem(`watchbill.${key}`, vscode.StatusBarAlignment.Left, 59 - i);
+        item.name = "Watchbill";
+        item.command = { title: "Filter the jobs", command: "watchbill.filter", arguments: [key] };
+        return [key, item];
       }),
     );
     this.pinned = vscode.window.createStatusBarItem("watchbill.pinned", vscode.StatusBarAlignment.Right, 50);
@@ -65,7 +56,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
       () => this.read(),
       (busy) => {
         this.busy = busy;
-        const needs = this.counts.get("needs_you")!.text;
+        const needs = this.counts.get("needs_you")!;
         needs.text = spinning(this.text, busy);
         needs.show();
       },
@@ -133,41 +124,36 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     }
   }
 
-  /** The counts of the status bar; where nothing was read, Needs you says why alone, as "wb: cannot read". */
+  /**
+   * The counts of the status bar, each one item: its codicon and its text, tinted as a whole only where it needs the
+   * person or is not read. Where nothing was read, Needs you says why alone, as "wb: cannot read".
+   */
   private showCounts(counts: Count[] | null, line: string): void {
     for (const key of KINDS) {
-      const items = this.counts.get(key)!;
+      const item = this.counts.get(key)!;
       const count = counts?.find((c) => c.key === key);
       if (key === "needs_you" && !count) {
         this.text = line;
-        items.text.text = spinning(this.text, this.busy);
-        items.text.tooltip = "Watchbill: open the panel";
-        items.text.command = "workbench.view.extension.watchbill";
-        items.text.show();
-        items.dot.hide();
+        item.text = spinning(this.text, this.busy);
+        item.tooltip = "Watchbill: open the panel";
+        item.command = "workbench.view.extension.watchbill";
+        item.color = undefined;
+        item.show();
         continue;
       }
       if (!count) {
-        items.dot.hide();
-        items.text.hide();
+        item.hide();
         continue;
       }
-      const text = count.icon ? `$(${count.icon}) ${count.text}` : count.text;
+      const text = `$(${count.icon}) ${count.text}`;
       if (key === "needs_you") {
         this.text = text;
       }
-      items.text.text = key === "needs_you" ? spinning(text, this.busy) : text;
-      items.text.tooltip = count.tooltip;
-      items.text.command = { title: "Filter the jobs", command: "watchbill.filter", arguments: [key] };
-      items.text.show();
-      if (count.dot) {
-        items.dot.text = "$(circle-filled)";
-        items.dot.color = new vscode.ThemeColor(count.dot);
-        items.dot.tooltip = count.tooltip;
-        items.dot.show();
-      } else {
-        items.dot.hide();
-      }
+      item.text = key === "needs_you" ? spinning(text, this.busy) : text;
+      item.tooltip = count.tooltip;
+      item.command = { title: "Filter the jobs", command: "watchbill.filter", arguments: [key] };
+      item.color = count.tint ? new vscode.ThemeColor(count.tint) : undefined;
+      item.show();
     }
   }
 
@@ -266,9 +252,8 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
 
   dispose(): void {
     this.watchers.forEach((w) => w.dispose());
-    for (const items of this.counts.values()) {
-      items.dot.dispose();
-      items.text.dispose();
+    for (const item of this.counts.values()) {
+      item.dispose();
     }
     this.pinned.dispose();
   }

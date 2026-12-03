@@ -400,23 +400,35 @@ export function statusBar(panel: Panel): Bar {
   return { text, reasons, attention: rows.length > 0, sessions, pinned };
 }
 
-/** A count of the status bar (#61): the strip of pills, moved there, beside the branch. */
+/**
+ * A count of the status bar (#61): the strip of pills, moved there, beside the branch. One item, a codicon and the text,
+ * tinted as a whole only where it needs the person or is not read, and only when it counts one or more (the owner,
+ * 2026-12-03, after the build at 8f7e7db).
+ */
 export interface Count {
   key: StripItem["key"];
   count: number;
   text: string;
-  /** The theme colour of its dot; null where there is no dot. */
-  dot: string | null;
-  /** A codicon in place of the dot: the check of nothing needs you. */
-  icon: "check" | null;
+  /** The codicon before the text. */
+  icon: string;
+  /** The theme colour of the item's foreground; null where it is plain. */
+  tint: string | null;
   tooltip: string;
 }
 
-/** The colour of each kind's dot: amber what needs you, green what runs, grey what is not started, red what is not read. */
-const DOTS: Record<StripItem["key"], string> = {
+/** The codicon of each kind: a person what needs you, the sync of what runs, an empty circle what is not started, the error of what is not read. */
+const ICONS: Record<StripItem["key"], string> = {
+  needs_you: "person",
+  running: "sync",
+  not_started: "circle-outline",
+  not_read: "error",
+};
+
+/** The tint of each kind, where it has one: amber what needs you, red what is not read, as their icons in the panel. */
+const TINTS: Record<StripItem["key"], string | null> = {
   needs_you: "editorWarning.foreground",
-  running: "testing.iconPassed",
-  not_started: "descriptionForeground",
+  running: null,
+  not_started: null,
   not_read: "errorForeground",
 };
 
@@ -432,13 +444,13 @@ export function statusCounts(panel: Panel): Count[] {
     if (s.key === "needs_you") {
       counts.push(
         s.count === 0
-          ? { key: s.key, count: 0, text: "nothing needs you", dot: null, icon: "check", tooltip: "Nothing needs you" }
+          ? { key: s.key, count: 0, text: "nothing needs you", icon: "check", tint: null, tooltip: "Nothing needs you" }
           : {
               key: s.key,
               count: s.count,
               text: `${s.count} ${s.count === 1 ? "needs" : "need"} you`,
-              dot: DOTS[s.key],
-              icon: null,
+              icon: ICONS[s.key],
+              tint: TINTS[s.key],
               tooltip: `Needs you: ${bar.reasons.join(", ")}`,
             },
       );
@@ -452,8 +464,8 @@ export function statusCounts(panel: Panel): Count[] {
       key: s.key,
       count: s.count,
       text: `${s.count} ${s.label.toLowerCase()}`,
-      dot: DOTS[s.key],
-      icon: null,
+      icon: ICONS[s.key],
+      tint: TINTS[s.key],
       tooltip: `${s.label}: ${numbers.join(", ")}${more}`,
     });
   }
