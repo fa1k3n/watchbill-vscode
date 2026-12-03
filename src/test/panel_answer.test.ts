@@ -22,7 +22,7 @@ test("wb runs in the workspace folder it is given, for the version and the statu
   const calls: (string | undefined)[] = [];
   const exec: Exec = async (_program, args, cwd) => {
     calls.push(cwd);
-    return { code: 0, stdout: args[0] === "--version" ? "wb 0.13.0\n" : example("nothing_to_do"), stderr: "" };
+    return { code: 0, stdout: args[0] === "--version" ? "0.13.0\n" : example("nothing_to_do"), stderr: "" };
   };
   await loadPanel({ trusted: true, flatpak: false, folder: "/work/brake" }, exec, 0);
   assert.deepEqual(calls, ["/work/brake", "/work/brake"]);
