@@ -50,7 +50,7 @@ test("on the left an icon for the state, and no badge of letters and no chip on 
 });
 
 test("the letters of wb status -s are in the row's accessible name", () => {
-  assert.match(html, /row\.setAttribute\("aria-label", [^\n]*r\.card\.letters/);
+  assert.match(html, /row\.setAttribute\("aria-label", [^\n]*r\.foldOut\.letters/);
 });
 
 test("colour is on the icon alone: amber for what needs the person, red for what is not read", () => {
@@ -59,8 +59,8 @@ test("colour is on the icon alone: amber for what needs the person, red for what
   const coloured = allRules()
     .filter(([, body]) => /editorWarning-foreground|errorForeground/.test(body))
     .map(([selector]) => selector.trim());
-  // The strip's count of Needs you, and the `**` of the hover card, are not on the row.
-  assert.deepEqual(coloured.sort(), [".badge.bad", ".state.needs", ".state.unread", ".strip .needs.on .count"]);
+  // The `**` of the fold-out is not on the row; the strip of pills has gone to the status bar (#61).
+  assert.deepEqual(coloured.sort(), [".badge.bad", ".state.needs", ".state.unread"]);
 });
 
 test("a group's header has its count in a round badge, on the right", () => {
@@ -70,18 +70,6 @@ test("a group's header has its count in a round badge, on the right", () => {
   assert.match(tally, /border-radius: 9px/);
   assert.match(tally, /background: var\(--vscode-badge-background\)/);
   assert.match(tally, /color: var\(--vscode-badge-foreground\)/);
-});
-
-test("the hover card is made once, shows the fields of wb status after a pause, and goes when the pointer leaves", () => {
-  assert.match(html, /const card = el\("div", "card"\);/);
-  assert.match(html, /card\.setAttribute\("role", "tooltip"\)/);
-  for (const field of ["Branch", "Jobs", "Rounds", "Last session", "Waits for", "Next step"]) {
-    assert.match(html, new RegExp(`"${field}"`), field);
-  }
-  assert.match(html, /el\("span", "glyph", r\.badge\)/);
-  assert.match(html, /row\.onmouseenter = /);
-  assert.match(html, /row\.onmouseleave = /);
-  assert.match(html, /setTimeout\(/);
 });
 
 test("the gear opens VS Code's own menu of the row: the row names its job in data-vscode-context, the gear raises a contextmenu", () => {

@@ -5,9 +5,9 @@ import { parseStatus } from "../wb/status";
 import { Line, planOf, together } from "./golden";
 
 // #61: a job's row as a row of the Extensions view, as the data the page draws. Three lines, an icon for the state,
-// colour on the icon alone, and a hover card. Every value is read from the example files of wb.
+// colour on the icon alone, and a fold-out. Every value is read from the example files of wb.
 
-// The hover card says a time as the person's clock has it; the tests read it on UTC's.
+// The fold-out says a time as the person's clock has it; the tests read it on UTC's.
 process.env.TZ = "UTC";
 
 const rowOf = (plan: Line, now = 0): Row => {
@@ -69,52 +69,60 @@ test("colour is only for what needs the person (amber) and what is not read (red
   }
 });
 
-test("the letters of wb status -s stay with the row, for its hover card and its accessible name", () => {
-  assert.equal(rowOf(planOf("plan_to_accept")).card.letters, "PP");
-  assert.equal(rowOf(planOf("waiting_on_a_person")).card.letters, "BQ");
-  assert.equal(rowOf(planOf("not_read")).card.letters, "**");
+test("the letters of wb status -s stay with the row, for its fold-out and its accessible name", () => {
+  assert.equal(rowOf(planOf("plan_to_accept")).foldOut.letters, "PP");
+  assert.equal(rowOf(planOf("waiting_on_a_person")).foldOut.letters, "BQ");
+  assert.equal(rowOf(planOf("not_read")).foldOut.letters, "**");
 });
 
-test("the hover card: the branch and the commits not pushed", () => {
+test("the fold-out: the branch and the commits not pushed", () => {
   const plan: Line = { ...planOf("running"), unpushed: 2 };
-  const { card } = rowOf(plan);
-  assert.equal(card.branch, plan.branch);
-  assert.equal(card.unpushed, 2);
+  const { foldOut } = rowOf(plan);
+  assert.equal(foldOut.branch, plan.branch);
+  assert.equal(foldOut.unpushed, 2);
 });
 
-test("the hover card: the jobs, each with its name and its hash as wb gives them", () => {
+test("the fold-out: the jobs, each with its name and its hash as wb gives them", () => {
   const plan = planOf("named_by_its_job");
-  assert.deepEqual(rowOf(plan).card.jobs, [{ name: "brakes", hash: plan.jobs[0].hash }]);
-  assert.deepEqual(rowOf(planOf("running")).card.jobs, []);
+  assert.deepEqual(rowOf(plan).foldOut.jobs, [{ name: "brakes", hash: plan.jobs[0].hash }]);
+  assert.deepEqual(rowOf(planOf("running")).foldOut.jobs, []);
 });
 
-test("the hover card: the rounds by role, each role's last round, in the order the roles first came", () => {
+test("the fold-out: the rounds by role, each role's last round, in the order the roles first came", () => {
   const plan = planOf("running");
-  assert.equal(rowOf(plan).card.rounds, "tester 1 · coder 1");
+  assert.equal(rowOf(plan).foldOut.rounds, "tester 1, coder 1");
   const more = {
     ...plan,
     rounds: [...plan.rounds, { role: "reviewer", round: 1, model: null, ran: null, time: "2000-01-02T00:00:00Z" }, { role: "coder", round: 2, model: null, ran: null, time: "2000-01-03T00:00:00Z" }],
   };
-  assert.equal(rowOf(more).card.rounds, "tester 1 · coder 2 · reviewer 1");
-  assert.equal(rowOf(planOf("plan_to_accept")).card.rounds, null);
+  assert.equal(rowOf(more).foldOut.rounds, "tester 1, coder 2, reviewer 1");
+  assert.equal(rowOf(planOf("plan_to_accept")).foldOut.rounds, null);
 });
 
-test("the hover card: the last session, its role, round, model and time; a model wb does not give is left out", () => {
+test("the fold-out: the last session, its role, round, model and time; a model wb does not give is left out", () => {
   const plan = planOf("needs_a_person");
-  assert.equal(rowOf(plan).card.last, "coder round 1 · 01-01 00:00");
+  assert.equal(rowOf(plan).foldOut.last, "coder round 1 · 01-01 00:00");
   const withModel = { ...plan, rounds: [{ ...plan.rounds[0], model: "claude-opus-5-5", time: "2026-11-27T10:37:00Z" }] };
-  assert.equal(rowOf(withModel).card.last, "coder round 1 · claude-opus-5-5 · 11-27 10:37");
-  assert.equal(rowOf(planOf("plan_to_accept")).card.last, null);
+  assert.equal(rowOf(withModel).foldOut.last, "coder round 1 · claude-opus-5-5 · 11-27 10:37");
+  assert.equal(rowOf(planOf("plan_to_accept")).foldOut.last, null);
 });
 
-test("the hover card: what it waits for is line 2, whole", () => {
-  const plan = planOf("not_read");
-  assert.equal(rowOf(plan).card.waits, `Not read: ${plan.not_read}`);
+test("the fold-out: the command of the next step is the one the row's action types; none where there is no action", () => {
+  assert.equal(rowOf(planOf("plan_to_accept")).foldOut.next, "wb accept 184");
+  assert.equal(rowOf(planOf("waiting_on_a_person")).foldOut.next, "wb answer 176 --show");
+  assert.equal(rowOf(planOf("in_the_flow")).foldOut.next, "wb start coder 183");
+  assert.equal(rowOf(planOf("running")).foldOut.next, null);
 });
 
-test("the hover card: the command of the next step is the one the row's action types; none where there is no action", () => {
-  assert.equal(rowOf(planOf("plan_to_accept")).card.next, "wb accept 184");
-  assert.equal(rowOf(planOf("waiting_on_a_person")).card.next, "wb answer 176 --show");
-  assert.equal(rowOf(planOf("in_the_flow")).card.next, "wb start coder 183");
-  assert.equal(rowOf(planOf("running")).card.next, null);
+test("the fold-out: the stage, and what the letters of wb status -s say, as wb's README says them", () => {
+  const says = (plan: Line) => rowOf(plan).foldOut.meaning;
+  assert.equal(says(planOf("waiting_on_a_person")), "built, waits for your answer");
+  assert.equal(says(planOf("plan_to_accept")), "planned, waits for your acceptance");
+  assert.equal(says(planOf("needs_a_person")), "built, a session needs a person");
+  assert.equal(says(planOf("named_by_its_job")), "a person must look at it");
+  assert.equal(says(planOf("in_the_flow")), "tested, the agents' move");
+  assert.equal(says(planOf("waits")), "accepted, an answer waits for a person");
+  assert.equal(says(planOf("not_read")), "not read");
+  assert.equal(rowOf(planOf("running")).foldOut.stage, "built");
+  assert.equal(rowOf(planOf("not_read")).foldOut.stage, null);
 });

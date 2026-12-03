@@ -22,9 +22,9 @@ test("a group's header is a button with a chevron, a count in a round badge (#61
   assert.match(html, /\.fold:focus-visible \{[^}]*--vscode-focusBorder/);
 });
 
-test("the folded groups are kept by setState and read by getState, and nothing else is kept", () => {
+test("the folded groups and the rows folded out (#61) are kept by setState and read by getState, and nothing else is kept", () => {
   assert.match(html, /vscode\.getState\(\)/);
-  assert.match(html, /vscode\.setState\(\{ folded: \[\.\.\.folded\] \}\)/);
+  assert.match(html, /vscode\.setState\(\{ folded: \[\.\.\.folded\], open: \[\.\.\.open\] \}\)/);
   assert.equal((html.match(/setState/g) ?? []).length, 1);
   assert.doesNotMatch(html, /localStorage|sessionStorage/);
 });
