@@ -1,17 +1,21 @@
 """Writes the pictures' HTML from one sidebar, so the screens agree. Run: python3 build.py"""
 import pathlib
 H=pathlib.Path(__file__).parent
-def page(body,title="brake-controller — Visual Studio Code",wb="wb: 2 need you · 42-debounce answer · 44-can-timeout accept"):
-    return f'<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="kit.css"></head><body><div class="title">{title}</div><div class="act"><i>&#128196;</i><i>&#9095;</i><i class="on">&#128737;</i></div>{body}<div class="status"><span>&#9095; main</span><span class="y">{wb}</span><span>2 sessions running</span><span style="margin-left:auto">&#128737; a1b2c3d pinned</span></div></body></html>'
+# The counts of the strip of pills, as status-bar items beside the branch (#61): each a count of `wb status --format json`.
+# They take the place of the "wb: ..." item and of "2 sessions running".
+def counts(items):
+    return ''.join(f'<span class="sbi"><i style="background:{c}"></i>{t}</span>' for t,c in items)
+COUNTS=counts([("2 need you","#e5a33a"),("2 running","#4ec169"),("2 not started","#9d9d9d"),("1 not read","#f05454")])
+def page(body,title="brake-controller — Visual Studio Code",wb=COUNTS,branch="main"):
+    return f'<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="kit.css"></head><body><div class="title">{title}</div><div class="act"><i>&#128196;</i><i>&#9095;</i><i class="on">&#128737;</i></div>{body}<div class="status"><span>&#9095; {branch}</span>{wb}<span style="margin-left:auto">&#128737; a1b2c3d pinned</span></div></body></html>'
 JOBS=[("Implement BRK-12: debounce over 3 samples","requirements/brake.md:42–43","o","not classed"),
       ("Fix: a stuck sensor is not flagged","src/brake/sensor.c:120–134","c","classed"),
       ("Refactor can_send()","src/can/tx.c:88–97","o","not classed")]
-CHIPS=[("Needs you",2,"#e5a33a"),("Running",2,"#4ec169"),("Not started",1,"#9d9d9d"),("Waiting for a resource",1,"#58a6ff"),("Not read",1,"#f05454")]
 # A job's row, as a row of the Extensions view (#61). Every field is a field of a plan's line of `wb status --format json`:
 # line 1 its name (`number`, or its first job's name where it is named by its hash) and how long it has waited
 # (`running[].since`, else its last round's `time`); line 2 what it waits for, in plain words (`person_move`, `questions`,
 # `running[]`, `waits_for`, `not_read`); line 3 its `stage` and `branch`. The icon stands for the state; the letters of
-# `wb status -s` are in the hover card and for screen readers.
+# `wb status -s` are in the fold-out and for screen readers.
 def svg(body,c,size=26):
     return f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">{body}</svg>'
 Y,G,R="#e5a33a","#9d9d9d","#f08a8a"
@@ -22,16 +26,20 @@ ICON={
  "next":svg('<circle cx="12" cy="12" r="8.5"/><path d="M10 8.5v7l5.5-3.5z"/>',G),
  "notread":svg('<path d="M12 4l9 16H3z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.2" r=".4" fill="'+R+'"/>',R),
 }
-GEAR='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M19.93 9.91 L20.18 12.51 L18.14 12.83 L17.57 14.72 L19.09 16.13 L17.43 18.15 L15.76 16.93 L14.01 17.86 L14.09 19.93 L11.49 20.18 L11.17 18.14 L9.28 17.57 L7.87 19.09 L5.85 17.43 L7.07 15.76 L6.14 14.01 L4.07 14.09 L3.82 11.49 L5.86 11.17 L6.43 9.28 L4.91 7.87 L6.57 5.85 L8.24 7.07 L9.99 6.14 L9.91 4.07 L12.51 3.82 L12.83 5.86 L14.72 6.43 L16.13 4.91 L18.15 6.57 L16.93 8.24 L17.86 9.99Z"/><circle cx="12" cy="12" r="2.6"/></svg>'
+# VS Code's codicons (16 x 16): the gear of the Extensions view (`settings-gear`), and the fold-out icon (`chevron-down`, `chevron-up`)
+GEAR='<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M9.1 4.4L8.6 2H7.4l-.5 2.4-.7.3-2-1.3-.9.8 1.3 2-.2.7-2.4.5v1.2l2.4.5.3.8-1.3 2 .8.8 2-1.3.8.3.4 2.3h1.2l.5-2.4.8-.3 2 1.3.8-.8-1.3-2 .3-.8 2.3-.4V7.4l-2.4-.5-.3-.8 1.3-2-.8-.8-2 1.3-.7-.2zM9.4 1l.5 2.4L12 2.1l2 2-1.4 2.1 2.4.4v2.8l-2.4.5L14 12l-2 2-2.1-1.4-.5 2.4H6.6l-.5-2.4L4 13.9l-2-2 1.4-2.1L1 9.4V6.6l2.4-.5L2.1 4l2-2 2.1 1.4.4-2.4h2.8zm.6 7c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zM8 9c.6 0 1-.4 1-1s-.4-1-1-1-1 .4-1 1 .4 1 1 1z"/></svg>'
+DOWN='<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M7.976 10.072l4.357-4.357.62.618L8.284 11h-.618L3 6.333l.619-.618 4.357 4.357z"/></svg>'
+UP='<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M8.024 5.928l-4.357 4.357-.62-.618L7.716 5h.618L13 9.667l-.619.618-4.357-4.357z"/></svg>'
 CLOCK=svg('<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',"#9d9d9d",13)
 def grp(name,n,open=True):
     return f'<div class="grp"><span class="tw">{"&#8964;" if open else "&#8250;"}</span><span>{name}</span><span class="cb">{n}</span></div>'
-def xrow(name,icon,l2,age,stage,branch,cls="",act="",gear=""):
-    a=f'<span class="age">{CLOCK}{age}</span>' if age else ''
+def xrow(name,icon,l2,age,stage,branch,cls="",act="",gear="",fold=""):
+    """fold: the fold-out's HTML. With cls "open" it is in place (folded out by its icon); with "hov" it lies over the rows below."""
+    a=(f'<span class="age">{CLOCK}{age}</span>' if age else '')+f'<span class="chev">{UP if "open" in cls else DOWN}</span>'
     st=f'{stage} &middot; ' if stage else ''
     b=f'<span class="act2">{act}</span>' if act else ''
     return (f'<div class="xr {cls}"><div class="ic">{ICON[icon]}</div><div class="tx"><div class="l1"><b>{name}</b>{a}</div>'
-            f'<div class="l2">{l2}</div><div class="l3"><span class="br">{st}&#9095; {branch}</span><span class="end">{b}<span class="gear {gear}">{GEAR}</span></span></div></div></div>')
+            f'<div class="l2">{l2}</div><div class="l3"><span class="br">{st}&#9095; {branch}</span><span class="end">{b}<span class="gear {gear}">{GEAR}</span></span></div></div>{fold}</div>')
 # The rows of the made-up data, by group. Each: name, icon, line 2, waited, stage, branch, the main action of the person.
 YOU=[("42-debounce","answer","Needs you: answer 1 question","3h","built","issue-42-debounce","Answer&hellip;"),
      ("44-can-timeout","accept","Needs you: accept the plan","25m","planned","issue-44-can-timeout","Accept")]
@@ -40,13 +48,31 @@ AGENTS=[("39-watchdog","running","Running: coder, round 1","34m","tested","issue
         ("51-can-log","next","Next: coder, not started","9m","tested","issue-51-can-log",""),
         ("36-crc","next","Next: fixer, not started","2h","reviewed","issue-36-crc","")]
 NOTREAD=[("31-flash-wear","notread","Not read: refs/watchbill/plans/31-flash-wear is not as wb writes it: its commit 9e1f0a2 is a stamp or a marker, and unsigned, and .watchbill/signers of main is there","",None,"issue-31-flash-wear","")]
-def rows(lst,sel=None,hov=None,gear=None):
-    return ''.join(xrow(n,i,l2,a,s,b,("sel" if n==sel else "hov" if n==hov else ""),act,("on" if n==gear else "")) for n,i,l2,a,s,b,act in lst)
-def side(checked=(), jobs=JOBS, plan_row=False, full=False, sel=None, hov=None, gear=None, jobs_open=True, agents=None):
-    """The one sidebar. full=True adds the chips and the filter and the four rows of Agents' move, as main.png and trust.png show them."""
+# The fold-out of a row (#61): every line a field of the plan's line of `wb status --format json`: the letters of
+# `wb status -s` (`stage`, `person_move`), the `stage` and `rounds[]` by role, `branch` and `unpushed`, `jobs[]` (name, hash),
+# the last of `rounds[]` (role, round, model, time), and the command the row's action types, as a link to a terminal.
+FOLD={
+ "42-debounce":("BQ","built, waits for your answer",("built","planner 1, tester 1, coder 2, reviewer 1"),"issue-42-debounce","debounce <code>3f9a1c2b7e01</code>","reviewer round 1 &middot; claude-opus-5-5<br>11-27 11:02","wb answer 42-debounce --show"),
+ "44-can-timeout":("PP","planned, waits for your acceptance",("planned","planner 1"),"issue-44-can-timeout","can-timeout <code>a41f3c07be92</code>","planner round 1 &middot; claude-opus-5-5<br>11-27 10:37","wb accept 44-can-timeout"),
+}
+def fold(name,over=False):
+    l,why,stg,br,jobs,last,cmd=FOLD[name]
+    kv=lambda k,v:f'<div><span class="k">{k}</span><span class="v">{v}</span></div>'
+    return (f'<div class="fold{" over" if over else ""}"><div class="hs"><code>{l}</code> <span class="note">&nbsp;{why}</span></div>'
+            f'<div class="hs">{kv("Stage",stg[0])}{kv("Rounds",stg[1])}{kv("Branch","&#9095; "+br+" &middot; 0 not pushed")}{kv("Jobs",jobs)}</div>'
+            f'<div class="hs">{kv("Last session",last)}{kv("Next",f"<a>{cmd}</a>")}</div></div>')
+def rows(lst,sel=None,hov=None,gear=None,open_=()):
+    out=''
+    for n,i,l2,a,s,b,act in lst:
+        cls=("sel" if n==sel else "hov" if n==hov else "")+(" open" if n in open_ else "")
+        f=fold(n) if n in open_ else fold(n,over=True) if n==hov else ""
+        out+=xrow(n,i,l2,a,s,b,cls,act,("on" if n==gear else ""),f)
+    return out
+def side(checked=(), jobs=JOBS, plan_row=False, full=False, sel=None, hov=None, gear=None, jobs_open=True, agents=None, open_=()):
+    """The one sidebar. full=True adds the filter and the four rows of Agents' move, as main.png and trust.png show them.
+    The counts of the old strip of pills are in the status bar (#61)."""
     s='<div class="side"><h1><span>WATCHBILL</span><span style="letter-spacing:8px">+ &#8635; &#9881;</span></h1>'
     if full:
-        s+='<div class="chips">'+''.join(f'<span class="pill"><i style="background:{c}"></i>{t} <b>{n}</b></span>' for t,n,c in CHIPS)+'</div>'
         s+='<div class="filt"><span class="inp2">Filter by number, title or branch</span><span class="btn">What\'s blocking?</span></div>'
     s+=grp("Jobs not planned",len(jobs),jobs_open)
     if jobs_open:
@@ -59,9 +85,9 @@ def side(checked=(), jobs=JOBS, plan_row=False, full=False, sel=None, hov=None, 
     you=YOU if not plan_row else [YOU[0],("brake-sensor","accept","Needs you: accept the plan &middot; 2 jobs","4m","planned","issue-brake-sensor","Accept")]
     if agents is None:
         agents=AGENTS if full else AGENTS[:2]
-    s+=grp("Your move",len(you))+rows(you,sel,hov,gear)
-    s+=grp("Agents' move",len(agents))+rows(agents,sel,hov,gear)
-    s+=grp("Not read",len(NOTREAD))+rows(NOTREAD,sel,hov,gear)
+    s+=grp("Your move",len(you))+rows(you,sel,hov,gear,open_)
+    s+=grp("Agents' move",len(agents))+rows(agents,sel,hov,gear,open_)
+    s+=grp("Not read",len(NOTREAD))+rows(NOTREAD,sel,hov,gear,open_)
     return s+'</div>'
 def term(lines,label="wb"):
     return f'<div class="panel"><div class="ph"><span>PROBLEMS</span><span>OUTPUT</span><span class="on">TERMINAL</span><span style="margin-left:auto">{label}</span></div><pre class="mono">{lines}</pre></div>'
@@ -126,7 +152,7 @@ b+=ln("Changes",'<span class="mono">src/brake/sensor.c</span> · <span class="mo
 b+=ln("Reads",'<span class="mono">requirements/brake.md</span>')
 b+='''</div><div style="margin-top:14px;display:flex;gap:8px"><span class="btn">Edit the plan</span><span class="btn">Check (accept -n)</span><span class="btn" style="opacity:.45">Accept</span><span class="note" style="align-self:center;margin-left:8px">Accept waits until the check holds.</span></div></div></div>'''
 b+=term("~/src/brake-controller (main) $ wb plan accept brake-sensor -n\nwould refuse: 1 conflict remains, line 30\nok: needs (make test) finds what the lists name\nok: classed: src/brake/sensor.c runs on a local runner (goose-local)\nok: signer: you, with the role accept\n~/src/brake-controller (main) $ &#9612;")
-(H/'plan.html').write_text(page(b,wb='wb: 2 need you · 42-debounce answer · brake-sensor accept'))
+(H/'plan.html').write_text(page(b))
 
 # 4. The page of a job: Overview (main.png) and Trust (trust.png), with Jobs not planned at the top of the sidebar
 def jobpage(tab, inner):
@@ -150,25 +176,20 @@ ov+='<div style="padding:4px 20px 0"><div style="color:#e6e6e6;padding:8px 0;bor
 ov+='<div style="border:1px solid #333;border-radius:6px;margin-bottom:8px"><div style="display:flex;gap:16px;align-items:center;padding:10px 16px;color:#e6e6e6">&#9660; reviewer round 1 <span class="tag w" style="margin-left:8px">web</span> <span class="note" style="font-size:12.5px">claude-opus</span><span style="margin-left:40px;color:#cccccc">asked 1 question</span><span style="margin-left:auto" class="mono note">11-27 11:02</span></div>'
 ov+='<div class="stamp"><div style="flex:1.2"><div class="sh">THE STAMP</div>'+''.join(f'<div class="kv"><span>{k}</span><span>{v}</span></div>' for k,v in [("model","claude-opus-5-5 &middot; effort high"),("ran","claude-opus-5-5 (the runner\'s model line)"),("runner","claude-opus &middot; web"),("prompt","wb 0.14.0 &middot; revision a1b2c3d &middot; the pinned revision"),("signed by","you &middot; key with start"),("ended","0 after 18m")])+'<div class="sh" style="padding-top:12px">PROMPT PARTS</div><div class="kv mono" style="font-size:11.5px"><span style="width:70px">2e87c7d&hellip;</span><span style="flex:1">.watchbill/revision/roles/reviewer.md</span><span class="chip g">pinned</span></div><div class="kv mono" style="font-size:11.5px"><span style="width:70px">2c87c4a&hellip;</span><span style="flex:1">.watchbill/project/reviewer.md</span><span class="chip g">pinned</span></div></div>'
 ov+='<div style="flex:1"><div class="sh">ASKED AND ANSWERED</div><div class="q" style="border-left-color:#e5a33a;color:#e5a33a">Q &middot; Is a 5 ms window enough at the lowest sample rate (100 Hz)?</div><div style="color:#e5a33a;padding:4px 10px">not answered yet</div><div class="sh" style="padding-top:12px">FILES TOUCHED <span style="font-weight:400;letter-spacing:0">&nbsp;from the commits that came back &middot; notes count for nothing</span></div><div class="note" style="font-size:12.5px;padding:4px 0">A review commits nothing.</div><div class="note" style="font-size:12.5px">View: held 14 of 214 paths</div></div></div></div></div></div>'
-# The hover card of a row (#61), open on the selected row: every line a field of the plan's line of `wb status --format json`.
-HOVER44='''<div class="hover" style="left:404px;top:302px;width:500px">
-<div class="hs"><b style="color:#e6e6e6">44-can-timeout</b> &nbsp;<code>PP</code> <span style="color:#9d9d9d">&nbsp;planned, waits for your acceptance</span></div>
-<div class="hs"><span class="k">Branch</span>&#9095; issue-44-can-timeout &middot; 0 not pushed<br><span class="k">Jobs</span>can-timeout <code>a41f3c07be92</code></div>
-<div class="hs"><span class="k">Rounds</span>planner 1<br><span class="k">Last session</span>planner round 1 &middot; claude-opus-5-5 &middot; 11-27 10:37</div>
-<div class="hs"><span class="k">Waits for</span>you: accept the plan<br><span class="k">Next step</span><code>wb accept 44-can-timeout</code></div>
-</div>'''
 TERM42='~/src/brake-controller (issue-42-debounce) $ wb status 42-debounce\n  typed here by the extension, run as you would run it: in the foreground,\n  in its view in bubblewrap when it starts a session. Ctrl-C reaches it.\n~/src/brake-controller (issue-42-debounce) $ &#9612;'
-def jobshell(tab,inner,label="wb &middot; issue-42-debounce",extra="",hov=None):
-    b=side(full=True,sel="42-debounce",hov=hov,jobs_open=False)+jobpage(tab,inner)+term(TERM42,label)+extra
-    return page(b).replace('<span>&#9095; main</span>','<span>&#9095; issue-42-debounce</span>')
+def jobshell(tab,inner,label="wb &middot; issue-42-debounce",extra="",hov=None,open_=()):
+    b=side(full=True,sel="42-debounce",hov=hov,jobs_open=False,open_=open_)+jobpage(tab,inner)+term(TERM42,label)+extra
+    return page(b,branch="issue-42-debounce")
 # the three jobs not planned, none picked
-(H/'main.html').write_text(jobshell("o",ov))
+# the selected row folded out by its icon, in place (#61)
+(H/'main.html').write_text(jobshell("o",ov,open_=("42-debounce",)))
 TR=[("50cdfb2","plan add","the plan taken in","you","accept"),("aa35841","stamp","planner round 1","you","start"),("557cf15","acceptance","the plan accepted","you","accept"),("724ec66","stamp","tester round 1","you","start"),("4e31edd","questions","tester.q1","you","start"),("935492a","answers","tester.q1 &gt; tester","you","answer"),("763d36a","stamp","coder round 1","build-server","start"),("cd52452","stamp","coder round 2","build-server","start"),("3d88d3f","stamp","reviewer round 1","you","start"),("d720ad5","questions","review.q1","you","start")]
 tr='<div class="card" style="margin-top:16px"><div style="display:flex;align-items:center;padding:14px 16px;gap:12px"><span class="ok2" style="font-size:16px;border:2px solid #4ec169;border-radius:50%;width:22px;height:22px;line-height:18px;text-align:center;display:inline-block">&#10003;</span><b style="color:#e6e6e6">The ref is as wb writes it</b><span class="note" style="font-size:12.5px">10 commits &middot; each signed by a key that .watchbill/signers on main holds with the role it needs</span><span class="btn p" style="margin-left:auto">Verify again</span></div>'
 for h,k,w,who,role in TR:
     tr+=f'<div class="line" style="padding:5px 16px"><span style="width:18px"><i class="dot" style="margin:0"></i></span><span class="mono note" style="width:90px">{h}</span><span style="width:120px;color:#e6e6e6;font-weight:600">{k}</span><span style="flex:1;color:#cccccc">{w}</span><span style="width:210px;color:#9d9d9d">{who} &middot; {role}</span><span class="ok3" style="width:90px;text-align:right">&#10003; counts</span></div>'
 tr+='<div style="padding:12px 16px 14px;border-top:1px solid #2d2d2d" class="note">wb checks each signature itself, with <span class="mono">ssh-keygen -Y verify</span>, against <span class="mono">.watchbill/signers</span> on the default branch, and the role each kind of commit needs. git alone checks no role. To check the same without wb, make an allowed-signers file from that file (drop the <span class="mono">roles</span> option from each line), then run <span class="mono">ssh-keygen -Y verify</span> on the signature of each commit.</div></div>'
-(H/'trust.html').write_text(jobshell("t",tr,extra=HOVER44,hov="44-can-timeout"))
+# a row under the pointer: its fold-out over the rows below, which do not move (#61)
+(H/'trust.html').write_text(jobshell("t",tr,hov="44-can-timeout"))
 
 # 4b. Nothing needs you (calm.png), drawn here since #61: the rows of Agents' move, and the gear of a row open
 CALMAG=[AGENTS[0],AGENTS[1],AGENTS[2]]
@@ -188,12 +209,12 @@ for n,w,m,t in [("39-watchdog coder round 1","l",34/50,"34m / ~50m"),("47-ringbu
     b+=f'<div style="display:flex;align-items:center;gap:16px;padding:6px 0"><span style="width:210px;color:#e6e6e6">{n}</span><span class="tag {w}">{"local" if w=="l" else "web"}</span><div style="flex:1;height:6px;background:#333;border-radius:3px"><div style="width:{m*100:.0f}%;height:6px;background:#4ec169;border-radius:3px"></div></div><span class="mono note" style="width:90px;text-align:right">{t}</span></div>'
 b+='''</div><div class="card" style="padding:4px 18px 14px"><h3 style="padding:12px 0 8px">WAITING, AND FINE</h3><div>51-can-log coder waits for ollama-nuc, next in the queue, about 16 minutes.</div></div></div></div>'''
 b+=term('~/src/brake-controller (main) $ wb status 39-watchdog\n  typed here by the extension, as the gear of the row asks: a terminal of its own.\n~/src/brake-controller (main) $ &#9612;',"wb &middot; 39-watchdog")
-(H/'calm.html').write_text(page(b,wb="wb: &#10003; flowing").replace('<span class="y">wb: &#10003; flowing</span>','<span>wb: &#10003; flowing</span>'))
+(H/'calm.html').write_text(page(b,wb='<span class="sbi"><b style="color:#4ec169">&#10003;</b>nothing needs you</span>'+counts([("2 running","#4ec169"),("1 not started","#9d9d9d")])))
 
 # 4c. The sidebar alone, for the pictures of 2026-11-28 that have no source (answer, start, blocking, resources):
-# paste.py lays it over theirs, so that every picture shows the same rows (#61)
-(H/'side-42.html').write_text(page(side(full=True,sel="42-debounce",jobs_open=False)))
-(H/'side-36.html').write_text(page(side(full=True,sel="36-crc",jobs_open=False)))
+# paste.py lays it and the status bar over theirs, so that every picture shows the same rows and counts (#61)
+(H/'side-42.html').write_text(page(side(full=True,sel="42-debounce",jobs_open=False),branch="issue-42-debounce"))
+(H/'side-36.html').write_text(page(side(full=True,sel="36-crc",jobs_open=False),branch="issue-36-crc"))
 
 # 5. Settings: one shell for every page
 SNAV=[("Setup",""),("Checks",'<span class="f">1 fault</span>'),("Runners",'<span class="n">3</span>'),("Trust",""),("Your settings","")]
