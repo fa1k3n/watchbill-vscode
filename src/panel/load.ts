@@ -1,22 +1,32 @@
 import { handshake } from "../wb/handshake";
 import { Exec, execProgram, RefusalKind, WbRefusal, Where } from "../wb/run";
-import { readStatus } from "../wb/status";
+import { readStatusLines, Status } from "../wb/status";
+import { Kept } from "./last";
 import { Bar, buildPanel, Panel, statusBar } from "./model";
 
-/** What the panel has read: the panel and the paths to watch, or one line that says why it cannot. */
+/**
+ * What the panel has read: the panel and the paths to watch, or one line that says why it cannot. A complete read also
+ * holds the status it was built from, and what is kept of it for the next opening (#64); neither is sent to the page.
+ */
 export type Loaded =
-  | { state: "shown"; panel: Panel; watch: string[] }
+  | { state: "shown"; panel: Panel; watch: string[]; status: Status; kept: Kept }
   | { state: "cannot-read"; kind: RefusalKind; line: string };
 
 /**
- * Asks `wb` its version, then its status, and builds the panel. A refusal of the extension is said in one line;
- * any other error is not swallowed.
+ * Asks `wb` its version, then its status, and builds the panel. Where `sofar` is given, it is given the status read so
+ * far as each line comes (#64). A refusal of the extension is said in one line; any other error is not swallowed.
  */
-export async function loadPanel(where: Where, exec: Exec = execProgram, nowSeconds = Date.now() / 1000): Promise<Loaded> {
+export async function loadPanel(
+  where: Where,
+  exec: Exec = execProgram,
+  nowSeconds = Date.now() / 1000,
+  sofar?: (status: Status) => void,
+): Promise<Loaded> {
   try {
-    await handshake(where, exec);
-    const status = await readStatus(where, exec);
-    return { state: "shown", panel: buildPanel(status, nowSeconds), watch: status.repository.watch };
+    const v = await handshake(where, exec);
+    const { status, lines } = await readStatusLines(where, exec, sofar);
+    const kept: Kept = { version: `${v.major}.${v.minor}.${v.patch}`, at: nowSeconds, lines };
+    return { state: "shown", panel: buildPanel(status, nowSeconds), watch: status.repository.watch, status, kept };
   } catch (err) {
     if (err instanceof WbRefusal) {
       return { state: "cannot-read", kind: err.kind, line: err.message.replace(/\s*\n\s*/g, " ") };
@@ -26,7 +36,7 @@ export async function loadPanel(where: Where, exec: Exec = execProgram, nowSecon
 }
 
 /** The status bar of what was read: the panel's, or `wb: cannot read` with nothing that asks for the person. */
-export function statusBarOf(loaded: Loaded): Bar {
+export function statusBarOf(loaded: { state: "shown"; panel: Panel } | { state: "cannot-read" }): Bar {
   if (loaded.state === "shown") {
     return statusBar(loaded.panel);
   }

@@ -84,10 +84,10 @@ test("loadPanel gives the panel so far as each line comes, and keeps the lines a
 
 test("the program is read as it writes: a line comes before the program has ended", async () => {
   const at: string[] = [];
-  const script = "process.stdout.write('first\\n'); setTimeout(() => { process.stdout.write('second\\n'); }, 300);";
-  const done = execProgram(process.execPath, ["-e", script], undefined, (line) => at.push(line));
-  await new Promise((r) => setTimeout(r, 200));
-  assert.deepEqual(at, ["first"]);
+  let ended = false;
+  const script = "process.stdout.write('first\\n'); setTimeout(() => { process.stdout.write('second\\n'); }, 500);";
+  const done = execProgram(process.execPath, ["-e", script], undefined, (line) => at.push(`${line}${ended ? " after the end" : ""}`));
+  void done.then(() => { ended = true; });
   const outcome = await done;
   assert.deepEqual(at, ["first", "second"]);
   assert.equal(outcome.stdout, "first\nsecond\n");

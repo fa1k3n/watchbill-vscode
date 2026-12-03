@@ -66,15 +66,52 @@ export interface Status {
   skipped: string[];
 }
 
-/** Reads the lines of `wb status --format json`. A refusal is said in one line, and nothing is read. */
-export function parseStatus(text: string): Status {
-  let repository: Repository | undefined;
-  const plans: Plan[] = [];
-  const skipped: string[] = [];
-  for (const line of text.split("\n")) {
-    if (line.trim() === "") {
-      continue;
+/**
+ * The lines of `wb status --format json`, read one at a time as they come (#64). The first fault is kept, and the lines
+ * after it are not read: the read ends in the one line that says so.
+ */
+export class StatusLines {
+  private repository: Repository | undefined;
+  private readonly plans: Plan[] = [];
+  private readonly skipped: string[] = [];
+  private fault: WbRefusal | undefined;
+  /** Every line read, as `wb` wrote it, for the last reading kept (#64). */
+  readonly lines: string[] = [];
+
+  /** Reads one line. True where it is a line that changes what is shown: the repository's, or a plan's. */
+  push(line: string): boolean {
+    if (this.fault || line.trim() === "") {
+      return false;
     }
+    this.lines.push(line);
+    try {
+      return this.read(line);
+    } catch (err) {
+      this.fault = err instanceof WbRefusal ? err : unreadable("a line it could not read");
+      return false;
+    }
+  }
+
+  /** What is read so far, or nothing before the repository line or after a fault. */
+  get sofar(): Status | null {
+    if (this.fault || !this.repository) {
+      return null;
+    }
+    return { repository: this.repository, plans: [...this.plans], skipped: [...this.skipped] };
+  }
+
+  /** Every line read: the status, or the refusal that says why nothing is shown. */
+  end(): Status {
+    if (this.fault) {
+      throw this.fault;
+    }
+    if (!this.repository) {
+      throw unreadable("no repository line");
+    }
+    return { repository: this.repository, plans: this.plans, skipped: this.skipped };
+  }
+
+  private read(line: string): boolean {
     let value: unknown;
     try {
       value = JSON.parse(line);
@@ -93,28 +130,52 @@ export function parseStatus(text: string): Status {
     }
     switch (record.kind) {
       case "repository":
-        if (repository) {
+        if (this.repository) {
           throw unreadable("two repository lines");
         }
-        repository = record as unknown as Repository;
-        break;
+        this.repository = record as unknown as Repository;
+        return true;
       case "plan":
-        plans.push(record as unknown as Plan);
-        break;
+        this.plans.push(record as unknown as Plan);
+        return this.repository !== undefined;
       default:
-        skipped.push(String(record.kind));
+        this.skipped.push(String(record.kind));
+        return false;
     }
   }
-  if (!repository) {
-    throw unreadable("no repository line");
-  }
-  return { repository, plans, skipped };
 }
 
-/** Runs `wb status --format json`, with an argument list, and reads it. */
-export async function readStatus(where: Where, exec: Exec = execProgram): Promise<Status> {
-  const outcome = await runWb(["status", "--format", "json"], where, exec);
-  return parseStatus(outcome.stdout);
+/** Reads the lines of `wb status --format json`. A refusal is said in one line, and nothing is read. */
+export function parseStatus(text: string): Status {
+  const lines = new StatusLines();
+  for (const line of text.split("\n")) {
+    lines.push(line);
+  }
+  return lines.end();
+}
+
+/**
+ * Runs `wb status --format json`, with an argument list, and reads it. Where `sofar` is given, it is given the status
+ * read so far after the repository line and after each plan's line, as they come (#64).
+ */
+export async function readStatus(where: Where, exec: Exec = execProgram, sofar?: (status: Status) => void): Promise<Status> {
+  return (await readStatusLines(where, exec, sofar)).status;
+}
+
+/** As `readStatus`, with the lines as `wb` wrote them. */
+export async function readStatusLines(
+  where: Where,
+  exec: Exec = execProgram,
+  sofar?: (status: Status) => void,
+): Promise<{ status: Status; lines: string[] }> {
+  const read = new StatusLines();
+  await runWb(["status", "--format", "json"], where, exec, (line) => {
+    const status = read.push(line) ? read.sofar : null;
+    if (status && sofar) {
+      sofar(status);
+    }
+  });
+  return { status: read.end(), lines: read.lines };
 }
 
 function unreadable(what: string): WbRefusal {

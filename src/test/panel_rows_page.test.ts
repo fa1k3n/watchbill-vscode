@@ -115,7 +115,7 @@ test("the command takes the job from the row's context, and the panel looks it u
   const ext = readFileSync(join(root, "src", "extension.ts"), "utf8");
   assert.match(ext, /registerCommand\("watchbill\.jobStatus", \(context\?: \{ job\?: unknown \}\) => panel\.jobStatus\(context\?\.job\)\)/);
   const view = readFileSync(join(root, "src", "panel", "view.ts"), "utf8");
-  assert.match(view, /jobStatus\(job: unknown\): void \{/);
+  assert.match(view, /async jobStatus\(job: unknown\): Promise<void> \{/);
   assert.match(view, /typeStatus\(this\.terminals, this\.where\(\), row\.number\)/);
 });
 
