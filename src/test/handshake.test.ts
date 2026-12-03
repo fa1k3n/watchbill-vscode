@@ -7,7 +7,7 @@ const trusted = { trusted: true, flatpak: false };
 const say = (stdout: string): Exec => async () => ({ code: 0, stdout, stderr: "" });
 
 test("a wb of 0.13.0 or later passes the handshake, and its version is kept", async () => {
-  const v = await handshake(trusted, say("wb 0.13.0\n"));
+  const v = await handshake(trusted, say("0.13.0\n"));
   assert.deepEqual(v, { major: 0, minor: 13, patch: 0 });
 });
 

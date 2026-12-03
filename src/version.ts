@@ -12,10 +12,14 @@ export interface Version {
   patch: number;
 }
 
-/** The version in the first line of `wb --version`, as `wb 0.13.0` or `wb 0.13.0 (commit …)`, or none. */
+/**
+ * The version at the start of the first line of `wb --version`, or none.
+ * `wb` 0.13.0 prints `0.13.0` alone; `wb 0.13.0` is read too, and anything after
+ * a space is left, for the commit and the build of fa1k3n/watchbill#410 (#44).
+ */
 export function parseVersion(output: string): Version | undefined {
   const first = output.split("\n", 1)[0] ?? "";
-  const found = /^wb (\d+)\.(\d+)\.(\d+)(?:\s|$)/.exec(first.trim());
+  const found = /^(?:wb )?(\d+)\.(\d+)\.(\d+)(?:\s|$)/.exec(first.trim());
   if (!found) {
     return undefined;
   }
