@@ -21,7 +21,14 @@ These pictures are the extension as it is meant to look, agreed on 2026-11-28. T
 | `plan.png` | A plan before acceptance: its jobs, its file, a ✕ on each row, the check | #13 |
 | `usage.png` | What it used: a job's turns, tokens and seconds, by session and by model | #39 |
 
-The folder `built/` holds `main.png` and `calm.png`: the panel as built at 0.1.0, from the made-up data (brake-controller), PR #42. Each sits beside the target of the same name.
+The folder `built/` holds the panel as built, from the made-up data (brake-controller). Each sits beside the target of the same name where there is one.
+
+- `main.png`, `calm.png`: the panel as built at 0.1.0, PR #42.
+- `progress-48.png`: the progress view, #48.
+- `rows-46.png`, `rows-61.png`: the job and plan rows, #46 and #61.
+- `filter-52.png`: the filter, #52.
+- `more-54.png`: the more menu, #54.
+- `fold-67.png`: the fold-out polish, as built at 7f467ae, #67 (PR #68).
 
 ## The elements
 
