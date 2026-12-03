@@ -2,10 +2,21 @@
 import pathlib
 H=pathlib.Path(__file__).parent
 # The counts of the strip of pills, as status-bar items beside the branch (#61): each a count of `wb status --format json`.
-# They take the place of the "wb: ..." item and of "2 sessions running".
+# They take the place of the "wb: ..." item and of "2 sessions running". Each is one item, VS Code's codicon and the text;
+# Needs you is tinted amber and Not read red as a whole, only when they count one or more (2026-12-03, after 8f7e7db).
+def cicon(body):
+    return f'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">{body}</svg>'
+CODICON={
+ "person":cicon('<circle cx="8" cy="5" r="2.6"/><path d="M3.2 14c0-2.7 2.1-4.6 4.8-4.6s4.8 1.9 4.8 4.6"/>'),
+ "sync":cicon('<path d="M12.7 8a4.7 4.7 0 0 1-8.2 3.1"/><path d="M3.3 8a4.7 4.7 0 0 1 8.2-3.1"/><path d="M11.8 2.6v2.4H9.4"/><path d="M4.2 13.4V11h2.4"/>'),
+ "circle-outline":cicon('<circle cx="8" cy="8" r="5.5"/>'),
+ "error":cicon('<circle cx="8" cy="8" r="5.8"/><path d="M5.9 5.9l4.2 4.2M10.1 5.9l-4.2 4.2"/>'),
+ "check":cicon('<path d="M3 8.6l3.2 3.1L13 4.8"/>'),
+}
 def counts(items):
-    return ''.join(f'<span class="sbi"><i style="background:{c}"></i>{t}</span>' for t,c in items)
-COUNTS=counts([("2 need you","#e5a33a"),("2 running","#4ec169"),("2 not started","#9d9d9d"),("1 not read","#f05454")])
+    """items: (codicon, text, tint or None)."""
+    return ''.join(f'<span class="sbi"{f" style=\"color:{c}\"" if c else ""}>{CODICON[i]}{t}</span>' for i,t,c in items)
+COUNTS=counts([("person","2 need you","#e5a33a"),("sync","2 running",None),("circle-outline","2 not started",None),("error","1 not read","#f05454")])
 def page(body,title="brake-controller — Visual Studio Code",wb=COUNTS,branch="main"):
     return f'<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="kit.css"></head><body><div class="title">{title}</div><div class="act"><i>&#128196;</i><i>&#9095;</i><i class="on">&#128737;</i></div>{body}<div class="status"><span>&#9095; {branch}</span>{wb}<span style="margin-left:auto">&#128737; a1b2c3d pinned</span></div></body></html>'
 JOBS=[("Implement BRK-12: debounce over 3 samples","requirements/brake.md:42–43","o","not classed"),
@@ -211,7 +222,7 @@ for n,w,m,t in [("39-watchdog coder round 1","l",34/50,"34m / ~50m"),("47-ringbu
     b+=f'<div style="display:flex;align-items:center;gap:16px;padding:6px 0"><span style="width:210px;color:#e6e6e6">{n}</span><span class="tag {w}">{"local" if w=="l" else "web"}</span><div style="flex:1;height:6px;background:#333;border-radius:3px"><div style="width:{m*100:.0f}%;height:6px;background:#4ec169;border-radius:3px"></div></div><span class="mono note" style="width:90px;text-align:right">{t}</span></div>'
 b+='''</div><div class="card" style="padding:4px 18px 14px"><h3 style="padding:12px 0 8px">WAITING, AND FINE</h3><div>51-can-log coder waits for ollama-nuc, next in the queue, about 16 minutes.</div></div></div></div>'''
 b+=term('~/src/brake-controller (main) $ wb status 39-watchdog\n  typed here by the extension, as the gear of the row asks: a terminal of its own.\n~/src/brake-controller (main) $ &#9612;',"wb &middot; 39-watchdog")
-(H/'calm.html').write_text(page(b,wb='<span class="sbi"><b style="color:#4ec169">&#10003;</b>nothing needs you</span>'+counts([("2 running","#4ec169"),("1 not started","#9d9d9d")])))
+(H/'calm.html').write_text(page(b,wb=counts([("check","nothing needs you",None),("sync","2 running",None),("circle-outline","1 not started",None)])))
 
 # 4c. The sidebar alone, for the pictures of 2026-11-28 that have no source (answer, start, blocking, resources):
 # paste.py lays it and the status bar over theirs, so that every picture shows the same rows and counts (#61)
