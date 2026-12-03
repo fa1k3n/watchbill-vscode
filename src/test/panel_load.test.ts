@@ -21,7 +21,7 @@ function fake(version: string, status: { code?: number; stdout: string; stderr?:
 }
 
 test("wb is asked its version first, then its status as JSON, each as a program with an argument list", async () => {
-  const { calls, exec } = fake("wb 0.13.0\n", { stdout: example("plan_to_accept") });
+  const { calls, exec } = fake("0.13.0\n", { stdout: example("plan_to_accept") });
   const loaded = await loadPanel(trusted, exec, 0);
   assert.deepEqual(calls, [
     ["wb", "--version"],
@@ -31,7 +31,7 @@ test("wb is asked its version first, then its status as JSON, each as a program 
 });
 
 test("a repository wb reads is shown, with its panel and its paths to watch", async () => {
-  const { exec } = fake("wb 0.13.0\n", { stdout: example("plan_to_accept") });
+  const { exec } = fake("0.13.0\n", { stdout: example("plan_to_accept") });
   const loaded = await loadPanel(trusted, exec, 0);
   assert.ok(loaded.state === "shown");
   assert.equal(loaded.panel.groups[0].rows[0].number, planOf("plan_to_accept").number);
@@ -50,7 +50,7 @@ test("wb not on PATH is said in one line, and nothing is shown", async () => {
 });
 
 test("a repository not set up (wb ends with 2) is said in one line, and nothing is shown", async () => {
-  const { exec } = fake("wb 0.13.0\n", { code: 2, stdout: "", stderr: "wb: no watchbill.yml\n" });
+  const { exec } = fake("0.13.0\n", { code: 2, stdout: "", stderr: "wb: no watchbill.yml\n" });
   const loaded = await loadPanel(trusted, exec, 0);
   assert.ok(loaded.state === "cannot-read");
   assert.equal(loaded.kind, "not-set-up");
@@ -60,7 +60,7 @@ test("a repository not set up (wb ends with 2) is said in one line, and nothing 
 
 test("a format the extension does not know is said, and nothing is shown", async () => {
   const future = example("plan_to_accept").replace(/"format":1/g, '"format":2');
-  const { exec } = fake("wb 0.13.0\n", { stdout: future });
+  const { exec } = fake("0.13.0\n", { stdout: future });
   const loaded = await loadPanel(trusted, exec, 0);
   assert.ok(loaded.state === "cannot-read");
   assert.equal(loaded.kind, "unknown-format");
@@ -77,14 +77,14 @@ test("a wb older than 0.13.0 is said, and its status is never asked", async () =
 });
 
 test("a status that is not JSON is said, and nothing is shown", async () => {
-  const { exec } = fake("wb 0.13.0\n", { stdout: "not json\n" });
+  const { exec } = fake("0.13.0\n", { stdout: "not json\n" });
   const loaded = await loadPanel(trusted, exec, 0);
   assert.ok(loaded.state === "cannot-read");
   assert.equal(loaded.kind, "unreadable");
 });
 
 test("in a Flatpak VS Code the panel says wb and its view need a VS Code from the distribution, and runs nothing", async () => {
-  const { calls, exec } = fake("wb 0.13.0\n", { stdout: example("plan_to_accept") });
+  const { calls, exec } = fake("0.13.0\n", { stdout: example("plan_to_accept") });
   const loaded = await loadPanel({ trusted: true, flatpak: true }, exec, 0);
   assert.ok(loaded.state === "cannot-read");
   assert.equal(loaded.kind, "flatpak");
@@ -94,7 +94,7 @@ test("in a Flatpak VS Code the panel says wb and its view need a VS Code from th
 });
 
 test("in a workspace that is not trusted the panel says so, and runs nothing", async () => {
-  const { calls, exec } = fake("wb 0.13.0\n", { stdout: example("plan_to_accept") });
+  const { calls, exec } = fake("0.13.0\n", { stdout: example("plan_to_accept") });
   const loaded = await loadPanel({ trusted: false, flatpak: false }, exec, 0);
   assert.ok(loaded.state === "cannot-read");
   assert.equal(loaded.kind, "untrusted");
@@ -109,7 +109,7 @@ test("an error that is not a refusal of the extension is not swallowed", async (
 });
 
 test("the status bar of a panel that was read is the panel's, and of one that was not is the line's kind", async () => {
-  const { exec } = fake("wb 0.13.0\n", { stdout: together([planOf("plan_to_accept"), planOf("waiting_on_a_person")]) });
+  const { exec } = fake("0.13.0\n", { stdout: together([planOf("plan_to_accept"), planOf("waiting_on_a_person")]) });
   const shown = await loadPanel(trusted, exec, 0);
   assert.equal(statusBarOf(shown).text, "wb: 2 need you");
   const missing = await loadPanel(trusted, async () => {
