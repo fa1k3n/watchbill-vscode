@@ -47,16 +47,76 @@ test("its text starts at the left edge of the row's name", () => {
   assert.match(rule(".out.inplace dl"), /padding: \d+px 0/);
 });
 
-test("a thin guide line runs from under the row's icon down beside the fold-out, in the tree's indent guide colour", () => {
+test("a guide line runs from under the row's icon down beside the fold-out, centred under the icon", () => {
   const under = rule(".row.open .state::after");
-  assert.match(under, /border-left: 1px solid var\(--vscode-tree-indentGuidesStroke/);
   assert.match(under, /top: calc\(50% \+ \d+px\)/);
+  assert.match(under, /left: calc\(50% - 1px\)/);
   const beside = rule(".out.inplace::before");
-  assert.match(beside, /border-left: 1px solid var\(--vscode-tree-indentGuidesStroke/);
-  // Both at the middle of the icon: the guide beside the fold-out is that far left of its text.
+  // Both at the middle of the icon: the guide beside the fold-out, 2 px wide, is centred that far left of its text.
   const left = Number(/left: -(\d+)px/.exec(beside)?.[1]);
-  assert.equal(left, px(rule(".out.inplace"), "margin-left") - px(rule(".state"), "width") / 2);
-  assert.match(under, /left: 50%/);
+  assert.equal(left, px(rule(".out.inplace"), "margin-left") - px(rule(".state"), "width") / 2 + 1);
+});
+
+// The owner, 2026-12-03, after the build at 37c9dc7 on the NUC: the guide line takes the icon's colour, is 2 px and
+// dashed, and has a stop at its end.
+
+const dashed = /background-image: linear-gradient\(to bottom, currentColor 50%, transparent 50%\); background-size: 2px 6px;/;
+
+test("the guide line is in the colour of the row's icon: the state's colour, amber where it needs the person, red where not read", () => {
+  // Under the icon it lies in the icon's own element, so it takes the icon's colour, its tone class and all.
+  assert.match(rule(".row.open .state::after"), dashed);
+  assert.doesNotMatch(rule(".row.open .state::after"), /color|indentGuidesStroke/);
+  // Beside the fold-out it takes the colour of the icon's tone class, the same variable.
+  const needs = /color: ([^;]+);/.exec(rule(".state.needs"))?.[1];
+  const unread = /color: ([^;]+);/.exec(rule(".state.unread"))?.[1];
+  assert.equal(needs, "var(--vscode-editorWarning-foreground)");
+  assert.equal(unread, "var(--vscode-errorForeground)");
+  assert.equal(/color: ([^;]+);/.exec(rule(".row.open:has(> .state.needs) .out.inplace::before, .row.open:has(> .state.needs) .out.inplace::after"))?.[1], needs);
+  assert.equal(/color: ([^;]+);/.exec(rule(".row.open:has(> .state.unread) .out.inplace::before, .row.open:has(> .state.unread) .out.inplace::after"))?.[1], unread);
+  // Otherwise the icon's usual colour: the row's, which the fold-out takes.
+  assert.match(rule(".out.inplace::before"), dashed);
+  assert.doesNotMatch(rule(".out.inplace::before"), /color: |indentGuidesStroke/);
+});
+
+test("the guide line is 2 px and dashed, 3 px dash and 3 px gap, with no break where its two parts meet", () => {
+  for (const part of [rule(".row.open .state::after"), rule(".out.inplace::before")]) {
+    assert.equal(px(part, "width"), 2);
+    assert.match(part, dashed);
+    assert.doesNotMatch(part, /border-left/);
+  }
+  // The part under the icon is laid from its foot, the part beside the fold-out from its top: the dashes run on.
+  assert.match(rule(".row.open .state::after"), /background-position: left bottom/);
+  assert.match(rule(".row.open .state::after"), /bottom: -2px/);
+  assert.match(rule(".out.inplace"), /margin-top: 2px/);
+  assert.match(rule(".out.inplace::before"), /background-position: left top/);
+});
+
+test("the guide line has a stop at its end: a solid foot to the right, in its colour", () => {
+  const foot = rule(".out.inplace::after");
+  assert.match(foot, /content: ""/);
+  assert.match(foot, /position: absolute/);
+  assert.match(foot, /bottom: 0/);
+  assert.match(foot, /border-left: 2px solid currentColor/);
+  assert.match(foot, /border-bottom: 2px solid currentColor/);
+  assert.equal(px(foot, "width"), 6);
+  // At the guide line's own left.
+  assert.equal(/left: (-\d+)px/.exec(foot)?.[1], /left: (-\d+)px/.exec(rule(".out.inplace::before"))?.[1]);
+});
+
+test("a click on the empty area of the list, not on a row, a group header or a control, clears the selection", () => {
+  assert.match(html, /function clearSelection\(\) \{ if \(selected === null\) return; selected = null; render\(\); \}/);
+  assert.match(html, /document\.addEventListener\("click", \(e\) => \{ if \(!e\.target\.closest\("\.row, \.fold, \.out, \.search, button, input, a"\)\) clearSelection\(\); \}\)/);
+  // A click below the last row lands on the page itself (body or html), which is none of these, so it clears too.
+});
+
+test("Escape with the focus in the list clears the selection, as VS Code's lists do; the arrows then start from the top", () => {
+  assert.match(html, /if \(e\.key === "Escape" && selected !== null\) \{ e\.preventDefault\(\); clearSelection\(\); return; \}/);
+  // With nothing selected, Down and Up both go to the first row, as VS Code's list moves its focus from none.
+  assert.match(html, /const next = e\.key === "ArrowDown" \? Math\.min\(rows\.length - 1, at \+ 1\) : Math\.max\(0, at === -1 \? 0 : at - 1\)/);
+  // Nothing of the selection survives a clear: the one setState holds the folded groups and the rows folded out alone.
+  assert.match(html, /function keepState\(\) \{ vscode\.setState\(\{ folded: \[\.\.\.folded\], open: \[\.\.\.open\] \}\); \}/);
+  assert.equal((html.match(/setState\(/g) ?? []).length, 1);
+  assert.doesNotMatch(html, /saved\.selected|selected: /);
 });
 
 test("selected, the fold-out takes the selection's foreground, active with the focus on the list and inactive without", () => {
