@@ -42,6 +42,7 @@ Every element of every picture, where it comes from in `wb`, the issue that buil
 | all | A job's row: badge of stage, title, what it waits for, for how long | `wb status --format json` | fa1k3n/watchbill#378 | agreed |
 | all | A running round's meter (34m/50m) | the estimate of a session | fa1k3n/watchbill#360 | agreed |
 | all | Status bar: who needs you, sessions running, pinned revision | `wb status --format json`; `wb check --format json` | fa1k3n/watchbill#378, fa1k3n/watchbill#379 | agreed |
+| all | While `wb` is read: VS Code's progress bar across the top of the panel, and the status bar item spinning | the extension alone: it runs `wb` | #48 | agreed |
 | main, trust | Jobs not planned at the top of the sidebar, as `jobs.png` has it | `wb status`; `wb add -e`; `wb rm` | fa1k3n/watchbill#364 | agreed (2026-11-29, #13) |
 | main, trust | The job's page: branch, change, commits not pushed; no checks of the change | `wb status --format json` | fa1k3n/watchbill#378 | agreed; the change's checks go (2026-11-29) |
 | main | Waiting on you: the open question, Answer… | `wb answer --show --format json` | fa1k3n/watchbill#383 | agreed |
