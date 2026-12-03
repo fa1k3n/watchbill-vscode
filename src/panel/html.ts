@@ -26,6 +26,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   input { width: 100%; box-sizing: border-box; margin-bottom: 6px; background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, transparent); padding: 3px 6px; }
   .fold { display: flex; align-items: center; gap: 4px; width: 100%; margin: 12px 0 4px; padding: 2px 0; font: inherit; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: inherit; background: transparent; border: 0; cursor: pointer; text-align: left; }
   .fold .chev { flex: none; width: 12px; text-align: center; }
+  .fold ~ .fold { border-top: 1px solid var(--vscode-sideBarSectionHeader-border, var(--vscode-panel-border)); padding-top: 8px; }
   .fold:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
   .list { outline: none; }
   .row { display: flex; align-items: flex-start; gap: 6px; padding: 5px 6px 5px 8px; cursor: pointer; }
@@ -100,7 +101,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   list.setAttribute("role", "listbox");
   // The arrow keys move the selection, as in VS Code's own lists.
   list.onkeydown = (e) => {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    if (e.target !== list || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
     const rows = [...list.querySelectorAll(".row")].map((r) => r.dataset.number);
     if (rows.length === 0) return;
     e.preventDefault();
@@ -108,6 +109,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
     const next = e.key === "ArrowDown" ? Math.min(rows.length - 1, at + 1) : Math.max(0, at === -1 ? 0 : at - 1);
     selected = rows[next];
     render();
+    const now = list.querySelector(".row.selected");
+    if (now) now.scrollIntoView({ block: "nearest" });
   };
   root.append(top, input, list);
 

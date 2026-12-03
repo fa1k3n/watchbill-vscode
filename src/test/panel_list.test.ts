@@ -37,3 +37,12 @@ test("a click selects that row alone, and the arrow keys move the selection", ()
   assert.match(html, /"ArrowDown"/);
   assert.match(html, /"ArrowUp"/);
 });
+
+test("a line sits above each group's header but the first, in the theme's colour", () => {
+  assert.match(rule(".fold ~ .fold"), /border-top: 1px solid var\(--vscode-sideBarSectionHeader-border, var\(--vscode-panel-border\)\)/);
+});
+
+test("the arrow keys act only with the focus on the list itself, and keep the selected row in view", () => {
+  assert.match(html, /e\.target !== list/);
+  assert.match(html, /scrollIntoView\(\{ block: "nearest" \}\)/);
+});
