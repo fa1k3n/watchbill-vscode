@@ -31,6 +31,10 @@ export function activate(context: vscode.ExtensionContext): void {
     panel,
     vscode.window.registerWebviewViewProvider(VIEW_ID, panel),
     vscode.commands.registerCommand("watchbill.refresh", () => panel.refresh()),
+    // The gear's menu of a row, and its right click (#61): VS Code gives the row's data-vscode-context.
+    vscode.commands.registerCommand("watchbill.jobStatus", (context?: { job?: unknown }) => panel.jobStatus(context?.job)),
+    // A count of the status bar filters the panel, as the strip's pill did (#61).
+    vscode.commands.registerCommand("watchbill.filter", (kind?: unknown) => panel.filter(kind)),
     vscode.commands.registerCommand("watchbill.collapseAll", () => panel.fold("collapse")),
     vscode.commands.registerCommand("watchbill.expandAll", () => panel.fold("expand")),
     // A command typed by a button ended: what it did shows at once, without waiting for the file watcher.

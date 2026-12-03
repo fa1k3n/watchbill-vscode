@@ -22,7 +22,7 @@ test("a highlight follows the pointer, in the theme's list hover colour", () => 
 });
 
 test("the row selected is solid, in the theme's selection colours", () => {
-  const selected = rule(".row.selected");
+  const selected = rule(".list:focus-within .row.selected");
   assert.match(selected, /background: var\(--vscode-list-activeSelectionBackground\)/);
   assert.match(selected, /color: var\(--vscode-list-activeSelectionForeground\)/);
 });

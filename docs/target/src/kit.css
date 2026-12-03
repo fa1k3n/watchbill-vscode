@@ -130,7 +130,7 @@ table.t2 td{padding:11px 18px;border-top:1px solid #2d2d2d;color:#e6e6e6;vertica
 .grp{display:flex;align-items:center;gap:4px;padding:6px 12px 4px 8px;font-size:13px;font-weight:600;color:#cccccc;border-top:1px solid #2b2b2b}
 .grp:first-of-type{border-top:0}
 .grp .tw{width:16px;text-align:center;color:#cccccc;font-size:11px}
-.grp .cb{margin-left:auto;min-width:20px;height:20px;line-height:20px;border-radius:10px;background:#307e9f;color:#fff;font-size:11px;font-weight:400;text-align:center;padding:0 6px}
+.grp .cb{margin-left:auto;min-width:20px;height:20px;line-height:20px;border-radius:10px;background:rgba(128,128,128,.17);color:#9d9d9d;font-size:11px;font-weight:400;text-align:center;padding:0 6px}
 .xr{display:flex;gap:12px;padding:8px 10px 8px 18px;position:relative}
 .xr.sel{background:#04395e}
 .xr.hov{background:#2a2d2e}
@@ -160,6 +160,20 @@ table.t2 td{padding:11px 18px;border-top:1px solid #2d2d2d;color:#e6e6e6;vertica
 .fold code{font-family:"DejaVu Sans Mono",monospace;font-size:11.5px;background:#2b2b2b;border-radius:3px;padding:0 4px;color:#e6e6e6}
 .fold a{color:#4daafc;font-family:"DejaVu Sans Mono",monospace;font-size:11.5px;text-decoration:none}
 .fold .note{color:#9d9d9d}
-.status .sbi{display:flex;align-items:center;gap:5px}
-.status .sbi i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.status .sbi{display:flex;align-items:center;gap:4px}
+.status .sbi svg{flex:none}
 .xr .l1 b+.chev{margin-left:auto}
+/* #61, 2026-12-03: folded out in place, the fold-out is one block with its row: no box of its own, its text at the name's left edge, thin lines between its parts, a guide line from under the icon; selected, it takes the selection's foreground. The hover's .fold.over keeps its box. */
+.fold:not(.over){position:relative;flex-basis:calc(100% - 48px);margin:-6px 0 0 48px;background:none;border:0;border-radius:0}
+.fold:not(.over)::before{content:"";position:absolute;left:-31px;top:-20px;bottom:0;width:2px;background-image:linear-gradient(to bottom,transparent 50%,var(--tone) 50%);background-size:2px 6px;background-position:left bottom}
+/* 2026-12-03: the guide line in the colour of the row's icon, 2 px, dashed (3 px dash, 3 px gap). */
+.fold:not(.over){--tone:#9d9d9d}
+.xr.needs .fold:not(.over){--tone:#e5a33a}
+.xr.unread .fold:not(.over){--tone:#f08a8a}
+/* After 8f7e7db: the foot goes; the guide line ends, a dash last, at a thin line across the fold-out's foot, 1 px, in the quiet colour of the lines between its parts: one large "L" that closes the block. */
+.fold:not(.over)::after{content:"";position:absolute;left:-31px;right:0;bottom:0;height:1px;background:#313131}
+.fold:not(.over) .hs{padding:5px 0;border-top-color:#313131}
+.xr.sel .fold:not(.over){color:#ffffff}
+.xr.sel .fold:not(.over) .k,.xr.sel .fold:not(.over) .note{color:#ffffff;opacity:.75}
+.xr.sel .fold:not(.over) code{background:transparent;color:inherit}
+.xr.sel .fold:not(.over) a{color:inherit;text-decoration:underline}

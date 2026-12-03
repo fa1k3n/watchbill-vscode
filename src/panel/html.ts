@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { formatWait, GROUP_KEYS } from "./model";
+import { formatWait, GROUP_KEYS, peekTop } from "./model";
 
 /** A nonce for the page's content security policy: 16 random bytes. */
 export function makeNonce(): string {
@@ -18,11 +18,6 @@ export function panelHtml(nonce: string, cspSource: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style nonce="${nonce}">
   body { padding: 0 8px 12px; font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); }
-  .strip { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
-  .strip button { border: 1px solid var(--vscode-panel-border); background: transparent; color: inherit; border-radius: 10px; padding: 1px 8px; cursor: pointer; }
-  .strip button[aria-pressed="true"] { background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
-  .strip .count { font-weight: 600; margin-right: 4px; }
-  .strip .needs.on .count { color: var(--vscode-editorWarning-foreground); }
   .search { display: flex; align-items: center; gap: 1px; position: relative; margin-bottom: 6px; padding-right: 2px; background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); }
   .search:focus-within { border-color: var(--vscode-focusBorder); }
   .search input { flex: 1; min-width: 0; background: transparent; color: var(--vscode-input-foreground); border: 0; outline: none; padding: 3px 6px; font: inherit; }
@@ -38,35 +33,73 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .menu button:hover, .menu button:focus-visible { background: var(--vscode-menu-selectionBackground); color: var(--vscode-menu-selectionForeground); outline: none; }
   .menu .tick { width: 12px; }
   .menu .n { margin-left: auto; opacity: .7; }
-  .fold { display: flex; align-items: center; gap: 4px; width: 100%; margin: 12px 0 4px; padding: 2px 0; font: inherit; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: inherit; background: transparent; border: 0; cursor: pointer; text-align: left; }
+  .fold { display: flex; align-items: center; gap: 4px; width: 100%; margin: 8px 0 2px; padding: 3px 0; font: inherit; font-weight: 700; color: inherit; background: transparent; border: 0; cursor: pointer; text-align: left; }
   .fold .chev { flex: none; width: 12px; text-align: center; }
+  .fold .tally { margin-left: auto; box-sizing: border-box; min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; font-weight: 400; text-align: center; background: var(--vscode-keybindingLabel-background, rgba(128, 128, 128, .17)); color: var(--vscode-descriptionForeground); }
   .fold ~ .fold { border-top: 1px solid var(--vscode-sideBarSectionHeader-border, var(--vscode-panel-border)); padding-top: 8px; }
   .fold:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
   .list { outline: none; }
-  .row { display: flex; align-items: flex-start; gap: 6px; padding: 5px 6px 5px 8px; cursor: pointer; }
+  .row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 10px; padding: 6px 6px 6px 8px; cursor: pointer; }
   .row:hover { background: var(--vscode-list-hoverBackground); }
-  .row.selected { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
+  .row.selected { background: var(--vscode-list-inactiveSelectionBackground); color: var(--vscode-list-inactiveSelectionForeground, var(--vscode-foreground)); }
+  .list:focus-within .row.selected { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
   .list:focus .row.selected { outline: 1px solid var(--vscode-list-focusOutline, var(--vscode-focusBorder)); outline-offset: -1px; }
-  .row .body { flex: 1; min-width: 0; }
-  .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sub, .detail { opacity: .7; font-size: 11px; overflow-wrap: anywhere; }
-  .chip { display: inline-block; margin-top: 2px; padding: 0 6px; border-radius: 8px; font-size: 11px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); opacity: .85; }
-  .row.blocks .chip { opacity: 1; background: var(--vscode-editorWarning-foreground); color: var(--vscode-editor-background); }
-  .row.blocks:not(.seen) .chip { animation: pulse 2s ease-in-out infinite; }
-  .badge { flex: none; display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; box-sizing: border-box; height: 16px; line-height: 16px; min-width: 22px; text-align: center; font-size: 11px; font-weight: 600; padding: 0 4px; border-radius: 4px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
-  .row.blocks .badge { background: var(--vscode-editorWarning-foreground); color: var(--vscode-editor-background); }
-  .badge.bad { background: transparent; color: var(--vscode-errorForeground); border: 1px solid var(--vscode-errorForeground); }
-  .badge.bad .glyph { display: inline-block; transform: translateY(0.2em); }
-  .waited { margin-left: 6px; font-size: 11px; opacity: .7; }
+  .row .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .row svg, .out svg { fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+  svg.codicon { fill: currentColor; stroke: none; }
+  .state { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; align-self: stretch; }
+  .state svg { width: 22px; height: 22px; }
+  .state.needs { color: var(--vscode-editorWarning-foreground); }
+  .state.unread { color: var(--vscode-errorForeground); }
+  .line1 { display: flex; align-items: center; gap: 6px; }
+  .title { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .age { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: 11px; opacity: .7; }
+  .age svg, .line3 .where svg { width: 12px; height: 12px; flex: none; }
+  .says { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .line3 { display: flex; align-items: center; gap: 6px; min-height: 20px; font-size: 11px; }
+  .line3 .where { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 3px; opacity: .7; overflow: hidden; white-space: nowrap; }
+  .line3 .where span { overflow: hidden; text-overflow: ellipsis; }
   .act { white-space: nowrap; align-self: center; font: inherit; font-size: 11px; cursor: pointer; padding: 1px 10px; border-radius: 999px; background: transparent; border: 1px solid var(--vscode-button-background); color: var(--vscode-button-background); }
   .act:hover { background: var(--vscode-toolbar-hoverBackground); }
   .act:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
-  .row.blocks .act { border-color: var(--vscode-editorWarning-foreground); color: var(--vscode-editorWarning-foreground); }
+  .gear { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
+  .chevron { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 18px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
+  .row.selected .gear, .row.selected .chevron { color: inherit; }
+  .gear:hover, .chevron:hover { background: var(--vscode-toolbar-hoverBackground); }
+  .gear:focus-visible, .chevron:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
+  .gear svg { width: 16px; height: 16px; }
+  .chevron svg { width: 16px; height: 16px; }
+  .badge { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 16px; line-height: 16px; min-width: 22px; text-align: center; font-family: var(--vscode-editor-font-family); font-size: 11px; padding: 0 4px; border-radius: 3px; background: var(--vscode-textCodeBlock-background); color: inherit; }
+  .badge.bad { background: transparent; color: var(--vscode-errorForeground); border: 1px solid var(--vscode-errorForeground); }
+  .badge.bad .glyph { display: inline-block; transform: translateY(0.2em); }
+  .out { font-size: 12px; cursor: default; }
+  .out .head { display: flex; align-items: center; gap: 8px; padding: 5px 10px; }
+  .out .quiet { opacity: .8; font-size: 11px; }
+  .out dl { display: grid; grid-template-columns: minmax(84px, max-content) 1fr; gap: 3px 8px; margin: 0; padding: 6px 10px; }
+  .out.peek { box-sizing: border-box; position: absolute; z-index: 3; margin: 0; background: var(--vscode-editorHoverWidget-background); color: var(--vscode-editorHoverWidget-foreground); border: 1px solid var(--vscode-editorHoverWidget-border); border-radius: 3px; box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent); }
+  .out.peek[hidden] { display: none; }
+  .out.peek dl { border-top: 1px solid var(--vscode-editorHoverWidget-border); }
+  .out.inplace { box-sizing: border-box; position: relative; flex-basis: calc(100% - 42px); margin-left: 42px; margin-top: 2px; background: none; border: 0; border-radius: 0; box-shadow: none; color: inherit; }
+  .out.inplace::before { content: ""; position: absolute; left: -27px; top: 0; bottom: -2px; width: 2px; background-image: linear-gradient(to bottom, currentColor 50%, transparent 50%); background-size: 2px 6px; background-position: left top; background-repeat: repeat round; clip-path: inset(0 0 2px 0); }
+  .out.inplace::after { content: ""; position: absolute; left: -27px; right: 0; bottom: 0; height: 1px; background: var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35))); }
+  .row.open:has(> .state.needs) .out.inplace::before { color: var(--vscode-editorWarning-foreground); }
+  .row.open:has(> .state.unread) .out.inplace::before { color: var(--vscode-errorForeground); }
+  .row.open .state { position: relative; }
+  .row.open .state::after { content: ""; position: absolute; left: calc(50% - 1px); top: calc(50% + 14px); bottom: -2px; width: 2px; background-image: linear-gradient(to bottom, currentColor 50%, transparent 50%); background-size: 2px 6px; background-position: left bottom; }
+  .out.inplace .head { padding: 4px 0; }
+  .out.inplace dl { padding: 6px 0; border-top: 1px solid var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35))); }
+  .row.selected .out.inplace { color: var(--vscode-list-inactiveSelectionForeground, var(--vscode-foreground)); }
+  .list:focus-within .row.selected .out.inplace { color: var(--vscode-list-activeSelectionForeground); }
+  .row.selected .out.inplace code, .row.selected .out.inplace .badge { background: transparent; }
+  .row.selected .out.inplace .next { color: inherit; text-decoration: underline; }
+  .out dt { opacity: .7; }
+  .out dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .out dd svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 3px; }
+  .out code { font-family: var(--vscode-editor-font-family); font-size: 11px; padding: 0 3px; border-radius: 3px; background: var(--vscode-textCodeBlock-background); }
+  .out .next { font-family: var(--vscode-editor-font-family); font-size: 11px; color: var(--vscode-textLink-foreground); text-decoration: none; cursor: pointer; }
+  .out .next:hover { color: var(--vscode-textLink-activeForeground); text-decoration: underline; }
+  .out .next:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
   .line { margin: 12px 0; }
-  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
-  @media (prefers-reduced-motion: reduce) {
-    .row.blocks:not(.seen) .chip { animation: none; outline: 2px solid var(--vscode-editorWarning-foreground); outline-offset: 1px; }
-  }
 </style></head>
 <body>
 <div id="root"></div>
@@ -74,12 +107,13 @@ export function panelHtml(nonce: string, cspSource: string): string {
 (function () {
   const vscode = acquireVsCodeApi();
   const root = document.getElementById("root");
-  const seen = new Set();
   let data = null, kind = null, text = "";
   let selected = null;
-  // Which groups are folded is the one thing kept, in the webview's own state; all start open.
+  // Which groups are folded, and which rows are folded out (#61), are the one thing kept, in the webview's own state;
+  // all groups start open, and all rows folded.
   const saved = vscode.getState();
   const folded = new Set(saved && Array.isArray(saved.folded) ? saved.folded : []);
+  const open = new Set(saved && Array.isArray(saved.open) ? saved.open : []);
 
   function el(tag, cls, content) {
     const e = document.createElement(tag);
@@ -91,10 +125,12 @@ export function panelHtml(nonce: string, cspSource: string): string {
   function matches(r) {
     if (kind && r.category !== kind) return false;
     const t = text.trim().toLowerCase();
-    return !t || [r.number, r.title, r.subtitle, r.chip.text].some((s) => s && s.toLowerCase().includes(t));
+    return !t || [r.number, r.title, r.subtitle, r.says, r.chip.text].some((s) => s && s.toLowerCase().includes(t));
   }
 
   ${formatWait.toString()}
+
+  ${peekTop.toString()}
 
   // The waits count on this page's own clock from the second each began; nothing here asks wb.
   const tick = () => {
@@ -111,18 +147,120 @@ export function panelHtml(nonce: string, cspSource: string): string {
   input.placeholder = "Filter jobs by name, branch or what they wait for";
   input.setAttribute("aria-label", "Filter jobs by name, branch or what they wait for");
   input.oninput = () => { text = input.value; render(); };
-  function icon(label, path) {
-    const b = el("button", "icon");
-    b.setAttribute("aria-label", label);
-    b.title = label;
+  // An icon drawn as a line, in the colour of its text, as VS Code's codicons are; never read aloud.
+  function svgOf(path) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "0 0 16 16");
     svg.setAttribute("aria-hidden", "true");
     const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
     p.setAttribute("d", path);
     svg.append(p);
-    b.append(svg);
+    return svg;
+  }
+  function icon(label, path) {
+    const b = el("button", "icon");
+    b.setAttribute("aria-label", label);
+    b.title = label;
+    b.append(svgOf(path));
     return b;
+  }
+  // The icon of each state of a row (#61), in place of the badge of letters.
+  const CIRCLE = "M8 1.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z";
+  const ICONS = {
+    question: "M2 2.5h12v8.5H8l-3.5 3v-3H2z M6.3 5.4a1.7 1.7 0 1 1 2.4 1.6c-.5.2-.7.6-.7 1.1 M8 9.6v.1",
+    accept: CIRCLE + " M5 8.2l2 2l4-4.2",
+    person: "M8 2a2.6 2.6 0 1 0 0 5.2a2.6 2.6 0 1 0 0-5.2z M2.8 14c0-2.7 2.3-4.5 5.2-4.5s5.2 1.8 5.2 4.5",
+    look: "M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z M8 6a2 2 0 1 0 0 4a2 2 0 1 0 0-4z",
+    running: "M13.3 6.5A5.5 5.5 0 0 0 3.2 4.6 M2.8 1.8v3.2H6 M2.7 9.5a5.5 5.5 0 0 0 10.1 1.9 M13.2 14.2V11H10",
+    next: CIRCLE + " M6.5 5.3v5.4l4.2-2.7z",
+    waits: CIRCLE + " M8 4.5V8l2.5 1.6",
+    unread: "M8 1.8l6.6 11.7H1.4z M8 6.2v3.6 M8 11.6v.1",
+    other: CIRCLE,
+  };
+  const CLOCK = "M8 2.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11z M8 5v3l2 1.3";
+  const BRANCH = "M5 2.5v11 M11 2.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3z M11 5.5c0 3.5-6 2.5-6 6";
+  // The fold-out icon and the gear are VS Code's own codicons, drawn filled as VS Code draws them.
+  // Paths from microsoft/vscode-codicons 0.0.46 (chevron-down, chevron-up, settings-gear), (c) Microsoft Corporation, CC BY 4.0.
+  const CHEVRON_DOWN = "M3.14598 5.85423L7.64598 10.3542C7.84098 10.5492 8.15798 10.5492 8.35298 10.3542L12.853 5.85423C13.048 5.65923 13.048 5.34223 12.853 5.14723C12.658 4.95223 12.341 4.95223 12.146 5.14723L7.99998 9.29323L3.85398 5.14723C3.65898 4.95223 3.34198 4.95223 3.14698 5.14723C2.95198 5.34223 2.95098 5.65923 3.14598 5.85423Z";
+  const CHEVRON_UP = "M3.14603 9.85423C3.34103 10.0492 3.65803 10.0492 3.85303 9.85423L7.99903 5.70823L12.145 9.85423C12.34 10.0492 12.657 10.0492 12.852 9.85423C13.047 9.65923 13.047 9.34223 12.852 9.14723L8.35203 4.64723C8.15703 4.45223 7.84003 4.45223 7.64503 4.64723L3.14503 9.14723C2.95003 9.34223 2.95103 9.65923 3.14603 9.85423Z";
+  const GEAR = "M12 9C10.3425 9 9.00002 10.3425 9.00002 12C9.00002 13.6575 10.3425 15 12 15C13.6575 15 15 13.6575 15 12C15 10.3425 13.6575 9 12 9ZM12 13.5C11.172 13.5 10.5 12.828 10.5 12C10.5 11.172 11.172 10.5 12 10.5C12.828 10.5 13.5 11.172 13.5 12C13.5 12.828 12.828 13.5 12 13.5ZM21.8475 14.5725L19.9185 12.942C19.8675 12.8985 19.8195 12.8505 19.776 12.7995C19.332 12.279 19.3965 11.5005 19.9185 11.058L21.8475 9.4275C22.0395 9.2655 22.113 9.0045 22.0365 8.766C21.579 7.3545 20.823 6.06 19.8285 4.962C19.7085 4.83 19.5405 4.758 19.368 4.758C19.2975 4.758 19.227 4.77 19.1595 4.794L16.779 5.6415C16.716 5.664 16.65 5.682 16.584 5.694C16.509 5.7075 16.434 5.715 16.3605 5.715C15.7725 5.715 15.2505 5.298 15.141 4.701L14.6865 2.223C14.6415 1.977 14.451 1.782 14.205 1.7295C13.485 1.5765 12.7485 1.5 12.0015 1.5C11.2545 1.5 10.5165 1.578 9.79652 1.7295C9.55052 1.782 9.36002 1.977 9.31502 2.223L8.86202 4.701C8.85002 4.767 8.83202 4.8315 8.80952 4.8945C8.62802 5.4 8.15102 5.715 7.64102 5.715C7.50302 5.715 7.36202 5.691 7.22402 5.643L4.84352 4.7955C4.77602 4.7715 4.70402 4.7595 4.63502 4.7595C4.46252 4.7595 4.29452 4.8315 4.17452 4.9635C3.17852 6.0615 2.42402 7.356 1.96502 8.7675C1.88702 9.006 1.96202 9.267 2.15402 9.429L4.08302 11.0595C4.13402 11.103 4.18202 11.151 4.22552 11.202C4.66952 11.7225 4.60502 12.501 4.08302 12.9435L2.15402 14.574C1.96202 14.736 1.88852 14.997 1.96502 15.2355C2.42252 16.647 3.17852 17.9415 4.17452 19.0395C4.29452 19.1715 4.46252 19.2435 4.63502 19.2435C4.70552 19.2435 4.77602 19.2315 4.84352 19.2075L7.22402 18.36C7.28702 18.3375 7.35302 18.3195 7.41902 18.3075C7.49402 18.294 7.56902 18.288 7.64252 18.288C8.23052 18.288 8.75252 18.705 8.86202 19.302L9.31502 21.78C9.36002 22.026 9.55052 22.221 9.79652 22.2735C10.5165 22.4265 11.2545 22.503 12.0015 22.503C12.7485 22.503 13.4865 22.425 14.205 22.2735C14.451 22.221 14.6415 22.026 14.6865 21.78L15.141 19.302C15.153 19.236 15.171 19.1715 15.1935 19.1085C15.375 18.603 15.852 18.288 16.362 18.288C16.5 18.288 16.641 18.312 16.779 18.36L19.158 19.2075C19.227 19.2315 19.2975 19.2435 19.3665 19.2435C19.539 19.2435 19.707 19.1715 19.827 19.0395C20.823 17.9415 21.5775 16.647 22.035 15.2355C22.113 14.997 22.038 14.736 21.846 14.574L21.8475 14.5725ZM19.092 17.589L17.2815 16.944C16.9845 16.839 16.6755 16.785 16.362 16.785C15.2085 16.785 14.1705 17.514 13.782 18.5985C13.731 18.738 13.6935 18.882 13.6665 19.029L13.3215 20.9055C12.8865 20.9685 12.444 21 12.0015 21C11.559 21 11.1165 20.9685 10.68 20.904L10.3365 19.0275C10.098 17.727 8.96552 16.7835 7.64252 16.7835C7.48052 16.7835 7.31552 16.7985 7.14902 16.8285C7.00352 16.8555 6.86102 16.893 6.72002 16.9425L4.90952 17.5875C4.35752 16.896 3.91652 16.1385 3.59102 15.321L5.05202 14.0865C5.61152 13.614 5.95202 12.951 6.01202 12.222C6.07202 11.493 5.84252 10.785 5.36702 10.227C5.27102 10.1145 5.16452 10.008 5.05202 9.912L3.59102 8.6775C3.91652 7.86 4.35752 7.101 4.90952 6.411L6.72002 7.056C7.01702 7.161 7.32602 7.215 7.64102 7.215C8.79452 7.215 9.83252 6.486 10.221 5.4015C10.272 5.2605 10.3095 5.1165 10.3365 4.971L10.68 3.0945C11.1165 3.0315 11.559 2.9985 12.0015 2.9985C12.444 2.9985 12.8865 3.03 13.3215 3.093L13.665 4.9695C13.9035 6.27 15.036 7.2135 16.359 7.2135C16.521 7.2135 16.686 7.1985 16.851 7.1685C16.9965 7.1415 17.1405 7.104 17.2815 7.0545L19.092 6.4095C19.644 7.0995 20.085 7.8585 20.4105 8.676L18.951 9.9105C18.3915 10.383 18.0495 11.046 17.991 11.775C17.931 12.504 18.1605 13.2135 18.636 13.77C18.7335 13.884 18.8385 13.989 18.9525 14.085L20.4135 15.3195C20.088 16.137 19.647 16.896 19.095 17.586L19.092 17.589Z";
+  function codicon(path, size = 16) {
+    const svg = svgOf(path);
+    svg.setAttribute("viewBox", "0 0 " + size + " " + size);
+    svg.setAttribute("class", "codicon");
+    return svg;
+  }
+
+  // The fold-out of a row (#61): what wb status gives of the job, and Next, the command of its action, as a link.
+  function fillFoldOut(box, r) {
+    const d = r.foldOut;
+    const head = el("div", "head");
+    if (r.badge) {
+      const badge = el("span", "badge" + (r.badge === "**" ? " bad" : ""));
+      badge.append(el("span", "glyph", r.badge));
+      head.append(badge);
+    }
+    head.append(el("span", "quiet", d.meaning));
+    box.append(head);
+    const part = (pairs) => {
+      const dl = el("dl");
+      for (const [name, value] of pairs) {
+        if (value === null || value === undefined || value === "") continue;
+        const dd = el("dd");
+        if (typeof value === "string") dd.textContent = value; else dd.append(value);
+        dl.append(el("dt", "", name), dd);
+      }
+      if (dl.childElementCount > 0) box.append(dl);
+    };
+    const jobs = el("span");
+    for (const j of d.jobs) {
+      if (jobs.childElementCount > 0) jobs.append(document.createTextNode(", "));
+      if (j.name) jobs.append(document.createTextNode(j.name + " "));
+      jobs.append(el("code", "", j.hash.slice(0, 12)));
+    }
+    let branch = null;
+    if (d.branch) {
+      branch = el("span");
+      branch.append(svgOf(BRANCH), document.createTextNode(d.branch + " \u00B7 " + d.unpushed + " not pushed"));
+    }
+    part([["Stage", d.stage], ["Rounds", d.rounds], ["Branch", branch], ["Jobs", d.jobs.length > 0 ? jobs : null]]);
+    let link = null;
+    if (d.next) {
+      // The page sends the row's number alone: the extension types the row's action, from what wb printed.
+      const next = el("a", "next", d.next);
+      next.href = "#";
+      next.onclick = (e) => { e.preventDefault(); e.stopPropagation(); vscode.postMessage({ type: "act", number: r.number }); };
+      link = next;
+    }
+    part([["Last session", d.last], ["Next", link]]);
+  }
+  function foldOut(r, cls) {
+    const box = el("div", cls);
+    fillFoldOut(box, r);
+    return box;
+  }
+  // On a folded row under the pointer for half a second, the same fold-out is laid over the rows below, inset, and
+  // they do not move. It is made once, and goes when the pointer leaves.
+  const peek = el("div", "out peek");
+  peek.hidden = true;
+  let hoverTimer = null;
+  function hidePeek() { clearTimeout(hoverTimer); hoverTimer = null; peek.hidden = true; }
+  function showPeek(r, row) {
+    peek.replaceChildren();
+    fillFoldOut(peek, r);
+    const at = row.getBoundingClientRect();
+    peek.style.left = (at.left + window.scrollX + 10) + "px";
+    peek.style.width = Math.max(0, at.width - 28) + "px";
+    peek.hidden = false;
+    // Under the row where it fits, else above it, as the card was; measured once it is laid out at its width.
+    peek.style.top = peekTop(at.top, at.bottom, peek.offsetHeight, window.innerHeight) + window.scrollY + "px";
+  }
+  peek.onmouseleave = hidePeek;
+  window.addEventListener("scroll", hidePeek, true);
+  function toggle(number) {
+    if (open.has(number)) open.delete(number); else open.add(number);
+    keepState();
+    render();
   }
   const clear = icon("Clear the filter", "M4 4l8 8M12 4l-8 8");
   function clearText() { input.value = ""; text = ""; render(); input.focus(); }
@@ -167,10 +305,27 @@ export function panelHtml(nonce: string, cspSource: string): string {
   search.append(input, clear, funnel);
   const list = el("div", "list");
   list.tabIndex = 0;
-  list.setAttribute("role", "listbox");
-  // The arrow keys move the selection, as in VS Code's own lists.
+  // A tree, as VS Code's Explorer: the group headers are its items of level 1 and the rows of level 2, and a row's item
+  // says whether it is folded out. The focus stays on the tree, which names the selected row as its active one (#61).
+  list.setAttribute("role", "tree");
+  list.setAttribute("aria-label", "Jobs");
+  // The arrow keys move the selection, as in VS Code's own lists; Right or Enter folds the selected row out, Left folds
+  // it in, as VS Code's trees (#61).
   list.onkeydown = (e) => {
-    if (e.target !== list || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+    if (e.target !== list) return;
+    // Escape clears the selection, as VS Code's lists do; the arrows then start again from the first row.
+    if (e.key === "Escape" && selected !== null) { e.preventDefault(); clearSelection(); return; }
+    if ((e.key === "ArrowRight" || e.key === "Enter") && selected !== null) {
+      e.preventDefault();
+      if (!open.has(selected)) { open.add(selected); keepState(); render(); }
+      return;
+    }
+    if (e.key === "ArrowLeft" && selected !== null) {
+      e.preventDefault();
+      if (open.has(selected)) { open.delete(selected); keepState(); render(); }
+      return;
+    }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     const rows = [...list.querySelectorAll(".row")].map((r) => r.dataset.number);
     if (rows.length === 0) return;
     e.preventDefault();
@@ -181,11 +336,32 @@ export function panelHtml(nonce: string, cspSource: string): string {
     const now = list.querySelector(".row.selected");
     if (now) now.scrollIntoView({ block: "nearest" });
   };
-  root.append(top, search, list);
+  // Shift+F10 or the Menu key, with a row selected, opens the same menu as the row's gear, as VS Code's lists do.
+  list.oncontextmenu = (e) => {
+    if (e.target !== list || selected === null) return;
+    const gear = list.querySelector(".row.selected .gear");
+    if (!gear) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openMenu(gear);
+  };
+  // As the Extensions view's gear: VS Code's menu of the row opens under it, from the row's data-vscode-context.
+  function openMenu(gear) {
+    hidePeek();
+    const at = gear.getBoundingClientRect();
+    gear.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: at.left, clientY: at.bottom }));
+  }
+  root.append(top, search, list, peek);
+  // A click on the empty area, not on a row, a group header or a control, clears the selection, as the Explorer does.
+  // The selection is never kept in the webview's state, so nothing of it survives a clear.
+  function clearSelection() { if (selected === null) return; selected = null; render(); }
+  document.addEventListener("click", (e) => { if (!e.target.closest(".row, .fold, .out, .search, button, input, a")) clearSelection(); });
 
   function render() {
+    hidePeek();
     top.replaceChildren();
     list.replaceChildren();
+    if (selected === null) list.removeAttribute("aria-activedescendant"); else list.setAttribute("aria-activedescendant", "row-" + selected);
     search.hidden = !data || data.state === "cannot-read";
     if (search.hidden) menuOpen = false;
     clear.disabled = text === "";
@@ -196,15 +372,6 @@ export function panelHtml(nonce: string, cspSource: string): string {
     if (!data) { top.append(el("p", "line", "Reading wb status.")); return; }
     if (data.state === "cannot-read") { top.append(el("p", "line", data.line)); return; }
     const panel = data.panel;
-    const strip = el("div", "strip");
-    for (const s of panel.strip) {
-      const b = el("button", s.key === "needs_you" ? "needs" + (s.count > 0 ? " on" : "") : "");
-      b.setAttribute("aria-pressed", String(kind === s.key));
-      b.append(el("span", "count", String(s.count)), document.createTextNode(s.label));
-      b.onclick = () => { kind = kind === s.key ? null : s.key; render(); };
-      strip.append(b);
-    }
-    top.append(strip);
     if (menuOpen) {
       search.append(menu);
       // The menu of the funnel: the kinds of the strip, each with its count; the one that filters is ticked.
@@ -228,11 +395,13 @@ export function panelHtml(nonce: string, cspSource: string): string {
       const rows = g.rows.filter(matches);
       if (rows.length === 0) continue;
       const head = el("button", "fold");
+      head.setAttribute("role", "treeitem");
+      head.setAttribute("aria-level", "1");
       head.setAttribute("aria-expanded", String(!folded.has(g.key)));
-      head.append(el("span", "chev", folded.has(g.key) ? "\u203A" : "\u2304"), el("span", "", g.title + " (" + rows.length + ")"));
+      head.append(el("span", "chev", folded.has(g.key) ? "\u203A" : "\u2304"), el("span", "", g.title), el("span", "tally", String(rows.length)));
       head.onclick = () => {
         if (folded.has(g.key)) folded.delete(g.key); else folded.add(g.key);
-        keepFolded();
+        keepState();
         render();
         const again = [...list.querySelectorAll(".fold")].find((b) => b.dataset.key === g.key);
         if (again) again.focus();
@@ -241,51 +410,101 @@ export function panelHtml(nonce: string, cspSource: string): string {
       list.append(head);
       if (folded.has(g.key)) continue;
       for (const r of rows) {
-        const row = el("div", "row" + (r.chip.blocks ? " blocks" : "") + (seen.has(r.number) ? " seen" : "") + (selected === r.number ? " selected" : ""));
+        const isOpen = open.has(r.number);
+        const row = el("div", "row" + (isOpen ? " open" : "") + (selected === r.number ? " selected" : ""));
         row.dataset.number = r.number;
-        row.setAttribute("role", "option");
+        // VS Code's own menu of the row, on a right click or the gear: it holds the row's commands (#61).
+        row.dataset.vscodeContext = JSON.stringify({ webviewSection: "job", job: r.number, preventDefaultContextMenuItems: true });
+        row.id = "row-" + r.number;
+        row.setAttribute("role", "treeitem");
+        row.setAttribute("aria-level", "2");
         row.setAttribute("aria-selected", String(selected === r.number));
+        // The letters of wb status -s are read with the name, as the icon is not.
+        row.setAttribute("aria-label", [r.title + ", " + r.foldOut.letters, r.says, r.stage, r.subtitle].filter((x) => x).join(", "));
+        row.setAttribute("aria-expanded", String(isOpen));
         // A click selects this row alone, drawn solid; opening it in the editor is the job's page (#2).
-        row.onclick = () => { seen.add(r.number); selected = r.number; render(); list.focus(); };
-        const badge = el("span", "badge" + (r.badge === "**" ? " bad" : ""));
-        badge.append(el("span", "glyph", r.badge));
-        row.append(badge);
+        row.onclick = () => { selected = r.number; render(); list.focus(); };
+        row.onmouseenter = () => {
+          clearTimeout(hoverTimer);
+          if (open.has(r.number)) return;
+          hoverTimer = setTimeout(() => showPeek(r, row), 500);
+        };
+        row.onmouseleave = (e) => { if (!peek.contains(e.relatedTarget)) hidePeek(); };
+        const state = el("span", "state" + (r.tone ? " " + r.tone : ""));
+        state.append(svgOf(ICONS[r.icon] || ICONS.other));
+        row.append(state);
         const body = el("div", "body");
-        body.append(el("div", "title", r.title));
-        if (r.subtitle) body.append(el("div", "sub", r.subtitle));
-        const chip = el("span", "chip", r.chip.text);
-        const line = el("div");
-        line.append(chip);
+        // Line 1: the name in bold, and on the right, quiet, how long it has waited or run.
+        const line1 = el("div", "line1");
+        line1.append(el("span", "title", r.title));
         if (r.waited) {
+          const age = el("span", "age");
           const w = el("span", "waited", r.waited);
           if (r.since !== null) w.dataset.since = String(r.since);
-          line.append(w);
+          age.append(svgOf(CLOCK), w);
+          line1.append(age);
         }
-        body.append(line);
-        if (r.detail) body.append(el("div", "detail", r.detail));
+        // The fold-out icon: only a click on it folds the row out or in; a click on the row selects it.
+        const chevron = el("button", "chevron");
+        chevron.setAttribute("aria-label", (isOpen ? "Fold in " : "Fold out ") + r.title);
+        chevron.title = isOpen ? "Fold in" : "Fold out";
+        chevron.setAttribute("aria-expanded", String(isOpen));
+        chevron.append(codicon(isOpen ? CHEVRON_UP : CHEVRON_DOWN));
+        chevron.onclick = (e) => { e.stopPropagation(); toggle(r.number); };
+        line1.append(chevron);
+        body.append(line1);
+        // Line 2: what it waits for, in plain words, cut with an ellipsis.
+        body.append(el("div", "says", r.says));
+        // Line 3, quiet: the stage and the branch; on the right the person's action and the gear.
+        const line3 = el("div", "line3");
+        const where = el("span", "where");
+        if (r.stage) where.append(el("span", "", r.stage + (r.subtitle ? " \u00B7" : "")));
+        if (r.subtitle) where.append(svgOf(BRANCH), el("span", "", r.subtitle));
+        line3.append(where);
+        if (r.action && r.action.kind !== "start") {
+          const b = el("button", "act", r.action.kind === "accept" ? "Accept" : "Answer\u2026");
+          b.onclick = (e) => { e.stopPropagation(); vscode.postMessage({ type: "act", number: r.number }); };
+          line3.append(b);
+        }
+        const gear = el("button", "gear");
+        gear.setAttribute("aria-label", "Manage " + r.title);
+        gear.title = "Manage";
+        gear.setAttribute("aria-haspopup", "menu");
+        gear.append(codicon(GEAR, 24));
+        gear.onclick = (e) => { e.stopPropagation(); openMenu(gear); };
+        line3.append(gear);
+        body.append(line3);
         row.append(body);
-        if (r.action) {
-          const label = r.action.kind === "start" ? "Start " + r.action.role : r.action.kind === "accept" ? "Accept" : "Answer";
-          const b = el("button", "act", label);
-          b.onclick = (e) => { e.stopPropagation(); seen.add(r.number); vscode.postMessage({ type: "act", number: r.number }); };
-          row.append(b);
-        }
+        // Folded out by its icon: in place, under the row, as one block with it, and the rows below move down.
+        if (isOpen) row.append(foldOut(r, "out inplace"));
         list.append(row);
       }
     }
   }
 
   // The groups of the panel, taken from GROUPS of model.ts: Collapse All folds each, even one not shown yet (#54).
-  function keepFolded() { vscode.setState({ folded: [...folded] }); }
+  function keepState() { vscode.setState({ folded: [...folded], open: [...open] }); }
   const GROUP_KEYS = ${JSON.stringify(GROUP_KEYS)};
   window.addEventListener("message", (e) => {
     if (e.data && e.data.type === "fold") {
       if (e.data.all === "collapse") { for (const key of GROUP_KEYS) folded.add(key); } else if (e.data.all === "expand") { folded.clear(); }
-      keepFolded();
+      keepState();
+      render();
+      return;
+    }
+    // A count of the status bar filters the panel, as its pill did; again, it clears the filter (#61).
+    if (e.data && e.data.type === "filter") {
+      kind = kind === e.data.kind ? null : e.data.kind;
       render();
       return;
     }
     data = e.data;
+    // A row that is no longer read is no longer kept folded out.
+    if (data && data.state === "shown") {
+      const shown = new Set(data.panel.groups.flatMap((g) => g.rows.map((r) => r.number)));
+      for (const n of [...open]) { if (!shown.has(n)) open.delete(n); }
+      keepState();
+    }
     render();
   });
   render();

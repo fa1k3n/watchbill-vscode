@@ -71,3 +71,10 @@ test("Refresh is a ↻ in the view's title bar, as in Explorer and Source Contro
   assert.doesNotMatch(html, /"Refresh"/);
   assert.doesNotMatch(html, /type: "refresh"/);
 });
+
+test("a text that starts with a codicon spins in its place, so the item stays one icon and its words (#61)", async () => {
+  const { spinning } = await import("../panel/reading");
+  assert.equal(spinning("$(person) 1 needs you", true), "$(sync~spin) 1 needs you");
+  assert.equal(spinning("$(check) nothing needs you", true), "$(sync~spin) nothing needs you");
+  assert.equal(spinning("$(person) 1 needs you", false), "$(person) 1 needs you");
+});

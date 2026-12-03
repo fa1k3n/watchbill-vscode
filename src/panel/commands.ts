@@ -23,3 +23,12 @@ export function typeAction(terminals: Terminals, where: Where, job: string, acti
   checkWhere(where);
   terminals.type(argsOf(job, action));
 }
+
+/**
+ * Open wb status for this job in a Terminal, the gear's menu of a row (#61): types `wb status <plan>` into a terminal
+ * of the extension's own, since the person asks for one. Refuses as `typeAction` does.
+ */
+export function typeStatus(terminals: Terminals, where: Where, job: string): void {
+  checkWhere(where);
+  terminals.type(["status", job]);
+}

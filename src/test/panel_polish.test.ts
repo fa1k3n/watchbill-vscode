@@ -11,18 +11,20 @@ test("no line sits between the rows: lines go between groups only, as in the Ext
   assert.doesNotMatch(html, /\n {2}\.row \{[^}]*border-top/);
 });
 
-test("a group's header is a button with a chevron, a count and aria-expanded", () => {
+test("a group's header is a button with a chevron, a count in a round badge (#61) and aria-expanded", () => {
   assert.match(html, /el\("button", "fold"\)/);
   assert.match(html, /setAttribute\("aria-expanded", String\(!folded\.has\(g\.key\)\)\)/);
   assert.match(html, /⌄/);
   assert.match(html, /›/);
-  assert.match(html, /"\(" \+ rows\.length \+ "\)"|" \(" \+ rows\.length \+ "\)"/);
+  // The count is a round badge, as the Extensions view's, no longer "(n)" after the name (#61).
+  assert.match(html, /el\("span", "tally", String\(rows\.length\)\)/);
+  assert.doesNotMatch(html, /"\(" \+ rows\.length \+ "\)"|" \(" \+ rows\.length \+ "\)"/);
   assert.match(html, /\.fold:focus-visible \{[^}]*--vscode-focusBorder/);
 });
 
-test("the folded groups are kept by setState and read by getState, and nothing else is kept", () => {
+test("the folded groups and the rows folded out (#61) are kept by setState and read by getState, and nothing else is kept", () => {
   assert.match(html, /vscode\.getState\(\)/);
-  assert.match(html, /vscode\.setState\(\{ folded: \[\.\.\.folded\] \}\)/);
+  assert.match(html, /vscode\.setState\(\{ folded: \[\.\.\.folded\], open: \[\.\.\.open\] \}\)/);
   assert.equal((html.match(/setState/g) ?? []).length, 1);
   assert.doesNotMatch(html, /localStorage|sessionStorage/);
 });

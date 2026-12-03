@@ -77,7 +77,7 @@ test("makeNonce still makes a nonce", () => {
 
 // Buttons: outline pills, centred in their row, in theme colours only.
 
-test("the buttons are outline pills centred in the row, with theme colours and a focus ring", () => {
+test("the buttons are outline pills centred in their line, with theme colours, a focus ring, and no colour of their own (#61)", () => {
   const html = panelHtml("n", "x:");
   const rule = /\.act \{([^}]*)\}/.exec(html)?.[1] ?? "";
   assert.match(rule, /align-self: center/);
@@ -87,6 +87,7 @@ test("the buttons are outline pills centred in the row, with theme colours and a
   assert.match(rule, /color: var\(--vscode-button-background\)/);
   assert.match(html, /\.act:hover \{[^}]*--vscode-toolbar-hoverBackground/);
   assert.match(html, /\.act:focus-visible \{[^}]*--vscode-focusBorder/);
-  assert.match(html, /\.row\.blocks \.act \{[^}]*--vscode-editorWarning-foreground/);
+  // Colour is on the row's icon alone (#61): a pill of a row that needs the person is not amber.
+  assert.doesNotMatch(html, /\.act \{[^}]*--vscode-editorWarning-foreground/);
   assert.doesNotMatch(rule, /#[0-9a-fA-F]{3,6}\b|rgb\(/);
 });

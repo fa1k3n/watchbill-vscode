@@ -42,6 +42,16 @@
         "category": "Watchbill"
       },
       {
+        "command": "watchbill.jobStatus",
+        "title": "Open wb status for this job in a Terminal",
+        "category": "Watchbill"
+      },
+      {
+        "command": "watchbill.filter",
+        "title": "Filter the jobs by a count of the status bar",
+        "category": "Watchbill"
+      },
+      {
         "command": "watchbill.refresh",
         "title": "Read wb status again",
         "category": "Watchbill",
@@ -88,7 +98,22 @@
           "group": "2_view@2"
         }
       ],
+      "webview/context": [
+        {
+          "command": "watchbill.jobStatus",
+          "when": "webviewId == 'watchbill.panel' && webviewSection == 'job'",
+          "group": "1_wb@1"
+        }
+      ],
       "commandPalette": [
+        {
+          "command": "watchbill.jobStatus",
+          "when": "false"
+        },
+        {
+          "command": "watchbill.filter",
+          "when": "false"
+        },
         {
           "command": "watchbill.collapseAll",
           "when": "view.watchbill.panel.visible"
