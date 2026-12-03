@@ -47,11 +47,22 @@ test("the webview folds the groups model.ts has, taken from it, not written twic
   assert.ok(html.includes(`const GROUP_KEYS = ${JSON.stringify(GROUP_KEYS)};`));
 });
 
-test("Show wb Version types wb --version into a terminal, as every entry that runs wb does", () => {
-  const ext = readFileSync(join(__dirname, "..", "..", "src", "extension.ts"), "utf8");
-  const body = /registerCommand\("watchbill\.showVersion"([\s\S]*?)\}\),/.exec(ext)?.[1] ?? "";
-  assert.match(body, /terminals\.type\(\["--version"\]\)/);
-  assert.doesNotMatch(body, /handshake\(/);
+const ext = readFileSync(join(__dirname, "..", "..", "src", "extension.ts"), "utf8");
+const handler = (command: string) =>
+  new RegExp(`registerCommand\\("${command.replace(".", "\\.")}"([\\s\\S]*?)\\}\\),`).exec(ext)?.[1] ?? "";
+
+// #56: a command that only reads answers in VS Code's own way; one the person asks a terminal for still gets it.
+test("Show wb Version opens no terminal, and shows the version in an information notification", () => {
+  const body = handler("watchbill.showVersion");
+  assert.ok(body, "the command is registered");
+  assert.doesNotMatch(body, /terminals\./);
+  assert.match(body, /await versionLine\(where\(\)\)/);
+  assert.match(body, /vscode\.window\.showInformationMessage\(/);
+  assert.match(body, /say\(err\)/);
+});
+
+test("Open wb status in a Terminal still types wb status into a terminal of its own", () => {
+  assert.match(handler("watchbill.status"), /terminals\.type\(\["status"\]\)/);
 });
 
 test("Collapse All and Expand All are in the palette only while the panel is shown", () => {

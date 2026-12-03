@@ -18,3 +18,11 @@ export async function handshake(where: Where, exec: Exec = execProgram): Promise
   }
   return version;
 }
+
+/**
+ * What "Show wb Version" shows: `wb` and its version, from the handshake (#56). It only reads, so it answers in a
+ * notification, not in a terminal. A failure is the handshake's.
+ */
+export async function versionLine(where: Where, exec: Exec = execProgram): Promise<string> {
+  return `wb ${show(await handshake(where, exec))}`;
+}
