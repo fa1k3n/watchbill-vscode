@@ -3,7 +3,7 @@
 These pictures are the extension as it is meant to look, agreed on 2026-11-28. They are a target, not a promise: what is built may differ, and each difference is written into its issue.
 
 - Every figure on them comes from `wb`: `wb status --format json` (fa1k3n/watchbill#378), `wb doctor` and `wb check --format json` (fa1k3n/watchbill#379), `wb log --format json` (fa1k3n/watchbill#380), `wb start -n --format json` (fa1k3n/watchbill#381), `wb answer --show --format json` (fa1k3n/watchbill#383), and the estimates of fa1k3n/watchbill#360. The resources come from a design not yet decided (fa1k3n/watchbill#382).
-- Every button types a `wb` command into the terminal. The extension decides nothing.
+- Each button runs its `wb` command as VS Code's Git extension runs `git` (#58): see [How each command runs](#how-each-command-runs). The extension decides nothing.
 - The jobs, runners, keys, times and figures on them are made up.
 
 | Picture | What it shows | Issue here |
@@ -56,7 +56,7 @@ Every element of every picture, where it comes from in `wb`, the issue that buil
 | answer | The question, why it matters | `wb answer --show --format json` | fa1k3n/watchbill#383 | agreed |
 | answer | Context: asked by, files with open diff, earlier answers | `wb answer --show --format json`; `wb log --format json` | fa1k3n/watchbill#383, fa1k3n/watchbill#380 | agreed |
 | answer | Choices with the role that answers, the suggestion and its reason | `wb answer --show --format json` | fa1k3n/watchbill#383 | agreed |
-| answer | The command, Run in terminal, Take every suggestion | `wb answer <job> <q> <n>`; `wb answer --suggested` | — | agreed |
+| answer | The command, Run in terminal, Take every suggestion | `wb answer <job> <q> <n>`; `wb answer --suggested` | #58 | differs: Run, as a process, not Run in terminal; the command shown, and logged in the Output channel (2026-12-03, #58). Redrawn by #5 |
 | start | The start menu: each role, its runner, refused or next and why | `wb start -n --format json` | fa1k3n/watchbill#367, fa1k3n/watchbill#381 | agreed |
 | start | Start fix · round 2, with runner and estimate | `wb start -n`; the estimate | fa1k3n/watchbill#381, fa1k3n/watchbill#360 | agreed |
 | start | Session: none running; how the last round ended | `wb status --format json`; the end stamp | fa1k3n/watchbill#378, fa1k3n/watchbill#415 | agreed |
@@ -77,7 +77,7 @@ Every element of every picture, where it comes from in `wb`, the issue that buil
 | calm | Since this morning: rounds back, answers | added up by the extension from `wb log --format json` of each job | fa1k3n/watchbill#380 | agreed; merges go (2026-11-29) |
 | settings-checks | Each check: ok, warning, fault, and why | `wb doctor --format json` | fa1k3n/watchbill#379 | agreed |
 | settings-checks | The checks named as `wb doctor` 0.12.0 prints them, in its order: bubblewrap, user namespaces, git, tools, organisation, default runner, binds, hooks, reach, needs, ports | `wb doctor --format json` | fa1k3n/watchbill#379 | agreed (redrawn by #12, 2026-11-29) |
-| settings-checks | Counts of ok, warning and fault; Run wb doctor | added up from `wb doctor --format json`; types `wb doctor` | fa1k3n/watchbill#379 | agreed |
+| settings-checks | Counts of ok, warning and fault; Run wb doctor | added up from `wb doctor --format json`; runs `wb doctor --format json` again, as a process (#58) | fa1k3n/watchbill#379 | agreed |
 | settings-checks | One fault and one warning (here: `tools`, `needs`) | `wb doctor --format json`: the line of each check | fa1k3n/watchbill#379 | agreed |
 | settings-checks | The check `local runner`, dimmed and not counted | `wb doctor`: a fault where code is classed and no runner is local | fa1k3n/watchbill#390 | planned |
 | settings-checks | No check of pin, signers, patterns, remote or git version | not what `wb doctor` checks | #12 | goes (2026-11-29) |
@@ -110,6 +110,25 @@ Every element of every picture, where it comes from in `wb`, the issue that buil
 | usage | How to read them, no price | the extension alone | — | agreed |
 
 
+## How each command runs
+
+As VS Code's built-in Git extension runs `git` (the owner, 2026-12-03, #58). Every command line is written to the Watchbill Output channel. Every failure is an error notification with "Show Output"; with fa1k3n/watchbill#560 it says `wb`'s reason, and until then that the command failed, and its exit status. In a workspace VS Code does not trust, nothing runs.
+
+| Command | How it runs | The Git extension's way it follows | Issue | State |
+|---|---|---|---|---|
+| Start a role | A VS Code Task: a terminal of its own, shown and focused, where the session runs in its view | none in Git; a task is VS Code's way to run a command a person watches | #1, #2 | agreed (2026-12-03) |
+| Accept | As a process; the button is the act, no modal dialog; the signature is the person's word, its passphrase from `ssh-agent` | Commit | #1, #2, #13 | agreed (2026-12-03) |
+| Answer | As a process, from the answer panel; its Run button is the act; every answer given, so `wb` asks nothing | Commit, from the Source Control input | #5 | agreed (2026-12-03) |
+| Stop | A ■ on the row; a modal dialog first; as a process | an action that cannot be undone, as Discard Changes | #43 | agreed (2026-12-03) |
+| Hold, Release | An input box for the reason; as a process, with the view's progress bar | an input box, as Create Branch | #43 | agreed (2026-12-03) |
+| Log, Verify again, doctor, check | Reads: as a process, shown in a view or the settings page | Git's reads, shown in views | #2, #3, #7 | agreed (2026-12-03) |
+| Init, upgrade | A modal dialog first; as a process (`wb init --yes`), with a progress notification | Initialize Repository | #3, #59 | agreed (2026-12-03) |
+| A repository not set up | A view of its own with VS Code's welcome content (`viewsWelcome`) and an Initialise wb button, in place of the jobs panel; VS Code switches the views | Source Control's "Initialize Repository" | #59 | agreed (2026-12-03) |
+| Show wb Version | As a process; its answer in an information notification | a short read | #56 | agreed (2026-12-03) |
+| Open wb status in a Terminal | A terminal of its own, since the person asks for one | Open in Terminal | #54 | agreed |
+
+The extension starts in any git repository, and where `.watchbill` is. Its view is hidden where the workspace has no git repository.
+
 ## How the pictures are made
 
 These pictures are drawn as HTML in [`src/`](src/): `send.png`, `jobs.png`, `plan.png`, `main.png`, `trust.png`, `settings-checks.png`, `settings-runners.png` and `settings-trust.png`. `kit.css` holds the look, and `build.py` writes each screen from one sidebar (or one settings shell), so the screens agree. To change one, edit `build.py`, run it, and take each page at 1440 × 900:
@@ -141,3 +160,8 @@ The other pictures of 2026-11-28 (`answer.png`, `start.png`, `blocking.png`, `re
 - 2026-12-03: the filter box is drawn as the search box of the Extensions view (the owner, #52): the text "Filter jobs by name, branch or what they wait for", a clear icon, and a funnel whose menu filters by the kinds of the strip.
 - 2026-12-03: the view's "…" (More Actions) menu holds what is not a main action, as in VS Code's own views (the owner, #54). Each entry that runs `wb` types it into a terminal, as the buttons do.
 - 2026-12-03: a command that only reads shows its answer in VS Code's own way, not in a terminal (the owner, #56, asked in the review of #55). "Show wb Version" answers in an information notification, such as "wb 0.13.0". A command that changes something is still typed into a terminal, and "Open wb status in a Terminal" still opens one, since the person asks for it.
+- 2026-12-03: as `wb` gives git precedence, the extension runs `wb` as VS Code's built-in Git extension runs `git`, wherever it has a way (the owner, #58). A terminal only where the person asks for one, or for a session they watch. How each command runs has its own table above. It replaces the rule of #56.
+- 2026-12-03: Accept is the equivalent of Git's Commit: no modal dialog, the button is the act (the owner, #58).
+- 2026-12-03: Start a role runs as a VS Code Task, each session in a terminal of its own (the owner, #58).
+- 2026-12-03: the extension starts in any git repository, and its view is hidden where there is none (the owner, #58).
+- 2026-12-03: a repository not set up shows a view of its own with VS Code's welcome content and an Initialise wb button; the other states with no list of jobs go there later (the owner, #58).
