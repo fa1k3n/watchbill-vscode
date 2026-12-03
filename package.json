@@ -33,12 +33,12 @@
     "commands": [
       {
         "command": "watchbill.showVersion",
-        "title": "Show the version of wb",
+        "title": "Show wb Version",
         "category": "Watchbill"
       },
       {
         "command": "watchbill.status",
-        "title": "wb status, in a terminal",
+        "title": "Open wb status in a Terminal",
         "category": "Watchbill"
       },
       {
@@ -46,6 +46,18 @@
         "title": "Read wb status again",
         "category": "Watchbill",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "watchbill.collapseAll",
+        "title": "Collapse All",
+        "category": "Watchbill",
+        "icon": "$(collapse-all)"
+      },
+      {
+        "command": "watchbill.expandAll",
+        "title": "Expand All",
+        "category": "Watchbill",
+        "icon": "$(expand-all)"
       }
     ],
     "menus": {
@@ -54,6 +66,36 @@
           "command": "watchbill.refresh",
           "when": "view == watchbill.panel",
           "group": "navigation"
+        },
+        {
+          "command": "watchbill.status",
+          "when": "view == watchbill.panel",
+          "group": "1_wb@1"
+        },
+        {
+          "command": "watchbill.showVersion",
+          "when": "view == watchbill.panel",
+          "group": "1_wb@2"
+        },
+        {
+          "command": "watchbill.collapseAll",
+          "when": "view == watchbill.panel",
+          "group": "2_view@1"
+        },
+        {
+          "command": "watchbill.expandAll",
+          "when": "view == watchbill.panel",
+          "group": "2_view@2"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "watchbill.collapseAll",
+          "when": "view.watchbill.panel.visible"
+        },
+        {
+          "command": "watchbill.expandAll",
+          "when": "view.watchbill.panel.visible"
         }
       ]
     },

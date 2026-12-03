@@ -1,5 +1,4 @@
 import * as vscode from "vscode";
-import { handshake } from "./wb/handshake";
 import { checkWhere, Where } from "./wb/run";
 import { PanelView, VIEW_ID } from "./panel/view";
 import { Terminals } from "./wb/terminals";
@@ -9,8 +8,8 @@ import { join } from "node:path";
 
 /**
  * The extension starts where the workspace holds `.watchbill/`. Every part that runs `wb` goes through `src/wb/`
- * (#19). It shows the panel of jobs (#1), and offers two commands besides: the version of `wb`, and `wb status` typed in a
- * terminal of its own.
+ * (#19). It shows the panel of jobs (#1), and offers in the view's "…" menu `wb status` and `wb --version`, each typed in
+ * a terminal of its own, and Collapse All and Expand All (#54).
  */
 export function activate(context: vscode.ExtensionContext): void {
   const output = vscode.window.createOutputChannel("Watchbill");
@@ -31,6 +30,8 @@ export function activate(context: vscode.ExtensionContext): void {
     panel,
     vscode.window.registerWebviewViewProvider(VIEW_ID, panel),
     vscode.commands.registerCommand("watchbill.refresh", () => panel.refresh()),
+    vscode.commands.registerCommand("watchbill.collapseAll", () => panel.fold("collapse")),
+    vscode.commands.registerCommand("watchbill.expandAll", () => panel.fold("expand")),
     // A command typed by a button ended: what it did shows at once, without waiting for the file watcher.
     vscode.window.onDidEndTerminalShellExecution((e) => {
       // Only a command the extension typed: each other command of the person is seen by the file watcher.
@@ -41,13 +42,15 @@ export function activate(context: vscode.ExtensionContext): void {
     // Trust granted after the panel opened: read wb at once.
     vscode.workspace.onDidGrantWorkspaceTrust(() => void panel.refresh()),
     vscode.window.onDidCloseTerminal((t) => terminals.closed(t)),
-    vscode.commands.registerCommand("watchbill.showVersion", async () => {
+    // Typed into a terminal, as every entry of the "…" menu that runs wb (#54).
+    vscode.commands.registerCommand("watchbill.showVersion", () => {
       try {
-        const v = await handshake(where());
-        void vscode.window.showInformationMessage(`wb ${v.major}.${v.minor}.${v.patch}: the extension can read it.`);
+        checkWhere(where());
       } catch (err) {
         say(err);
+        return;
       }
+      terminals.type(["--version"]);
     }),
     vscode.commands.registerCommand("watchbill.status", () => {
       try {
