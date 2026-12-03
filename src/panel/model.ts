@@ -396,6 +396,18 @@ export function shouldNotify(before: number | null, now: number, enabled: boolea
   return enabled && before === 0 && now > 0;
 }
 
+/**
+ * The whole hash of a job, by its row's number and its index in the fold-out (#67): a click on a hash in the webview
+ * names these two only, and the hash copied is the one of the last reading, never a word of the webview.
+ */
+export function hashOf(panel: Panel, number: unknown, index: unknown): string | null {
+  if (typeof number !== "string" || typeof index !== "number" || !Number.isInteger(index) || index < 0) {
+    return null;
+  }
+  const row = panel.groups.flatMap((g) => g.rows).find((r) => r.number === number);
+  return row?.foldOut.jobs[index]?.hash ?? null;
+}
+
 /** The rows of one kind of the summary strip, in the order shown. */
 export function filterRows(panel: Panel, key: StripItem["key"]): Row[] {
   return panel.groups.flatMap((g) => g.rows).filter((r) => r.category === key);

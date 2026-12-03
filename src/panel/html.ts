@@ -73,10 +73,10 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .badge.bad { background: transparent; color: var(--vscode-errorForeground); border: 1px solid var(--vscode-errorForeground); }
   .badge.bad .glyph { display: inline-block; transform: translateY(0.2em); }
   .out { font-size: 12px; cursor: default; }
-  .out .head { display: flex; align-items: center; gap: 8px; padding: 5px 10px; }
+  .out .head { display: flex; align-items: center; gap: 8px; padding: 4px 0 8px; }
   .out .quiet { opacity: .8; font-size: 11px; }
-  .out dl { display: grid; grid-template-columns: minmax(84px, max-content) 1fr; gap: 3px 8px; margin: 0; padding: 6px 10px; }
-  .out.peek { box-sizing: border-box; position: absolute; z-index: 3; margin: 0; background: var(--vscode-editorHoverWidget-background); color: var(--vscode-editorHoverWidget-foreground); border: 1px solid var(--vscode-editorHoverWidget-border); border-radius: 3px; box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent); }
+  .out dl { display: grid; grid-template-columns: minmax(84px, max-content) 1fr; gap: 3px 8px; margin: 0; padding: 8px 0; }
+  .out.peek { box-sizing: border-box; position: absolute; z-index: 3; margin: 0; padding: 0 4px 0 26px; background: var(--vscode-editorHoverWidget-background); color: var(--vscode-editorHoverWidget-foreground); border: 1px solid var(--vscode-editorHoverWidget-border); border-radius: 3px; box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent); }
   .out.peek[hidden] { display: none; }
   .out.peek dl { border-top: 1px solid var(--vscode-editorHoverWidget-border); }
   .out.inplace { box-sizing: border-box; position: relative; flex-basis: calc(100% - 42px); margin-left: 42px; margin-top: 2px; background: none; border: 0; border-radius: 0; box-shadow: none; color: inherit; }
@@ -86,8 +86,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .row.open:has(> .state.unread) .out.inplace::before { color: var(--vscode-errorForeground); }
   .row.open .state { position: relative; }
   .row.open .state::after { content: ""; position: absolute; left: calc(50% - 1px); top: calc(50% + 14px); bottom: -2px; width: 2px; background-image: linear-gradient(to bottom, currentColor 50%, transparent 50%); background-size: 2px 6px; background-position: left bottom; }
-  .out.inplace .head { padding: 4px 0; }
-  .out.inplace dl { padding: 6px 0; border-top: 1px solid var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35))); }
+  .out.inplace dl { border-top: 1px solid var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35))); }
   .row.selected .out.inplace { color: var(--vscode-list-inactiveSelectionForeground, var(--vscode-foreground)); }
   .list:focus-within .row.selected .out.inplace { color: var(--vscode-list-activeSelectionForeground); }
   .row.selected .out.inplace code, .row.selected .out.inplace .badge { background: transparent; }
@@ -95,7 +94,14 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .out dt { opacity: .7; }
   .out dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   .out dd svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 3px; }
-  .out code { font-family: var(--vscode-editor-font-family); font-size: 11px; padding: 0 3px; border-radius: 3px; background: var(--vscode-textCodeBlock-background); }
+  .out code { font-family: var(--vscode-editor-font-family); font-size: 11px; padding: 0 3px; border-radius: 3px; background: var(--vscode-textCodeBlock-background); white-space: nowrap; }
+  .out .part { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
+  .out .unit { display: inline-flex; max-width: 100%; white-space: nowrap; vertical-align: top; }
+  .out .unit .part { min-width: 0; }
+  .out .dot { flex: none; }
+  .out .hash { cursor: pointer; }
+  .out .hash:hover { text-decoration: underline; }
+  .out .hash:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
   .out .next { font-family: var(--vscode-editor-font-family); font-size: 11px; color: var(--vscode-textLink-foreground); text-decoration: none; cursor: pointer; }
   .out .next:hover { color: var(--vscode-textLink-activeForeground); text-decoration: underline; }
   .out .next:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
@@ -207,21 +213,34 @@ export function panelHtml(nonce: string, cspSource: string): string {
       for (const [name, value] of pairs) {
         if (value === null || value === undefined || value === "") continue;
         const dd = el("dd");
-        if (typeof value === "string") dd.textContent = value; else dd.append(value);
+        if (typeof value === "string") dd.textContent = value; else if (Array.isArray(value)) dd.append(...value); else dd.append(value);
         dl.append(el("dt", "", name), dd);
       }
       if (dl.childElementCount > 0) box.append(dl);
     };
     const jobs = el("span");
-    for (const j of d.jobs) {
-      if (jobs.childElementCount > 0) jobs.append(document.createTextNode(", "));
+    d.jobs.forEach((j, i) => {
+      if (i > 0) jobs.append(document.createTextNode(", "));
       if (j.name) jobs.append(document.createTextNode(j.name + " "));
-      jobs.append(el("code", "", j.hash.slice(0, 12)));
-    }
+      // A click on the hash, or Enter or Space on it, copies the whole hash (#67): the page names the row and the job's
+      // index, and the extension takes the hash from its last reading.
+      const short = j.hash.slice(0, 12);
+      const hash = el("code", "hash", short);
+      hash.setAttribute("role", "button");
+      hash.setAttribute("aria-label", "Copy hash " + short);
+      hash.title = "Copy hash";
+      hash.tabIndex = 0;
+      const copy = (e) => { e.preventDefault(); e.stopPropagation(); vscode.postMessage({ type: "copy", number: r.number, job: i }); };
+      hash.onclick = copy;
+      hash.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") copy(e); };
+      jobs.append(hash);
+    });
     let branch = null;
     if (d.branch) {
-      branch = el("span");
-      branch.append(svgOf(BRANCH), document.createTextNode(d.branch + " \u00B7 " + d.unpushed + " not pushed"));
+      const name = el("span", "part");
+      name.append(svgOf(BRANCH), document.createTextNode(d.branch));
+      cutTitle(name, d.branch);
+      branch = parts([name, d.unpushed + " not pushed"]);
     }
     part([["Stage", d.stage], ["Rounds", d.rounds], ["Branch", branch], ["Jobs", d.jobs.length > 0 ? jobs : null]]);
     let link = null;
@@ -232,15 +251,40 @@ export function panelHtml(nonce: string, cspSource: string): string {
       next.onclick = (e) => { e.preventDefault(); e.stopPropagation(); vscode.postMessage({ type: "act", number: r.number }); };
       link = next;
     }
-    part([["Last session", d.last], ["Next", link]]);
+    part([["Last session", d.last ? parts(d.last.split(" \u00B7 ")) : null], ["Next", link]]);
+  }
+  // Text cut with an ellipsis shows whole on hover; text that fits has no tooltip (#67).
+  function cutTitle(e, whole) {
+    e.onmouseenter = () => { e.title = e.scrollWidth > e.clientWidth ? whole : ""; };
+  }
+  // A value of parts, as "planner round 4 \u00B7 claude-opus-5-5 \u00B7 12-03 06:34", breaks only between its parts
+  // (#67): each part is one unit, cut with an ellipsis where it is wider than the column. The dot is held in one unit
+  // with the part before it, so that a line never starts with it, even after a part cut short.
+  function parts(list) {
+    const out = [];
+    list.forEach((p, i) => {
+      let e = p;
+      if (typeof p === "string") { e = el("span", "part", p); cutTitle(e, p); }
+      if (i === list.length - 1) { out.push(e); return; }
+      const unit = el("span", "unit");
+      unit.append(e, el("span", "dot", "\u00A0\u00B7"));
+      out.push(unit, document.createTextNode(" "));
+    });
+    return out;
   }
   function foldOut(r, cls) {
     const box = el("div", cls);
     fillFoldOut(box, r);
     return box;
   }
-  // On a folded row under the pointer for half a second, the same fold-out is laid over the rows below, inset, and
-  // they do not move. It is made once, and goes when the pointer leaves.
+  // On a folded row under the pointer for half a second, the same fold-out is laid over the rows below, and they do not
+  // move. It is made once, and goes when the pointer leaves. Its text lies where the open fold-out's does, from the
+  // row's name to the row's padding, and its box's left edge where the guide line is when open: opening it only takes
+  // the box away and draws the guide line (#67).
+  const PEEK_LEFT = 23;
+  const PEEK_RIGHT = 1;
+  // Below the row, lifted so that its text starts as high as the open fold-out's.
+  const PEEK_LIFT = 5;
   const peek = el("div", "out peek");
   peek.hidden = true;
   let hoverTimer = null;
@@ -249,11 +293,12 @@ export function panelHtml(nonce: string, cspSource: string): string {
     peek.replaceChildren();
     fillFoldOut(peek, r);
     const at = row.getBoundingClientRect();
-    peek.style.left = (at.left + window.scrollX + 10) + "px";
-    peek.style.width = Math.max(0, at.width - 28) + "px";
+    peek.style.left = (at.left + window.scrollX + PEEK_LEFT) + "px";
+    peek.style.width = Math.max(0, at.width - PEEK_LEFT - PEEK_RIGHT) + "px";
     peek.hidden = false;
     // Under the row where it fits, else above it, as the card was; measured once it is laid out at its width.
-    peek.style.top = peekTop(at.top, at.bottom, peek.offsetHeight, window.innerHeight) + window.scrollY + "px";
+    const below = peekTop(at.top, at.bottom, peek.offsetHeight, window.innerHeight);
+    peek.style.top = (below === at.bottom ? below - PEEK_LIFT : below) + window.scrollY + "px";
   }
   peek.onmouseleave = hidePeek;
   window.addEventListener("scroll", hidePeek, true);
@@ -436,7 +481,9 @@ export function panelHtml(nonce: string, cspSource: string): string {
         const body = el("div", "body");
         // Line 1: the name in bold, and on the right, quiet, how long it has waited or run.
         const line1 = el("div", "line1");
-        line1.append(el("span", "title", r.title));
+        const title = el("span", "title", r.title);
+        cutTitle(title, r.title);
+        line1.append(title);
         if (r.waited) {
           const age = el("span", "age");
           const w = el("span", "waited", r.waited);

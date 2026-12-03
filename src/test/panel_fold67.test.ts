@@ -93,6 +93,13 @@ test("a part of a value is one unit that does not break, and ends with an ellips
   assert.match(p, /max-width: 100%/);
   assert.match(p, /overflow: hidden/);
   assert.match(p, /text-overflow: ellipsis/);
+  // A part and the dot after it are one unit, which may be as wide as the column; the part gives way, never the dot.
+  const u = rule(".out .unit");
+  assert.match(u, /display: inline-flex/);
+  assert.match(u, /white-space: nowrap/);
+  assert.match(u, /max-width: 100%/);
+  assert.match(rule(".out .unit .part"), /min-width: 0/);
+  assert.match(rule(".out .dot"), /flex: none/);
   // A hash does not break either.
   assert.match(rule(".out code"), /white-space: nowrap/);
 });
@@ -231,21 +238,30 @@ const ddOf = (out: Node, label: string): Node => {
 test("the last session is drawn as its parts, each a unit of its own, joined by a dot that never starts a line", () => {
   const { out } = openRow();
   const dd = ddOf(out, "Last session");
-  const parts = dd.children.filter((n) => has(n, "part"));
+  const parts = all(dd).filter((n) => has(n, "part"));
   assert.deepEqual(
     parts.map((n) => n.text),
-    row.foldOut.last!.split(" · "),
+    row.foldOut.last!.split(" \u00B7 "),
   );
   assert.equal(parts.length, 3);
-  // Between the parts: a space that does not break, the dot, and a space where the line may break.
-  const joins = dd.children.filter((n) => !has(n, "part")).map((n) => n.text);
-  assert.deepEqual(joins, [" · ", " · "]);
-  assert.equal(dd.text, row.foldOut.last!.replaceAll(" · ", " · "));
+  // Each part but the last is held in one unit with the dot after it, behind a space that does not break; the line
+  // may break at the space between the units.
+  const units = dd.children.filter((n) => has(n, "unit"));
+  assert.equal(units.length, 2);
+  for (const u of units) {
+    assert.ok(has(u.children[0], "part"));
+    assert.equal(u.children[1].text, "\u00A0\u00B7");
+  }
+  assert.deepEqual(
+    dd.children.filter((n) => n.tag === "#text").map((n) => n.text),
+    [" ", " "],
+  );
+  assert.equal(dd.text, row.foldOut.last!.replaceAll(" \u00B7 ", "\u00A0\u00B7 "));
 });
 
 test("the branch and its commits not pushed are two parts", () => {
   const { out } = openRow();
-  const parts = ddOf(out, "Branch").children.filter((n) => has(n, "part"));
+  const parts = all(ddOf(out, "Branch")).filter((n) => has(n, "part"));
   assert.deepEqual(
     parts.map((n) => n.text),
     ["issue-42-debounce", "0 not pushed"],
@@ -254,7 +270,7 @@ test("the branch and its commits not pushed are two parts", () => {
 
 test("a part cut with an ellipsis shows its whole text on hover; a part that fits has no tooltip", () => {
   const { out } = openRow();
-  const [first, second] = ddOf(out, "Last session").children.filter((n) => has(n, "part"));
+  const [first, second] = all(ddOf(out, "Last session")).filter((n) => has(n, "part"));
   Object.assign(first, { scrollWidth: 200, clientWidth: 120 });
   (first.onmouseenter as () => void)();
   assert.equal(first.title, first.text);
