@@ -41,16 +41,20 @@ export interface Row {
   icon: Icon;
   /** The one colour of the row, on its icon: what needs the person, or what is not read; null for none. */
   tone: "needs" | "unread" | null;
-  /** The hover card of the row (#61). */
-  card: Card;
+  /** What the row's fold-out shows (#61). */
+  foldOut: FoldOut;
 }
 
 export type Icon = "question" | "accept" | "person" | "look" | "running" | "next" | "waits" | "unread" | "other";
 
-/** What the hover card of a row shows: only what `wb status --format json` gives. */
-export interface Card {
+/** What the fold-out of a row shows: only what `wb status --format json` gives, and the command of its action. */
+export interface FoldOut {
   /** The letters of `wb status -s`. */
   letters: string;
+  /** What the letters say, as `wb`'s README says them: "built, waits for your answer". */
+  meaning: string;
+  /** The stage as `wb` names it; null where `wb` gives none. */
+  stage: string | null;
   branch: string | null;
   unpushed: number;
   jobs: { name: string | null; hash: string }[];
@@ -58,8 +62,6 @@ export interface Card {
   rounds: string | null;
   /** The last round: its role and round, its model where `wb` gives one, its time; null where none ran. */
   last: string | null;
-  /** What the plan waits for, as line 2 says it, whole. */
-  waits: string;
   /** The command the row's action types, as it would be typed; null where the row has no action. */
   next: string | null;
 }
@@ -153,13 +155,30 @@ function badgeOf(plan: Plan): string {
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
+/** What the letter of why a person must move says (`wb`'s README, "The short form"); blank is an agent's move. */
+const WHY_SAYS: Record<string, string> = {
+  question: "waits for your answer",
+  needs_person: "a session needs a person",
+  waits: "an answer waits for a person",
+  accept: "waits for your acceptance",
+  look: "a person must look at it",
+};
+
+function meaningOf(plan: Plan): string {
+  if (plan.not_read !== null && plan.not_read !== undefined) {
+    return "not read";
+  }
+  const why = WHY_SAYS[plan.person_move ?? ""] ?? (plan.move === "agent" ? "the agents' move" : null);
+  return [plan.stage, why].filter((x) => x).join(", ");
+}
+
 /** Each role with its last round, in the order the roles first came. */
 function roundsOf(plan: Plan): string | null {
   const last = new Map<string, number>();
   for (const r of plan.rounds ?? []) {
     last.set(r.role, Math.max(r.round, last.get(r.role) ?? 0));
   }
-  return last.size === 0 ? null : [...last].map(([role, round]) => `${role} ${round}`).join(" · ");
+  return last.size === 0 ? null : [...last].map(([role, round]) => `${role} ${round}`).join(", ");
 }
 
 const two = (n: number): string => String(n).padStart(2, "0");
@@ -204,18 +223,19 @@ function rowOf(plan: Plan, now: number): Row {
     more: Partial<Row> = {},
   ): Row => {
     const action = more.action ?? null;
-    const card: Card = {
+    const foldOut: FoldOut = {
       letters: base.badge,
+      meaning: meaningOf(plan),
+      stage: plan.stage ?? null,
       branch: plan.branch,
       unpushed: plan.unpushed ?? 0,
       jobs: (plan.jobs ?? []).map((j) => ({ name: j.name, hash: j.hash })),
       rounds: roundsOf(plan),
       last: lastOf(plan),
-      waits: says,
       next: action ? ["wb", ...argsOf(plan.number, action)].join(" ") : null,
     };
     const tone = category === "needs_you" ? "needs" : category === "not_read" ? "unread" : null;
-    return { ...base, category, chip: { text, blocks }, says, stage: plan.stage ?? null, icon, tone, card, ...more };
+    return { ...base, category, chip: { text, blocks }, says, stage: plan.stage ?? null, icon, tone, foldOut, ...more };
   };
 
   if (plan.not_read !== null && plan.not_read !== undefined) {
@@ -378,4 +398,64 @@ export function statusBar(panel: Panel): Bar {
     panel.sessions === 0 ? "no sessions running" : `${panel.sessions} ${panel.sessions === 1 ? "session" : "sessions"} running`;
   const pinned = revision ? `${revision.slice(0, 7)} pinned${installedIsPinned ? "" : ", installed differs"}` : "not pinned";
   return { text, reasons, attention: rows.length > 0, sessions, pinned };
+}
+
+/** A count of the status bar (#61): the strip of pills, moved there, beside the branch. */
+export interface Count {
+  key: StripItem["key"];
+  count: number;
+  text: string;
+  /** The theme colour of its dot; null where there is no dot. */
+  dot: string | null;
+  /** A codicon in place of the dot: the check of nothing needs you. */
+  icon: "check" | null;
+  tooltip: string;
+}
+
+/** The colour of each kind's dot: amber what needs you, green what runs, grey what is not started, red what is not read. */
+const DOTS: Record<StripItem["key"], string> = {
+  needs_you: "editorWarning.foreground",
+  running: "testing.iconPassed",
+  not_started: "descriptionForeground",
+  not_read: "errorForeground",
+};
+
+/**
+ * The counts of the status bar, in the strip's order: Needs you always, as "nothing needs you" with a check where it is
+ * none; each other kind only where it counts one or more. "2 sessions running" merges into the tooltip of Running.
+ */
+export function statusCounts(panel: Panel): Count[] {
+  const bar = statusBar(panel);
+  const counts: Count[] = [];
+  for (const s of panel.strip) {
+    const numbers = filterRows(panel, s.key).map((r) => r.number);
+    if (s.key === "needs_you") {
+      counts.push(
+        s.count === 0
+          ? { key: s.key, count: 0, text: "nothing needs you", dot: null, icon: "check", tooltip: "Nothing needs you" }
+          : {
+              key: s.key,
+              count: s.count,
+              text: `${s.count} ${s.count === 1 ? "needs" : "need"} you`,
+              dot: DOTS[s.key],
+              icon: null,
+              tooltip: `Needs you: ${bar.reasons.join(", ")}`,
+            },
+      );
+      continue;
+    }
+    if (s.count === 0) {
+      continue;
+    }
+    const more = s.key === "running" ? ` · ${bar.sessions}` : "";
+    counts.push({
+      key: s.key,
+      count: s.count,
+      text: `${s.count} ${s.label.toLowerCase()}`,
+      dot: DOTS[s.key],
+      icon: null,
+      tooltip: `${s.label}: ${numbers.join(", ")}${more}`,
+    });
+  }
+  return counts;
 }

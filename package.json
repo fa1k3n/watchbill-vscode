@@ -47,6 +47,11 @@
         "category": "Watchbill"
       },
       {
+        "command": "watchbill.filter",
+        "title": "Filter the jobs by a count of the status bar",
+        "category": "Watchbill"
+      },
+      {
         "command": "watchbill.refresh",
         "title": "Read wb status again",
         "category": "Watchbill",
@@ -103,6 +108,10 @@
       "commandPalette": [
         {
           "command": "watchbill.jobStatus",
+          "when": "false"
+        },
+        {
+          "command": "watchbill.filter",
           "when": "false"
         },
         {

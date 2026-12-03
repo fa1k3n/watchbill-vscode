@@ -75,3 +75,7 @@ npm ci --ignore-scripts
 npm run compile && npm run lint && npm test
 npm run package
 ```
+
+## Licences
+
+The extension is under Apache-2.0. The chevrons and the gear of the panel's rows are paths of VS Code's codicons (microsoft/vscode-codicons), © Microsoft Corporation, under CC BY 4.0.
