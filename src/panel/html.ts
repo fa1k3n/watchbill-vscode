@@ -49,7 +49,6 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .act:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
   .row.blocks .act { border-color: var(--vscode-editorWarning-foreground); color: var(--vscode-editorWarning-foreground); }
   .line { margin: 12px 0; }
-  .toolbar { display: flex; justify-content: flex-end; }
   @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
   @media (prefers-reduced-motion: reduce) {
     .row.blocks:not(.seen) .chip { animation: none; outline: 2px solid var(--vscode-editorWarning-foreground); outline-offset: 1px; }
@@ -117,11 +116,6 @@ export function panelHtml(nonce: string, cspSource: string): string {
   function render() {
     top.replaceChildren();
     list.replaceChildren();
-    const bar = el("div", "toolbar");
-    const refresh = el("button", "act", "Refresh");
-    refresh.onclick = () => vscode.postMessage({ type: "refresh" });
-    bar.append(refresh);
-    top.append(bar);
     input.hidden = !data || data.state === "cannot-read";
     if (!data) { top.append(el("p", "line", "Reading wb status.")); return; }
     if (data.state === "cannot-read") { top.append(el("p", "line", data.line)); return; }

@@ -6,6 +6,7 @@ import { typeAction } from "./commands";
 import { makeNonce, panelHtml } from "./html";
 import { Loaded, loadPanel, statusBarOf } from "./load";
 import { filterRows, shouldNotify } from "./model";
+import { Reader, spinning } from "./reading";
 
 export const VIEW_ID = "watchbill.panel";
 
@@ -19,9 +20,11 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   private loaded: Loaded | undefined;
   private watchKey = "";
   private watchers: vscode.Disposable[] = [];
-  private reading = false;
-  private again = false;
   private readonly item: vscode.StatusBarItem;
+  /** The status bar's text of the last reading, which spins while the next one runs (#48). */
+  private text = "wb";
+  private busy = false;
+  private readonly reader: Reader;
   /** Many paths change at once; one reading follows. */
   private readonly throttle = new Throttle(1000, () => void this.refresh());
 
@@ -33,6 +36,16 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     this.item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
     this.item.command = `workbench.view.extension.watchbill`;
     this.item.name = "Watchbill";
+    this.reader = new Reader(
+      (task) => Promise.resolve(vscode.window.withProgress({ location: { viewId: VIEW_ID } }, task)),
+      () => this.read(),
+      (busy) => {
+        this.busy = busy;
+        this.item.text = spinning(this.text, busy);
+        this.item.show();
+      },
+      say,
+    );
   }
 
   resolveWebviewView(view: vscode.WebviewView): void {
@@ -43,8 +56,6 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     view.webview.onDidReceiveMessage((m: { type?: string; number?: string }) => {
       if (m.type === "ready") {
         this.post();
-      } else if (m.type === "refresh") {
-        void this.refresh();
       } else if (m.type === "act" && typeof m.number === "string") {
         this.act(m.number);
       }
@@ -60,35 +71,25 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     this.post();
   }
 
-  /** Reads `wb` again, and shows it. A read asked for while one runs is run once after it. */
-  async refresh(): Promise<void> {
-    if (this.reading) {
-      this.again = true;
-      return;
-    }
-    this.reading = true;
-    try {
-      const before = this.loaded;
-      const loaded = await loadPanel(this.where());
-      this.loaded = loaded;
-      this.show(before, loaded);
-    } catch (err) {
-      this.say(err);
-    } finally {
-      this.reading = false;
-      if (this.again) {
-        this.again = false;
-        void this.refresh();
-      }
-    }
+  /** Reads `wb` again, and shows it, with VS Code's progress on the view. A read asked for while one runs is run once after it. */
+  refresh(): Promise<void> {
+    return this.reader.refresh();
+  }
+
+  private async read(): Promise<void> {
+    const before = this.loaded;
+    const loaded = await loadPanel(this.where());
+    this.loaded = loaded;
+    this.show(before, loaded);
   }
 
   /** The one notification: the state turned from nothing needing the person to something that does. */
   private show(before: Loaded | undefined, now: Loaded): void {
     const bar = statusBarOf(now);
-    this.item.text = [bar.reasons.length > 0 ? `${bar.text} · ${bar.reasons.join(" · ")}` : bar.text, bar.sessions, bar.pinned]
+    this.text = [bar.reasons.length > 0 ? `${bar.text} · ${bar.reasons.join(" · ")}` : bar.text, bar.sessions, bar.pinned]
       .filter((x) => x)
       .join(" · ");
+    this.item.text = spinning(this.text, this.busy);
     this.item.tooltip = "Watchbill: open the panel";
     this.item.backgroundColor = bar.attention ? new vscode.ThemeColor("statusBarItem.warningBackground") : undefined;
     this.item.show();
