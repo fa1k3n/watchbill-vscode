@@ -71,8 +71,8 @@ test("the guide line is in the colour of the row's icon: the state's colour, amb
   const unread = /color: ([^;]+);/.exec(rule(".state.unread"))?.[1];
   assert.equal(needs, "var(--vscode-editorWarning-foreground)");
   assert.equal(unread, "var(--vscode-errorForeground)");
-  assert.equal(/color: ([^;]+);/.exec(rule(".row.open:has(> .state.needs) .out.inplace::before, .row.open:has(> .state.needs) .out.inplace::after"))?.[1], needs);
-  assert.equal(/color: ([^;]+);/.exec(rule(".row.open:has(> .state.unread) .out.inplace::before, .row.open:has(> .state.unread) .out.inplace::after"))?.[1], unread);
+  assert.equal(/color: ([^;]+);/.exec(rule(".row.open:has(> .state.needs) .out.inplace::before"))?.[1], needs);
+  assert.equal(/color: ([^;]+);/.exec(rule(".row.open:has(> .state.unread) .out.inplace::before"))?.[1], unread);
   // Otherwise the icon's usual colour: the row's, which the fold-out takes.
   assert.match(rule(".out.inplace::before"), dashed);
   assert.doesNotMatch(rule(".out.inplace::before"), /color: |indentGuidesStroke/);
@@ -91,16 +91,40 @@ test("the guide line is 2 px and dashed, 3 px dash and 3 px gap, with no break w
   assert.match(rule(".out.inplace::before"), /background-position: left top/);
 });
 
-test("the guide line has a stop at its end: a solid foot to the right, in its colour", () => {
+// The owner, 2026-12-03, after the build at 8f7e7db on the NUC: the small foot read as a stray mark. The guide line ends
+// at a thin line across the foot of the fold-out, and the two make one large "L" that closes the block.
+
+const quiet = "var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35)))";
+
+test("the guide line ends at a thin line across the foot of the fold-out, from the guide line to its right edge", () => {
   const foot = rule(".out.inplace::after");
   assert.match(foot, /content: ""/);
   assert.match(foot, /position: absolute/);
-  assert.match(foot, /bottom: 0/);
-  assert.match(foot, /border-left: 2px solid currentColor/);
-  assert.match(foot, /border-bottom: 2px solid currentColor/);
-  assert.equal(px(foot, "width"), 6);
-  // At the guide line's own left.
+  assert.match(foot, /bottom: 0;/);
+  assert.match(foot, /right: 0;/);
+  // From the guide line's own left.
   assert.equal(/left: (-\d+)px/.exec(foot)?.[1], /left: (-\d+)px/.exec(rule(".out.inplace::before"))?.[1]);
+  // The small foot has gone: no "L" of borders, no width of its own.
+  assert.doesNotMatch(foot, /border-left|border-bottom|width: /);
+});
+
+test("the line across the foot is solid, 1 px, in the quiet border colour of the lines between the fold-out's parts", () => {
+  const foot = rule(".out.inplace::after");
+  assert.equal(px(foot, "height"), 1);
+  assert.ok(foot.includes(`background: ${quiet};`), foot);
+  assert.ok(rule(".out.inplace dl").includes(`border-top: 1px solid ${quiet};`));
+  assert.doesNotMatch(foot, /currentColor|dashed|gradient/);
+  // It keeps its quiet colour on a row that needs the person or is not read: only the guide line takes the icon's.
+  assert.equal(rule(".row.open:has(> .state.needs) .out.inplace::after"), "");
+  assert.doesNotMatch(html, /\.out\.inplace::after \{ color|:has\([^)]*\) \.out\.inplace::after/);
+});
+
+test("the dashed guide line reaches the line across the foot exactly: its dashes are fitted to its length, a dash last", () => {
+  const beside = rule(".out.inplace::before");
+  // The dashes are fitted to a whole number down the line (round), so the last 3 px are a gap; the line runs 2 px past
+  // the foot's top edge, so that gap lies under the foot and the last dash ends on the line across the foot.
+  assert.match(beside, /background-repeat: repeat round;/);
+  assert.match(beside, /bottom: -2px;/);
 });
 
 test("a click on the empty area of the list, not on a row, a group header or a control, clears the selection", () => {

@@ -11,31 +11,35 @@ import { planOf, together } from "./golden";
 
 const countsOf = (names: string[]) => statusCounts(buildPanel(parseStatus(together(names.map(planOf))), 0));
 
-test("with something that needs you: each count there is, in the strip's order, with a dot of its kind's colour", () => {
+// The owner, 2026-12-03, after the build at 8f7e7db: each count is one item, a codicon and the text, with no dot and no
+// gap; tinted as a whole only where it needs the person (amber) or is not read (red), and only when it counts one or more.
+
+test("with something that needs you: each count there is, in the strip's order, a codicon and its text, tinted only where it needs the person or is not read", () => {
   const counts = countsOf(["waiting_on_a_person", "plan_to_accept", "running", "in_the_flow", "not_read"]);
   assert.deepEqual(
-    counts.map((c) => [c.key, c.text, c.dot]),
+    counts.map((c) => [c.key, c.icon, c.text, c.tint]),
     [
-      ["needs_you", "2 need you", "editorWarning.foreground"],
-      ["running", "1 running", "testing.iconPassed"],
-      ["not_started", "1 not started", "descriptionForeground"],
-      ["not_read", "1 not read", "errorForeground"],
+      ["needs_you", "person", "2 need you", "editorWarning.foreground"],
+      ["running", "sync", "1 running", null],
+      ["not_started", "circle-outline", "1 not started", null],
+      ["not_read", "error", "1 not read", "errorForeground"],
     ],
   );
+  assert.ok(counts.every((c) => !("dot" in c)));
 });
 
 test("one that needs you is said in the singular", () => {
   assert.equal(countsOf(["needs_a_person"])[0].text, "1 needs you");
 });
 
-test("with nothing that needs you: a check and nothing needs you, and a count of none is not drawn", () => {
+test("with nothing that needs you: a check and nothing needs you, plain, and a count of none is not drawn", () => {
   const counts = countsOf(["running", "in_the_flow"]);
   assert.deepEqual(
-    counts.map((c) => [c.key, c.text, c.dot, c.icon]),
+    counts.map((c) => [c.key, c.icon, c.text, c.tint]),
     [
-      ["needs_you", "nothing needs you", null, "check"],
-      ["running", "1 running", "testing.iconPassed", null],
-      ["not_started", "1 not started", "descriptionForeground", null],
+      ["needs_you", "check", "nothing needs you", null],
+      ["running", "sync", "1 running", null],
+      ["not_started", "circle-outline", "1 not started", null],
     ],
   );
 });
@@ -53,9 +57,22 @@ test("the status bar draws the counts beside the branch and the pinned revision 
   const view = readFileSync(join(__dirname, "..", "..", "src", "panel", "view.ts"), "utf8");
   assert.match(view, /statusCounts\(/);
   assert.match(view, /StatusBarAlignment\.Right/);
-  assert.match(view, /\$\(circle-filled\)/);
   assert.match(view, /\$\(shield\)/);
   assert.match(view, /"watchbill\.filter"/);
   assert.doesNotMatch(view, /bar\.sessions, bar\.pinned\]/);
   assert.doesNotMatch(view, /statusBarItem\.warningBackground/);
+});
+
+test("each count is one status-bar item, its codicon before its text, tinted by a theme colour as a whole", () => {
+  const view = readFileSync(join(__dirname, "..", "..", "src", "panel", "view.ts"), "utf8");
+  // One item for each kind, no dot item beside it.
+  assert.doesNotMatch(view, /\$\(circle-filled\)/);
+  assert.doesNotMatch(view, /\.dot\b/);
+  assert.match(view, /`\$\(\$\{count\.icon\}\) \$\{count\.text\}`/);
+  // The tint is a foreground of the item, a theme colour, gone when the count needs none.
+  assert.match(view, /item\.color = count\.tint \? new vscode\.ThemeColor\(count\.tint\) : undefined/);
+  assert.doesNotMatch(view, /backgroundColor/);
+  // Clicking still filters, and the tooltip is still the count's.
+  assert.match(view, /item\.tooltip = count\.tooltip/);
+  assert.match(view, /command: "watchbill\.filter", arguments: \[key\]/);
 });

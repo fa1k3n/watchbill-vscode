@@ -60,11 +60,12 @@ test("colour is on the icon alone: amber for what needs the person, red for what
     .filter(([, body]) => /editorWarning-foreground|errorForeground/.test(body))
     .map(([selector]) => selector.trim());
   // The `**` of the fold-out is not on the row; the strip of pills has gone to the status bar (#61). The guide line of a
-  // row folded out takes its icon's colour (the owner, 2026-12-03, after the build at 37c9dc7).
+  // row folded out takes its icon's colour (the owner, 2026-12-03, after the build at 37c9dc7); the line across the
+  // fold-out's foot that closes it stays quiet (after the build at 8f7e7db).
   assert.deepEqual(coloured.sort(), [
     ".badge.bad",
-    ".row.open:has(> .state.needs) .out.inplace::before, .row.open:has(> .state.needs) .out.inplace::after",
-    ".row.open:has(> .state.unread) .out.inplace::before, .row.open:has(> .state.unread) .out.inplace::after",
+    ".row.open:has(> .state.needs) .out.inplace::before",
+    ".row.open:has(> .state.unread) .out.inplace::before",
     ".state.needs",
     ".state.unread",
   ]);
@@ -75,8 +76,14 @@ test("a group's header has its count in a round badge, on the right", () => {
   const tally = rule(".fold .tally");
   assert.match(tally, /margin-left: auto/);
   assert.match(tally, /border-radius: 9px/);
-  assert.match(tally, /background: var\(--vscode-badge-background\)/);
-  assert.match(tally, /color: var\(--vscode-badge-foreground\)/);
+});
+
+test("the count of a group is a quiet badge: a light grey of VS Code's own label chips, its text the quiet foreground", () => {
+  // The owner, 2026-12-03, after the build at 8f7e7db: colour is only on what needs the person, so the bright badge goes.
+  const tally = rule(".fold .tally");
+  assert.match(tally, /background: var\(--vscode-keybindingLabel-background, rgba\(128, 128, 128, \.17\)\)/);
+  assert.match(tally, /color: var\(--vscode-descriptionForeground\)/);
+  assert.doesNotMatch(tally, /--vscode-badge-/);
 });
 
 test("the gear opens VS Code's own menu of the row: the row names its job in data-vscode-context, the gear raises a contextmenu", () => {
