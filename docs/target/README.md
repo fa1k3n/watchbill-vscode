@@ -38,7 +38,7 @@ Every element of every picture, where it comes from in `wb`, the issue that buil
 | all | Sidebar groups: Your move, Agents' move, Not read, with counts | `wb status --format json`: whose move | fa1k3n/watchbill#378 | agreed |
 | all | Chips: Needs you, Running, Not started, Not read | `wb status --format json`: whose move, session | fa1k3n/watchbill#378 | agreed |
 | all | Chip: Waiting for a resource | the queue of a local resource | fa1k3n/watchbill#391 | provisional |
-| all | Filter box, What's blocking? button | the extension alone: a filter of what `wb` printed | — | agreed |
+| all | Filter box, as the Extensions view's search box: "Filter jobs by name, branch or what they wait for", a clear icon, a funnel whose menu filters by the strip's kinds; What's blocking? button | the extension alone: a filter of what `wb` printed | #52 | agreed (2026-12-03) |
 | all | A job's row: badge of stage, title, what it waits for, for how long | `wb status --format json` | fa1k3n/watchbill#378 | agreed |
 | all | A running round's meter (34m/50m) | the estimate of a session | fa1k3n/watchbill#360 | agreed |
 | all | Status bar: who needs you, sessions running, pinned revision | `wb status --format json`; `wb check --format json` | fa1k3n/watchbill#378, fa1k3n/watchbill#379 | agreed |

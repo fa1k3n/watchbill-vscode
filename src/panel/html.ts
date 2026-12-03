@@ -130,12 +130,39 @@ export function panelHtml(nonce: string, cspSource: string): string {
   const funnel = icon("Filter by what each job waits for", "M2.5 3.5h11l-4.3 5v4.3l-2.4 1.2V8.5z");
   funnel.setAttribute("aria-haspopup", "menu");
   let menuOpen = false;
-  funnel.onclick = (e) => { e.stopPropagation(); menuOpen = !menuOpen; render(); };
+  // The item of the menu that has the focus, kept by its key so that a redraw puts the focus back on it.
+  let focusKey = null;
+  function closeMenu() { menuOpen = false; focusKey = null; render(); funnel.focus(); }
+  funnel.onclick = (e) => {
+    e.stopPropagation();
+    if (menuOpen) { closeMenu(); return; }
+    menuOpen = true;
+    focusKey = data && data.state === "shown" ? data.panel.strip[0].key : null;
+    render();
+  };
   const menu = el("div", "menu");
   menu.setAttribute("role", "menu");
-  input.onkeydown = (e) => { if (e.key === "Escape") { e.preventDefault(); clearText(); } };
-  document.addEventListener("click", (e) => { if (menuOpen && !menu.contains(e.target)) { menuOpen = false; render(); } });
-  document.addEventListener("keydown", (e) => { if (menuOpen && e.key === "Escape") { menuOpen = false; render(); funnel.focus(); } });
+  menu.setAttribute("aria-label", "Filter by what each job waits for");
+  // As VS Code's menus: Up and Down move between the items, Escape and Tab close the menu.
+  menu.onkeydown = (e) => {
+    const items = [...menu.querySelectorAll("button")];
+    const at = items.indexOf(document.activeElement);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const next = items[(at + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length];
+      if (next) { focusKey = next.dataset.key; next.focus(); }
+    } else if (e.key === "Tab") {
+      menuOpen = false; focusKey = null; render();
+    }
+  };
+  input.onkeydown = (e) => {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    if (menuOpen) { closeMenu(); return; }
+    clearText();
+  };
+  document.addEventListener("click", (e) => { if (menuOpen && !menu.contains(e.target)) { menuOpen = false; focusKey = null; render(); } });
+  document.addEventListener("keydown", (e) => { if (menuOpen && e.key === "Escape" && e.target !== input) closeMenu(); });
   const search = el("div", "search");
   search.append(input, clear, funnel);
   const list = el("div", "list");
@@ -160,6 +187,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
     top.replaceChildren();
     list.replaceChildren();
     search.hidden = !data || data.state === "cannot-read";
+    if (search.hidden) menuOpen = false;
     clear.disabled = text === "";
     funnel.classList.toggle("on", kind !== null);
     funnel.setAttribute("aria-expanded", String(menuOpen));
@@ -178,16 +206,21 @@ export function panelHtml(nonce: string, cspSource: string): string {
     }
     top.append(strip);
     if (menuOpen) {
+      search.append(menu);
       // The menu of the funnel: the kinds of the strip, each with its count; the one that filters is ticked.
       for (const s of panel.strip) {
         const item = el("button");
+        item.dataset.key = s.key;
+        item.tabIndex = -1;
         item.setAttribute("role", "menuitemcheckbox");
         item.setAttribute("aria-checked", String(kind === s.key));
-        item.append(el("span", "tick", kind === s.key ? "\u2713" : ""), el("span", "", s.label), el("span", "n", String(s.count)));
-        item.onclick = (e) => { e.stopPropagation(); kind = kind === s.key ? null : s.key; menuOpen = false; render(); funnel.focus(); };
+        const tick = el("span", "tick", kind === s.key ? "\u2713" : "");
+        tick.setAttribute("aria-hidden", "true");
+        item.append(tick, el("span", "", s.label), el("span", "n", String(s.count)));
+        item.onclick = (e) => { e.stopPropagation(); kind = kind === s.key ? null : s.key; closeMenu(); };
         menu.append(item);
+        if (s.key === focusKey) item.focus();
       }
-      search.append(menu);
     }
     const message = panel.calm;
     if (message) { list.append(el("p", "line", message[0] + " " + message[1])); }

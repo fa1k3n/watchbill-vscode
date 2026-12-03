@@ -47,3 +47,25 @@ test("each icon has a label and a tooltip, and the icons use only the theme's co
   }
   assert.match(rule(".search .icon.on"), /--vscode-inputOption-activeBackground/);
 });
+
+test("a new status while the focus is in the menu keeps the focus on the same item", () => {
+  assert.match(html, /item\.dataset\.key = s\.key;/);
+  assert.match(html, /if \(s\.key === focusKey\) item\.focus\(\);/);
+});
+
+test("the menu is driven by keys as VS Code's: the first item takes the focus, Up and Down move it, Tab closes it", () => {
+  assert.match(html, /menu\.onkeydown = /);
+  assert.match(html, /"ArrowDown"/);
+  assert.match(html, /e\.key === "Tab"/);
+  assert.match(html, /focusKey = [^;]*data\.panel\.strip\[0\]\.key/);
+});
+
+test("Escape in the box closes an open menu first, and clears the text only when no menu is open", () => {
+  assert.match(html, /if \(menuOpen\) \{ closeMenu\(\); return; \}/);
+});
+
+test("the menu is closed when the box is hidden, and it has a name; the tick is not read", () => {
+  assert.match(html, /if \(search\.hidden\) menuOpen = false;/);
+  assert.match(html, /menu\.setAttribute\("aria-label", "Filter by what each job waits for"\)/);
+  assert.match(html, /tick\.setAttribute\("aria-hidden", "true"\)/);
+});
