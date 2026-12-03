@@ -56,3 +56,9 @@ test("the status bar's text spins while reading, and not after", async () => {
   assert.equal(spinning("wb: 1 needs you", true), "$(sync~spin) wb: 1 needs you");
   assert.equal(spinning("wb: 1 needs you", false), "wb: 1 needs you");
 });
+
+test("the toolbar sits below the view's progress bar, which VS Code draws along the top edge of the view", async () => {
+  const { panelHtml } = await import("../panel/html");
+  const toolbar = /\n {2}\.toolbar \{([^}]*)\}/.exec(panelHtml("n", "x:"))?.[1] ?? "";
+  assert.match(toolbar, /margin-top: 6px/);
+});

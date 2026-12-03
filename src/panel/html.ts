@@ -49,7 +49,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .act:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
   .row.blocks .act { border-color: var(--vscode-editorWarning-foreground); color: var(--vscode-editorWarning-foreground); }
   .line { margin: 12px 0; }
-  .toolbar { display: flex; justify-content: flex-end; }
+  .toolbar { display: flex; justify-content: flex-end; margin-top: 6px; }
   @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
   @media (prefers-reduced-motion: reduce) {
     .row.blocks:not(.seen) .chip { animation: none; outline: 2px solid var(--vscode-editorWarning-foreground); outline-offset: 1px; }
