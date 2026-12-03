@@ -38,7 +38,9 @@ def xrow(name,icon,l2,age,stage,branch,cls="",act="",gear="",fold=""):
     a=(f'<span class="age">{CLOCK}{age}</span>' if age else '')+f'<span class="chev">{UP if "open" in cls else DOWN}</span>'
     st=f'{stage} &middot; ' if stage else ''
     b=f'<span class="act2">{act}</span>' if act else ''
-    return (f'<div class="xr {cls}"><div class="ic">{ICON[icon]}</div><div class="tx"><div class="l1"><b>{name}</b>{a}</div>'
+    # The row's tone, the colour of its icon, which the guide line of its fold-out takes (2026-12-03).
+    tone={"answer":" needs","accept":" needs","notread":" unread"}.get(icon,"")
+    return (f'<div class="xr {cls}{tone}"><div class="ic">{ICON[icon]}</div><div class="tx"><div class="l1"><b>{name}</b>{a}</div>'
             f'<div class="l2">{l2}</div><div class="l3"><span class="br">{st}&#9095; {branch}</span><span class="end">{b}<span class="gear {gear}">{GEAR}</span></span></div></div>{fold}</div>')
 # The rows of the made-up data, by group. Each: name, icon, line 2, waited, stage, branch, the main action of the person.
 YOU=[("42-debounce","answer","Needs you: answer 1 question","3h","built","issue-42-debounce","Answer&hellip;"),
