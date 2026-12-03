@@ -8,7 +8,7 @@ A VS Code extension for `wb` (fa1k3n/watchbill). What it is for is in [README.md
 - It decides nothing. Every rule is `wb`'s. What adds up over time for people to look at (waits, utilisation, the feed) is added up here, from what `wb` prints.
 - No state is kept, only data. It keeps nothing a person cannot get back by asking `wb` again; a cache is one whose loss changes nothing that is shown after the next read. The owner decided this on 2026-11-28.
 - One module runs `wb`, and no other part of the extension does (#19).
-- Every button types a `wb` command into a terminal, where the person sees it run. Never into a terminal where a session runs: each command gets a terminal of its own, or one that is idle.
+- A command that changes something (starts, answers, accepts, stops) is typed into a terminal, where the person sees it run. Never into a terminal where a session runs: each command gets a terminal of its own, or one that is idle. A command that only reads may show its answer in VS Code's own way: a notification for a short answer, the view for a list. It is still run by the one module that runs `wb`. The owner decided this on 2026-12-03 (#56).
 - Every value typed into a terminal is quoted as one word of the shell. Text from a tracker or a person is never run.
 - In a workspace VS Code does not trust, it runs no `wb` command, since `wb` runs the patterns of the repository.
 - It reads `format` and the version of `wb` first. A format it does not know is said, and nothing is shown.

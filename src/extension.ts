@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { checkWhere, Where } from "./wb/run";
+import { versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
 import { Terminals } from "./wb/terminals";
 import { isFlatpak, pickFolder, terminalOptions } from "./wb/where";
@@ -8,8 +9,8 @@ import { join } from "node:path";
 
 /**
  * The extension starts where the workspace holds `.watchbill/`. Every part that runs `wb` goes through `src/wb/`
- * (#19). It shows the panel of jobs (#1), and offers in the view's "…" menu `wb status` and `wb --version`, each typed in
- * a terminal of its own, and Collapse All and Expand All (#54).
+ * (#19). It shows the panel of jobs (#1), and offers in the view's "…" menu `wb status`, typed in a terminal of its own;
+ * `wb --version`, which only reads and so answers in a notification (#56); and Collapse All and Expand All (#54).
  */
 export function activate(context: vscode.ExtensionContext): void {
   const output = vscode.window.createOutputChannel("Watchbill");
@@ -42,16 +43,15 @@ export function activate(context: vscode.ExtensionContext): void {
     // Trust granted after the panel opened: read wb at once.
     vscode.workspace.onDidGrantWorkspaceTrust(() => void panel.refresh()),
     vscode.window.onDidCloseTerminal((t) => terminals.closed(t)),
-    // Typed into a terminal, as every entry of the "…" menu that runs wb (#54).
-    vscode.commands.registerCommand("watchbill.showVersion", () => {
+    // Only reads, so it answers in a notification, as VS Code answers a short read (#56).
+    vscode.commands.registerCommand("watchbill.showVersion", async () => {
       try {
-        checkWhere(where());
+        void vscode.window.showInformationMessage(await versionLine(where()));
       } catch (err) {
         say(err);
-        return;
       }
-      terminals.type(["--version"]);
     }),
+    // The person asked for the terminal: typed into one of its own (#54).
     vscode.commands.registerCommand("watchbill.status", () => {
       try {
         checkWhere(where());
