@@ -48,10 +48,10 @@ test("the rows folded out are kept across redraws, in the one setState, as the f
 });
 
 test("folded out by the icon, the fold-out is in place under the row, a little narrower, and moves the rows below", () => {
-  assert.match(html, /if \(isOpen\) row\.append\(foldOut\(r, "out"\)\)/);
-  const out = rule(".out");
-  assert.match(out, /flex-basis: 100%/);
-  assert.match(out, /margin: [^;]*\d+px[^;]*\d+px/);
+  assert.match(html, /if \(isOpen\) row\.append\(foldOut\(r, "out inplace"\)\)/);
+  const out = rule(".out.inplace");
+  assert.match(out, /flex-basis: calc\(100% - \d+px\)/);
+  assert.match(out, /margin-left: \d+px/);
   assert.match(rule(".row"), /flex-wrap: wrap/);
 });
 
@@ -83,8 +83,8 @@ test("Next is a link that types its command, through the extension: the page sen
   assert.match(rule(".out .next"), /color: var\(--vscode-textLink-foreground\)/);
 });
 
-test("the fold-out uses the theme's hover colours, and its parts are lines apart", () => {
-  const out = rule(".out");
+test("the hover fold-out uses the theme's hover colours, and its parts are lines apart", () => {
+  const out = rule(".out.peek");
   assert.match(out, /background: var\(--vscode-editorHoverWidget-background\)/);
   assert.match(out, /color: var\(--vscode-editorHoverWidget-foreground\)/);
   assert.match(out, /border: 1px solid var\(--vscode-editorHoverWidget-border\)/);
