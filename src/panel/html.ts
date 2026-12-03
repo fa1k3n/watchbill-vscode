@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { formatWait } from "./model";
+import { formatWait, GROUP_KEYS } from "./model";
 
 /** A nonce for the page's content security policy: 16 random bytes. */
 export function makeNonce(): string {
@@ -275,12 +275,12 @@ export function panelHtml(nonce: string, cspSource: string): string {
     }
   }
 
-  // The groups of the panel, as GROUPS of model.ts: Collapse All folds each, even one not shown yet (#54).
+  // The groups of the panel, taken from GROUPS of model.ts: Collapse All folds each, even one not shown yet (#54).
   function keepFolded() { vscode.setState({ folded: [...folded] }); }
-  const GROUP_KEYS = ["your_move", "agents_move", "not_read"];
+  const GROUP_KEYS = ${JSON.stringify(GROUP_KEYS)};
   window.addEventListener("message", (e) => {
     if (e.data && e.data.type === "fold") {
-      if (e.data.all === "collapse") { for (const key of GROUP_KEYS) folded.add(key); } else { folded.clear(); }
+      if (e.data.all === "collapse") { for (const key of GROUP_KEYS) folded.add(key); } else if (e.data.all === "expand") { folded.clear(); }
       keepFolded();
       render();
       return;

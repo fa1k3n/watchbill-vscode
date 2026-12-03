@@ -190,6 +190,9 @@ const GROUPS: { key: GroupKey; title: string }[] = [
   { key: "not_read", title: "Not read" },
 ];
 
+/** The keys of the groups, which Collapse All folds (#54). */
+export const GROUP_KEYS: GroupKey[] = GROUPS.map((g) => g.key);
+
 function groupOf(plan: Plan, row: Row): GroupKey {
   if (row.category === "not_read") {
     return "not_read";

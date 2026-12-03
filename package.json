@@ -87,6 +87,16 @@
           "when": "view == watchbill.panel",
           "group": "2_view@2"
         }
+      ],
+      "commandPalette": [
+        {
+          "command": "watchbill.collapseAll",
+          "when": "view.watchbill.panel.visible"
+        },
+        {
+          "command": "watchbill.expandAll",
+          "when": "view.watchbill.panel.visible"
+        }
       ]
     },
     "viewsContainers": {
