@@ -99,6 +99,20 @@ export interface Bar {
   pinned: string | null;
 }
 
+/**
+ * The top of a row's hover fold-out (#61), in the view's own pixels: under the row where it fits, else above it where it
+ * fits there, else under it. Run in the webview as it is, so it uses nothing from outside.
+ */
+export function peekTop(rowTop: number, rowBottom: number, height: number, viewHeight: number): number {
+  if (rowBottom + height <= viewHeight) {
+    return rowBottom;
+  }
+  if (rowTop - height >= 0) {
+    return rowTop - height;
+  }
+  return rowBottom;
+}
+
 /** A wait in minutes, then hours and minutes, then days and hours. */
 export function formatWait(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
@@ -423,6 +437,19 @@ const ICONS: Record<StripItem["key"], string> = {
   not_started: "circle-outline",
   not_read: "error",
 };
+
+/** The name of each count's status-bar item, as VS Code lists it in the status bar's menu that hides items. */
+const NAMES: Record<StripItem["key"], string> = {
+  needs_you: "Watchbill: Needs you",
+  running: "Watchbill: Running",
+  not_started: "Watchbill: Not started",
+  not_read: "Watchbill: Not read",
+};
+
+/** The name of the status-bar item of a kind of count, each its own, as Git names its items apart (#61). */
+export function statusItemName(key: StripItem["key"]): string {
+  return NAMES[key];
+}
 
 /** The tint of each kind, where it has one: amber what needs you, red what is not read, as their icons in the panel. */
 const TINTS: Record<StripItem["key"], string | null> = {

@@ -5,7 +5,7 @@ import { Where, WbRefusal } from "../wb/run";
 import { typeAction, typeStatus } from "./commands";
 import { makeNonce, panelHtml } from "./html";
 import { Loaded, loadPanel, statusBarOf } from "./load";
-import { Count, filterRows, shouldNotify, statusCounts, StripItem } from "./model";
+import { Count, filterRows, shouldNotify, statusCounts, statusItemName, StripItem } from "./model";
 import { Reader, spinning } from "./reading";
 
 export const VIEW_ID = "watchbill.panel";
@@ -43,7 +43,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     this.counts = new Map(
       KINDS.map((key, i) => {
         const item = vscode.window.createStatusBarItem(`watchbill.${key}`, vscode.StatusBarAlignment.Left, 59 - i);
-        item.name = "Watchbill";
+        item.name = statusItemName(key);
         item.command = { title: "Filter the jobs", command: "watchbill.filter", arguments: [key] };
         return [key, item];
       }),

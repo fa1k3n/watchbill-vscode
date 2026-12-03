@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { formatWait, GROUP_KEYS } from "./model";
+import { formatWait, GROUP_KEYS, peekTop } from "./model";
 
 /** A nonce for the page's content security policy: 16 random bytes. */
 export function makeNonce(): string {
@@ -130,6 +130,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
 
   ${formatWait.toString()}
 
+  ${peekTop.toString()}
+
   // The waits count on this page's own clock from the second each began; nothing here asks wb.
   const tick = () => {
     for (const e of document.querySelectorAll(".waited")) {
@@ -247,10 +249,11 @@ export function panelHtml(nonce: string, cspSource: string): string {
     peek.replaceChildren();
     fillFoldOut(peek, r);
     const at = row.getBoundingClientRect();
-    peek.style.top = (at.bottom + window.scrollY) + "px";
     peek.style.left = (at.left + window.scrollX + 10) + "px";
     peek.style.width = Math.max(0, at.width - 28) + "px";
     peek.hidden = false;
+    // Under the row where it fits, else above it, as the card was; measured once it is laid out at its width.
+    peek.style.top = peekTop(at.top, at.bottom, peek.offsetHeight, window.innerHeight) + window.scrollY + "px";
   }
   peek.onmouseleave = hidePeek;
   window.addEventListener("scroll", hidePeek, true);
@@ -302,7 +305,10 @@ export function panelHtml(nonce: string, cspSource: string): string {
   search.append(input, clear, funnel);
   const list = el("div", "list");
   list.tabIndex = 0;
-  list.setAttribute("role", "listbox");
+  // A tree, as VS Code's Explorer: the group headers are its items of level 1 and the rows of level 2, and a row's item
+  // says whether it is folded out. The focus stays on the tree, which names the selected row as its active one (#61).
+  list.setAttribute("role", "tree");
+  list.setAttribute("aria-label", "Jobs");
   // The arrow keys move the selection, as in VS Code's own lists; Right or Enter folds the selected row out, Left folds
   // it in, as VS Code's trees (#61).
   list.onkeydown = (e) => {
@@ -330,6 +336,21 @@ export function panelHtml(nonce: string, cspSource: string): string {
     const now = list.querySelector(".row.selected");
     if (now) now.scrollIntoView({ block: "nearest" });
   };
+  // Shift+F10 or the Menu key, with a row selected, opens the same menu as the row's gear, as VS Code's lists do.
+  list.oncontextmenu = (e) => {
+    if (e.target !== list || selected === null) return;
+    const gear = list.querySelector(".row.selected .gear");
+    if (!gear) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openMenu(gear);
+  };
+  // As the Extensions view's gear: VS Code's menu of the row opens under it, from the row's data-vscode-context.
+  function openMenu(gear) {
+    hidePeek();
+    const at = gear.getBoundingClientRect();
+    gear.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: at.left, clientY: at.bottom }));
+  }
   root.append(top, search, list, peek);
   // A click on the empty area, not on a row, a group header or a control, clears the selection, as the Explorer does.
   // The selection is never kept in the webview's state, so nothing of it survives a clear.
@@ -340,6 +361,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
     hidePeek();
     top.replaceChildren();
     list.replaceChildren();
+    if (selected === null) list.removeAttribute("aria-activedescendant"); else list.setAttribute("aria-activedescendant", "row-" + selected);
     search.hidden = !data || data.state === "cannot-read";
     if (search.hidden) menuOpen = false;
     clear.disabled = text === "";
@@ -373,6 +395,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
       const rows = g.rows.filter(matches);
       if (rows.length === 0) continue;
       const head = el("button", "fold");
+      head.setAttribute("role", "treeitem");
+      head.setAttribute("aria-level", "1");
       head.setAttribute("aria-expanded", String(!folded.has(g.key)));
       head.append(el("span", "chev", folded.has(g.key) ? "\u203A" : "\u2304"), el("span", "", g.title), el("span", "tally", String(rows.length)));
       head.onclick = () => {
@@ -391,7 +415,9 @@ export function panelHtml(nonce: string, cspSource: string): string {
         row.dataset.number = r.number;
         // VS Code's own menu of the row, on a right click or the gear: it holds the row's commands (#61).
         row.dataset.vscodeContext = JSON.stringify({ webviewSection: "job", job: r.number, preventDefaultContextMenuItems: true });
-        row.setAttribute("role", "option");
+        row.id = "row-" + r.number;
+        row.setAttribute("role", "treeitem");
+        row.setAttribute("aria-level", "2");
         row.setAttribute("aria-selected", String(selected === r.number));
         // The letters of wb status -s are read with the name, as the icon is not.
         row.setAttribute("aria-label", [r.title + ", " + r.foldOut.letters, r.says, r.stage, r.subtitle].filter((x) => x).join(", "));
@@ -445,13 +471,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
         gear.title = "Manage";
         gear.setAttribute("aria-haspopup", "menu");
         gear.append(codicon(GEAR, 24));
-        // As the Extensions view's gear: VS Code's menu of the row opens under it.
-        gear.onclick = (e) => {
-          e.stopPropagation();
-          hidePeek();
-          const at = gear.getBoundingClientRect();
-          gear.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: at.left, clientY: at.bottom }));
-        };
+        gear.onclick = (e) => { e.stopPropagation(); openMenu(gear); };
         line3.append(gear);
         body.append(line3);
         row.append(body);
