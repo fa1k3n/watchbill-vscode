@@ -43,8 +43,9 @@ test("its parts are parted by thin lines in VS Code's quiet border colour", () =
 test("its text starts at the left edge of the row's name", () => {
   const start = px(rule(".state"), "width") + Number(/gap: 0 (\d+)px/.exec(rule(".row"))?.[1]);
   assert.equal(px(rule(".out.inplace"), "margin-left"), start);
-  assert.match(rule(".out.inplace .head"), /padding: \d+px 0/);
-  assert.match(rule(".out.inplace dl"), /padding: \d+px 0/);
+  // The padding of its head and parts is shared with the hover's fold-out, so that nothing moves between the two (#67).
+  assert.match(rule(".out .head"), /padding: \d+px 0/);
+  assert.match(rule(".out dl"), /padding: \d+px 0/);
 });
 
 test("a guide line runs from under the row's icon down beside the fold-out, centred under the icon", () => {
@@ -52,49 +53,51 @@ test("a guide line runs from under the row's icon down beside the fold-out, cent
   assert.match(under, /top: calc\(50% \+ \d+px\)/);
   assert.match(under, /left: calc\(50% - 1px\)/);
   const beside = rule(".out.inplace::before");
-  // Both at the middle of the icon: the guide beside the fold-out, 2 px wide, is centred that far left of its text.
+  // Both at the middle of the icon: the guide beside the fold-out, 1 px wide, lies on the pixel just left of the middle
+  // (#67), as the 2 px line did before it, so that the hover's box still has its left edge where the guide is.
   const left = Number(/left: -(\d+)px/.exec(beside)?.[1]);
   assert.equal(left, px(rule(".out.inplace"), "margin-left") - px(rule(".state"), "width") / 2 + 1);
 });
 
-// The owner, 2026-12-03, after the build at 37c9dc7 on the NUC: the guide line takes the icon's colour, is 2 px and
-// dashed, and has a stop at its end.
+// The owner, 2026-12-03, after the build of PR #68 at 05817f2 on the NUC (#67, its [target] comment): the guide line is
+// grey, solid and 1 px, as the lines between the fold-out's parts, so that it and the line across the foot read as one
+// "L". It brightens a little when the row is hovered or selected, as VS Code's active indent guide does. Colour is on
+// the icon alone. This replaces the guide line in the icon's colour, 2 px and dashed (after the build at 37c9dc7).
 
-const dashed = /background-image: linear-gradient\(to bottom, currentColor 50%, transparent 50%\); background-size: 2px 6px;/;
+const quiet = "var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35)))";
+const guideParts = (): string[] => [rule(".row.open .state::after"), rule(".out.inplace::before"), rule(".out.inplace::after")];
 
-test("the guide line is in the colour of the row's icon: the state's colour, amber where it needs the person, red where not read", () => {
-  // Under the icon it lies in the icon's own element, so it takes the icon's colour, its tone class and all.
-  assert.match(rule(".row.open .state::after"), dashed);
-  assert.doesNotMatch(rule(".row.open .state::after"), /color|indentGuidesStroke/);
-  // Beside the fold-out it takes the colour of the icon's tone class, the same variable.
-  const needs = /color: ([^;]+);/.exec(rule(".state.needs"))?.[1];
-  const unread = /color: ([^;]+);/.exec(rule(".state.unread"))?.[1];
-  assert.equal(needs, "var(--vscode-editorWarning-foreground)");
-  assert.equal(unread, "var(--vscode-errorForeground)");
-  assert.equal(/color: ([^;]+);/.exec(rule(".row.open:has(> .state.needs) .out.inplace::before"))?.[1], needs);
-  assert.equal(/color: ([^;]+);/.exec(rule(".row.open:has(> .state.unread) .out.inplace::before"))?.[1], unread);
-  // Otherwise the icon's usual colour: the row's, which the fold-out takes.
-  assert.match(rule(".out.inplace::before"), dashed);
-  assert.doesNotMatch(rule(".out.inplace::before"), /color: |indentGuidesStroke/);
+test("the guide line is grey: the colour of the lines between the fold-out's parts, never the icon's", () => {
+  assert.ok(rule(".row.open").includes(`--guide: ${quiet};`), rule(".row.open"));
+  assert.ok(rule(".out.inplace dl").includes(`border-top: 1px solid ${quiet};`));
+  for (const part of guideParts()) {
+    assert.match(part, /background: var\(--guide\);/);
+    assert.doesNotMatch(part, /currentColor|color: /);
+  }
+  // No rule gives the guide line the colour of the icon's tone.
+  assert.doesNotMatch(html, /:has\(> \.state\.(needs|unread)\)/);
 });
 
-test("the guide line is 2 px and dashed, 3 px dash and 3 px gap, with no break where its two parts meet", () => {
+test("the guide line brightens a little on a row hovered or selected, to VS Code's active indent guide colour", () => {
+  // VS Code draws the indent guide of the active element in tree.indentGuidesStroke, brighter than the rest.
+  assert.ok(rule(".row.open:hover, .row.open.selected").includes(`--guide: var(--vscode-tree-indentGuidesStroke, ${quiet});`));
+});
+
+test("the guide line is solid and 1 px, under the icon and beside the fold-out", () => {
   for (const part of [rule(".row.open .state::after"), rule(".out.inplace::before")]) {
-    assert.equal(px(part, "width"), 2);
-    assert.match(part, dashed);
-    assert.doesNotMatch(part, /border-left/);
+    assert.equal(px(part, "width"), 1);
+    assert.doesNotMatch(part, /gradient|background-size|dashed|border-left/);
   }
-  // The part under the icon is laid from its foot, the part beside the fold-out from its top: the dashes run on.
-  assert.match(rule(".row.open .state::after"), /background-position: left bottom/);
+});
+
+test("the two parts of the guide line meet with no break: the part under the icon runs on into the fold-out's top margin", () => {
   assert.match(rule(".row.open .state::after"), /bottom: -2px/);
   assert.match(rule(".out.inplace"), /margin-top: 2px/);
-  assert.match(rule(".out.inplace::before"), /background-position: left top/);
+  assert.match(rule(".out.inplace::before"), /top: 0;/);
 });
 
 // The owner, 2026-12-03, after the build at 8f7e7db on the NUC: the small foot read as a stray mark. The guide line ends
 // at a thin line across the foot of the fold-out, and the two make one large "L" that closes the block.
-
-const quiet = "var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35)))";
 
 test("the guide line ends at a thin line across the foot of the fold-out, from the guide line to its right edge", () => {
   const foot = rule(".out.inplace::after");
@@ -108,23 +111,25 @@ test("the guide line ends at a thin line across the foot of the fold-out, from t
   assert.doesNotMatch(foot, /border-left|border-bottom|width: /);
 });
 
-test("the line across the foot is solid, 1 px, in the quiet border colour of the lines between the fold-out's parts", () => {
+test("the line across the foot is solid, 1 px, in the guide line's colour: one \"L\", grey as the lines between the parts", () => {
   const foot = rule(".out.inplace::after");
   assert.equal(px(foot, "height"), 1);
-  assert.ok(foot.includes(`background: ${quiet};`), foot);
-  assert.ok(rule(".out.inplace dl").includes(`border-top: 1px solid ${quiet};`));
+  assert.match(foot, /background: var\(--guide\);/);
   assert.doesNotMatch(foot, /currentColor|dashed|gradient/);
-  // It keeps its quiet colour on a row that needs the person or is not read: only the guide line takes the icon's.
+  // It keeps its colour on a row that needs the person or is not read: colour is on the icon alone.
   assert.equal(rule(".row.open:has(> .state.needs) .out.inplace::after"), "");
   assert.doesNotMatch(html, /\.out\.inplace::after \{ color|:has\([^)]*\) \.out\.inplace::after/);
 });
 
-test("the dashed guide line reaches the line across the foot exactly: its dashes are fitted to its length, a dash last", () => {
+test("the guide line and the line across the foot meet cleanly in one \"L\": the guide ends where the foot begins", () => {
   const beside = rule(".out.inplace::before");
-  // The dashes are fitted to a whole number down the line (round), so the last 3 px are a gap; the line runs 2 px past
-  // the foot's top edge, so that gap lies under the foot and the last dash ends on the line across the foot.
-  assert.match(beside, /background-repeat: repeat round;/);
-  assert.match(beside, /bottom: -2px;/);
+  const foot = rule(".out.inplace::after");
+  // The foot's line is the bottom pixel of the fold-out; the guide stops one pixel above it, so that no pixel of the
+  // corner is drawn twice, which a colour with some transparency would show as a darker dot.
+  assert.match(foot, /bottom: 0;/);
+  assert.match(beside, /bottom: 1px;/);
+  assert.equal(/left: (-\d+)px/.exec(foot)?.[1], /left: (-\d+)px/.exec(beside)?.[1]);
+  assert.doesNotMatch(beside, /clip-path|background-repeat/);
 });
 
 test("a click on the empty area of the list, not on a row, a group header or a control, clears the selection", () => {

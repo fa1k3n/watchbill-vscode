@@ -77,7 +77,8 @@ test("the fold-out holds the letters and what they say, the stage, rounds, branc
 });
 
 test("Next is a link that types its command, through the extension: the page sends the row's number alone", () => {
-  assert.match(html, /const next = el\("a", "next", d\.next\)/);
+  // Its text is the command, drawn word by word so that it breaks only between words (#67).
+  assert.match(html, /const next = el\("a", "next"\);\s+next\.append\(\.\.\.words\(d\.next\)\);/);
   assert.match(html, /next\.href = "#"/);
   assert.match(html, /next\.onclick = \(e\) => \{ e\.preventDefault\(\); e\.stopPropagation\(\); vscode\.postMessage\(\{ type: "act", number: r\.number \}\); \}/);
   assert.match(rule(".out .next"), /color: var\(--vscode-textLink-foreground\)/);

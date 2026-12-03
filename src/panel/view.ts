@@ -5,7 +5,7 @@ import { Where, WbRefusal } from "../wb/run";
 import { typeAction, typeStatus } from "./commands";
 import { makeNonce, panelHtml } from "./html";
 import { Loaded, loadPanel, statusBarOf } from "./load";
-import { Count, filterRows, shouldNotify, statusCounts, statusItemName, StripItem } from "./model";
+import { Count, filterRows, hashOf, shouldNotify, statusCounts, statusItemName, StripItem } from "./model";
 import { Reader, spinning } from "./reading";
 
 export const VIEW_ID = "watchbill.panel";
@@ -69,11 +69,13 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     view.webview.options = { enableScripts: true };
     const nonce = makeNonce();
     view.webview.html = panelHtml(nonce, view.webview.cspSource);
-    view.webview.onDidReceiveMessage((m: { type?: string; number?: string }) => {
+    view.webview.onDidReceiveMessage((m: { type?: string; number?: string; job?: unknown; shown?: unknown }) => {
       if (m.type === "ready") {
         this.post();
       } else if (m.type === "act" && typeof m.number === "string") {
         this.act(m.number);
+      } else if (m.type === "copy") {
+        this.copy(m.number, m.job, m.shown);
       }
     });
     view.onDidChangeVisibility(() => {
@@ -196,6 +198,25 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     } catch (err) {
       this.say(err instanceof WbRefusal || err instanceof Error ? err : new Error(String(err)));
     }
+  }
+
+  /**
+   * Copies a job's whole hash (#67). The webview names the row, the job's index and the short hash it shows; the hash is
+   * the last reading's, never the webview's word, and nothing is copied where the reading has another job there. It
+   * runs nothing and writes nothing of `wb`.
+   */
+  private copy(number: unknown, job: unknown, shown: unknown): void {
+    if (this.loaded?.state !== "shown") {
+      return;
+    }
+    const hash = hashOf(this.loaded.panel, number, job, shown);
+    if (hash === null) {
+      return;
+    }
+    void Promise.resolve(vscode.env.clipboard.writeText(hash)).then(
+      () => vscode.window.setStatusBarMessage(`Copied ${hash.slice(0, 12)}`, 2000),
+      (err: unknown) => this.say(err),
+    );
   }
 
   /**
