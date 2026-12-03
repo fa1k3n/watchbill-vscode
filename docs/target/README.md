@@ -38,7 +38,7 @@ Every element of every picture, where it comes from in `wb`, the issue that buil
 | all | Sidebar groups: Your move, Agents' move, Not read, with counts | `wb status --format json`: whose move | fa1k3n/watchbill#378 | agreed |
 | all | Chips: Needs you, Running, Not started, Not read | `wb status --format json`: whose move, session | fa1k3n/watchbill#378 | agreed |
 | all | Chip: Waiting for a resource | the queue of a local resource | fa1k3n/watchbill#391 | provisional |
-| all | Filter box, What's blocking? button | the extension alone: a filter of what `wb` printed | — | agreed |
+| all | Filter box, as the Extensions view's search box: "Filter jobs by name, branch or what they wait for", a clear icon, a funnel whose menu filters by the strip's kinds; What's blocking? button | the extension alone: a filter of what `wb` printed | #52 | agreed (2026-12-03) |
 | all | A job's row: badge of stage, title, what it waits for, for how long | `wb status --format json` | fa1k3n/watchbill#378 | agreed |
 | all | A running round's meter (34m/50m) | the estimate of a session | fa1k3n/watchbill#360 | agreed |
 | all | Status bar: who needs you, sessions running, pinned revision | `wb status --format json`; `wb check --format json` | fa1k3n/watchbill#378, fa1k3n/watchbill#379 | agreed |
@@ -137,3 +137,4 @@ The other pictures of 2026-11-28 (`answer.png`, `start.png`, `blocking.png`, `re
 - 2026-12-02: a line between rows, and the groups fold (the owner, on #1)
 - 2026-12-03: the rows work as the list of VS Code's Extensions view (the owner, #46). A highlight follows the pointer; a row clicked is selected, solid in the theme's selection colours, one at a time, and the arrow keys move it. Lines go between groups only, not between rows, in place of the line between rows of 2026-12-02. What blocks on the person shows in its badge and chip, never as a fill of the row, so that a fill means the selection alone. Opening the selected job is the job's page (#2).
 - 2026-12-03: Refresh is a ↻ in the view's title bar, as in Explorer and Source Control, and not a button in the panel (the owner, #48). VS Code draws its progress bar along the top edge of the view, where the button sat. A function that other extensions show in a standard way is shown that way here.
+- 2026-12-03: the filter box is drawn as the search box of the Extensions view (the owner, #52): the text "Filter jobs by name, branch or what they wait for", a clear icon, and a funnel whose menu filters by the kinds of the strip.

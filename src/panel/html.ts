@@ -23,7 +23,21 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .strip button[aria-pressed="true"] { background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
   .strip .count { font-weight: 600; margin-right: 4px; }
   .strip .needs.on .count { color: var(--vscode-editorWarning-foreground); }
-  input { width: 100%; box-sizing: border-box; margin-bottom: 6px; background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, transparent); padding: 3px 6px; }
+  .search { display: flex; align-items: center; gap: 1px; position: relative; margin-bottom: 6px; padding-right: 2px; background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); }
+  .search:focus-within { border-color: var(--vscode-focusBorder); }
+  .search input { flex: 1; min-width: 0; background: transparent; color: var(--vscode-input-foreground); border: 0; outline: none; padding: 3px 6px; font: inherit; }
+  .search input::placeholder { color: var(--vscode-input-placeholderForeground); }
+  .search .icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 1px solid transparent; border-radius: 3px; background: transparent; color: var(--vscode-icon-foreground); cursor: pointer; }
+  .search .icon:hover:not(:disabled) { background: var(--vscode-toolbar-hoverBackground); }
+  .search .icon:disabled { opacity: .4; cursor: default; }
+  .search .icon:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
+  .search .icon.on { background: var(--vscode-inputOption-activeBackground); border-color: var(--vscode-inputOption-activeBorder, transparent); color: var(--vscode-inputOption-activeForeground, var(--vscode-icon-foreground)); }
+  .search .icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+  .menu { position: absolute; top: 100%; right: 0; z-index: 2; min-width: 160px; margin-top: 2px; padding: 4px 0; background: var(--vscode-menu-background); color: var(--vscode-menu-foreground); border: 1px solid var(--vscode-menu-border, var(--vscode-widget-border, transparent)); box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent); }
+  .menu button { display: flex; width: 100%; gap: 8px; padding: 3px 10px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .menu button:hover, .menu button:focus-visible { background: var(--vscode-menu-selectionBackground); color: var(--vscode-menu-selectionForeground); outline: none; }
+  .menu .tick { width: 12px; }
+  .menu .n { margin-left: auto; opacity: .7; }
   .fold { display: flex; align-items: center; gap: 4px; width: 100%; margin: 12px 0 4px; padding: 2px 0; font: inherit; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: inherit; background: transparent; border: 0; cursor: pointer; text-align: left; }
   .fold .chev { flex: none; width: 12px; text-align: center; }
   .fold ~ .fold { border-top: 1px solid var(--vscode-sideBarSectionHeader-border, var(--vscode-panel-border)); padding-top: 8px; }
@@ -91,10 +105,66 @@ export function panelHtml(nonce: string, cspSource: string): string {
   setInterval(tick, 60000);
 
   // The filter box is made once and kept, so that it keeps the focus and the caret while the rows are drawn again (#46).
+  // It works as the search box of the Extensions view: a clear icon and a filter icon inside it (#52).
   const top = el("div");
   const input = el("input");
-  input.placeholder = "Filter";
+  input.placeholder = "Filter jobs by name, branch or what they wait for";
+  input.setAttribute("aria-label", "Filter jobs by name, branch or what they wait for");
   input.oninput = () => { text = input.value; render(); };
+  function icon(label, path) {
+    const b = el("button", "icon");
+    b.setAttribute("aria-label", label);
+    b.title = label;
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("aria-hidden", "true");
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    p.setAttribute("d", path);
+    svg.append(p);
+    b.append(svg);
+    return b;
+  }
+  const clear = icon("Clear the filter", "M4 4l8 8M12 4l-8 8");
+  function clearText() { input.value = ""; text = ""; render(); input.focus(); }
+  clear.onclick = clearText;
+  const funnel = icon("Filter by what each job waits for", "M2.5 3.5h11l-4.3 5v4.3l-2.4 1.2V8.5z");
+  funnel.setAttribute("aria-haspopup", "menu");
+  let menuOpen = false;
+  // The item of the menu that has the focus, kept by its key so that a redraw puts the focus back on it.
+  let focusKey = null;
+  function closeMenu() { menuOpen = false; focusKey = null; render(); funnel.focus(); }
+  funnel.onclick = (e) => {
+    e.stopPropagation();
+    if (menuOpen) { closeMenu(); return; }
+    menuOpen = true;
+    focusKey = data && data.state === "shown" ? data.panel.strip[0].key : null;
+    render();
+  };
+  const menu = el("div", "menu");
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", "Filter by what each job waits for");
+  // As VS Code's menus: Up and Down move between the items, Escape and Tab close the menu.
+  menu.onkeydown = (e) => {
+    const items = [...menu.querySelectorAll("button")];
+    const at = items.indexOf(document.activeElement);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const next = items[(at + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length];
+      if (next) { focusKey = next.dataset.key; next.focus(); }
+    } else if (e.key === "Tab") {
+      menuOpen = false; focusKey = null; render();
+    }
+  };
+  input.onkeydown = (e) => {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    if (menuOpen) { closeMenu(); return; }
+    clearText();
+  };
+  document.addEventListener("click", (e) => { if (menuOpen && !menu.contains(e.target)) { menuOpen = false; focusKey = null; render(); } });
+  document.addEventListener("keydown", (e) => { if (menuOpen && e.key === "Escape" && e.target !== input) closeMenu(); });
+  const search = el("div", "search");
+  search.append(input, clear, funnel);
   const list = el("div", "list");
   list.tabIndex = 0;
   list.setAttribute("role", "listbox");
@@ -111,12 +181,18 @@ export function panelHtml(nonce: string, cspSource: string): string {
     const now = list.querySelector(".row.selected");
     if (now) now.scrollIntoView({ block: "nearest" });
   };
-  root.append(top, input, list);
+  root.append(top, search, list);
 
   function render() {
     top.replaceChildren();
     list.replaceChildren();
-    input.hidden = !data || data.state === "cannot-read";
+    search.hidden = !data || data.state === "cannot-read";
+    if (search.hidden) menuOpen = false;
+    clear.disabled = text === "";
+    funnel.classList.toggle("on", kind !== null);
+    funnel.setAttribute("aria-expanded", String(menuOpen));
+    menu.remove();
+    menu.replaceChildren();
     if (!data) { top.append(el("p", "line", "Reading wb status.")); return; }
     if (data.state === "cannot-read") { top.append(el("p", "line", data.line)); return; }
     const panel = data.panel;
@@ -129,6 +205,23 @@ export function panelHtml(nonce: string, cspSource: string): string {
       strip.append(b);
     }
     top.append(strip);
+    if (menuOpen) {
+      search.append(menu);
+      // The menu of the funnel: the kinds of the strip, each with its count; the one that filters is ticked.
+      for (const s of panel.strip) {
+        const item = el("button");
+        item.dataset.key = s.key;
+        item.tabIndex = -1;
+        item.setAttribute("role", "menuitemcheckbox");
+        item.setAttribute("aria-checked", String(kind === s.key));
+        const tick = el("span", "tick", kind === s.key ? "\u2713" : "");
+        tick.setAttribute("aria-hidden", "true");
+        item.append(tick, el("span", "", s.label), el("span", "n", String(s.count)));
+        item.onclick = (e) => { e.stopPropagation(); kind = kind === s.key ? null : s.key; closeMenu(); };
+        menu.append(item);
+        if (s.key === focusKey) item.focus();
+      }
+    }
     const message = panel.calm;
     if (message) { list.append(el("p", "line", message[0] + " " + message[1])); }
     for (const g of panel.groups) {
