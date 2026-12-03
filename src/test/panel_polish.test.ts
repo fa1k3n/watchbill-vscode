@@ -11,12 +11,14 @@ test("no line sits between the rows: lines go between groups only, as in the Ext
   assert.doesNotMatch(html, /\n {2}\.row \{[^}]*border-top/);
 });
 
-test("a group's header is a button with a chevron, a count and aria-expanded", () => {
+test("a group's header is a button with a chevron, a count in a round badge (#61) and aria-expanded", () => {
   assert.match(html, /el\("button", "fold"\)/);
   assert.match(html, /setAttribute\("aria-expanded", String\(!folded\.has\(g\.key\)\)\)/);
   assert.match(html, /⌄/);
   assert.match(html, /›/);
-  assert.match(html, /"\(" \+ rows\.length \+ "\)"|" \(" \+ rows\.length \+ "\)"/);
+  // The count is a round badge, as the Extensions view's, no longer "(n)" after the name (#61).
+  assert.match(html, /el\("span", "tally", String\(rows\.length\)\)/);
+  assert.doesNotMatch(html, /"\(" \+ rows\.length \+ "\)"|" \(" \+ rows\.length \+ "\)"/);
   assert.match(html, /\.fold:focus-visible \{[^}]*--vscode-focusBorder/);
 });
 
