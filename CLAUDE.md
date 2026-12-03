@@ -20,6 +20,7 @@ A VS Code extension for `wb` (fa1k3n/watchbill). What it is for is in [README.md
 - No picture is added or redrawn before its elements have rows in that table. An element with no source in `wb` gets a `wb` issue first, or goes.
 - Each issue says on its Target line which picture it builds, and whether it matches.
 - A session that finds the work cannot match the target does not choose. It writes one comment whose first line starts with `[target]`: what differs, why, and the choices (change the work, or change the target). Then it stops.
+- Where VS Code or its common extensions show a function in a standard way, the extension shows it that way, wherever VS Code allows it. Examples are a refresh as a ↻ in the view's title bar, a progress bar on the view while it works, and rows that work as VS Code's lists, with hover and selection. A picture that differs from the standard is redrawn, or the difference is a dated decision of the owner. A review counts a standard missed as a finding. The owner decided this on 2026-12-03.
 - The owner decides. A change of the target redraws the picture and adds a dated line to the decisions in `docs/target/README.md`, with the issue.
 - A review counts a difference from the target with no `[target]` decision as blocking.
 - Each pull request that changes what is seen shows a screenshot beside the picture it builds, made from the same made-up data (brake-controller).
