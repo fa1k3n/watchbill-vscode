@@ -163,3 +163,11 @@ table.t2 td{padding:11px 18px;border-top:1px solid #2d2d2d;color:#e6e6e6;vertica
 .status .sbi{display:flex;align-items:center;gap:5px}
 .status .sbi i{width:8px;height:8px;border-radius:50%;display:inline-block}
 .xr .l1 b+.chev{margin-left:auto}
+/* #61, 2026-12-03: folded out in place, the fold-out is one block with its row: no box of its own, its text at the name's left edge, thin lines between its parts, a guide line from under the icon; selected, it takes the selection's foreground. The hover's .fold.over keeps its box. */
+.fold:not(.over){position:relative;flex-basis:calc(100% - 48px);margin:-6px 0 0 48px;background:none;border:0;border-radius:0}
+.fold:not(.over)::before{content:"";position:absolute;left:-30px;top:-20px;bottom:0;border-left:1px solid #585858}
+.fold:not(.over) .hs{padding:5px 0;border-top-color:#313131}
+.xr.sel .fold:not(.over){color:#ffffff}
+.xr.sel .fold:not(.over) .k,.xr.sel .fold:not(.over) .note{color:#ffffff;opacity:.75}
+.xr.sel .fold:not(.over) code{background:transparent;color:inherit}
+.xr.sel .fold:not(.over) a{color:inherit;text-decoration:underline}
