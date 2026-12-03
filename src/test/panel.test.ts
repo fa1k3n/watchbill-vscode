@@ -121,13 +121,23 @@ test("a plan that waits for an answer is the person's move but does not block, a
   assert.equal(panel.groups[0].key, "your_move");
 });
 
-test("a plan the person is to look at does not block", () => {
+test("a plan the person is to look at does not block, and is counted in Needs you (#46)", () => {
   const plan = planOf("named_by_its_job");
   assert.equal(plan.person_move, "look");
-  const r = row(panelOf(together([plan])), plan.number);
+  const panel = panelOf(together([plan]));
+  const r = row(panel, plan.number);
+  assert.equal(panel.strip.find((s) => s.key === "needs_you")!.count, 1);
+  assert.deepEqual(statusBar(panel).reasons, [`${plan.number} look at it`]);
   assert.equal(r.chip.text, "Look at it");
   assert.equal(r.chip.blocks, false);
   assert.equal(r.action, null);
+});
+
+test("a plan of the person's move with a word the extension does not know is counted in no pill (#46)", () => {
+  const plan: Line = { ...planOf("named_by_its_job"), person_move: "a_new_word" };
+  const panel = panelOf(together([plan]));
+  assert.equal(row(panel, plan.number).category, "other");
+  assert.equal(panel.strip.find((s) => s.key === "needs_you")!.count, 0);
 });
 
 test("a plan that waits for an agent's role, with none running: a quiet chip, and Start <role> as its action", () => {

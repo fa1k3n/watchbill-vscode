@@ -2,15 +2,13 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { panelHtml } from "../panel/html";
 
-// The answer to the owner's look at #1 (PR #42): a line between rows, groups that fold, the `**` badge drawn low.
+// The answer to the owner's look at #1 (PR #42), the line between rows taken out by #46: groups that fold, the `**` badge drawn low.
 
 const html = panelHtml("n", "x:");
 
-test("a 1px line sits between the rows of a group, in the theme's colour, and none above the first row", () => {
-  const rule = /\.row \+ \.row \{([^}]*)\}/.exec(html)?.[1] ?? "";
-  assert.match(rule, /border-top: 1px solid var\(--vscode-panel-border, var\(--vscode-widget-border, var\(--vscode-sideBarSectionHeader-border\)\)\)/);
+test("no line sits between the rows: lines go between groups only, as in the Extensions view (#46)", () => {
+  assert.doesNotMatch(html, /\.row \+ \.row \{/);
   assert.doesNotMatch(html, /\n {2}\.row \{[^}]*border-top/);
-  assert.doesNotMatch(rule, /#[0-9a-fA-F]{3,6}\b|rgb\(/);
 });
 
 test("a group's header is a button with a chevron, a count and aria-expanded", () => {
