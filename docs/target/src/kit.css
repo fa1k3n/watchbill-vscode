@@ -59,10 +59,6 @@ body{width:1440px;height:900px;background:#181818;color:#cccccc;font:13px "Fira 
 .q{border-left:2px solid #555;padding-left:10px;color:#bdbdbd}
 .note{color:#9d9d9d;font-size:11.5px}
 /* Added by #12: the full sidebar, the page of a job, the settings pages. */
-.chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 12px 6px}
-.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid #3c3c3c;border-radius:12px;padding:3px 10px;font-size:12px;color:#cccccc}
-.pill i{width:7px;height:7px;border-radius:50%;display:inline-block}
-.pill b{font-weight:600}
 .filt{display:flex;gap:6px;padding:4px 12px 6px}
 .inp2{flex:1;border:1px solid #3c3c3c;border-radius:3px;padding:5px 8px;color:#6e6e6e;font-size:12px;background:#1f1f1f}
 .arr{color:#9d9d9d;font-size:8px;width:10px;margin-top:5px;flex:none}
@@ -130,7 +126,7 @@ table.t2 td{padding:11px 18px;border-top:1px solid #2d2d2d;color:#e6e6e6;vertica
 .codeblk{background:#181818;border:1px solid #333;border-radius:4px;padding:10px 12px;color:#e6e6e6;line-height:19px;margin-top:8px}
 .cardw{background:#252526;border:1px solid #333;border-radius:6px;padding:16px 18px}
 .cardw h3{font-size:11px;letter-spacing:.06em;color:#9d9d9d;margin-bottom:8px}
-/* Added by #61: a job's row as a row of the Extensions view: three calm lines, an icon, a hover card and a gear. */
+/* Added by #61: a job's row as a row of the Extensions view: three calm lines, an icon, a fold-out icon, the fold-out and a gear. */
 .grp{display:flex;align-items:center;gap:4px;padding:6px 12px 4px 8px;font-size:13px;font-weight:600;color:#cccccc;border-top:1px solid #2b2b2b}
 .grp:first-of-type{border-top:0}
 .grp .tw{width:16px;text-align:center;color:#cccccc;font-size:11px}
@@ -151,9 +147,19 @@ table.t2 td{padding:11px 18px;border-top:1px solid #2d2d2d;color:#e6e6e6;vertica
 .xr .gear.on{color:#e6e6e6;background:#3c3c3c;border-radius:3px;outline:2px solid #3c3c3c}
 .xr .act2{border:1px solid #6b6b6b;border-radius:10px;padding:0 9px;font-size:11.5px;line-height:17px;color:#e6e6e6}
 .xr.sel .l2,.xr.sel .l3,.xr.sel .age,.xr.sel .gear{color:#e6e6e6}
-.hover{position:absolute;background:#202020;border:1px solid #454545;border-radius:4px;box-shadow:0 4px 18px rgba(0,0,0,.55);color:#cccccc;font-size:13px;line-height:20px;z-index:5}
-.hover .hs{padding:7px 10px;border-top:1px solid #333}
-.hover .hs:first-child{border-top:0}
-.hover code{font-family:"DejaVu Sans Mono",monospace;font-size:12px;background:#2b2b2b;border-radius:3px;padding:0 4px;color:#e6e6e6}
-.hover .k{color:#9d9d9d;display:inline-block;width:92px}
-.hover .foot{font-style:italic;color:#9d9d9d;font-size:12px}
+.xr{flex-wrap:wrap}
+.xr .chev{color:#9d9d9d;display:flex;flex:none}
+.xr.sel .chev{color:#e6e6e6}
+.fold{flex-basis:100%;margin:8px 4px 2px -8px;background:#202020;border:1px solid #3c3c3c;border-radius:4px;color:#cccccc;font-size:12.5px;line-height:19px}
+.fold.over{position:absolute;top:calc(100% - 4px);left:10px;right:14px;margin:0;box-shadow:0 4px 14px rgba(0,0,0,.5);z-index:5}
+.fold .hs{padding:6px 10px;border-top:1px solid #2f2f2f}
+.fold .hs:first-child{border-top:0}
+.fold div>div{display:flex}
+.fold .k{color:#9d9d9d;flex:none;width:92px}
+.fold .v{flex:1;min-width:0}
+.fold code{font-family:"DejaVu Sans Mono",monospace;font-size:11.5px;background:#2b2b2b;border-radius:3px;padding:0 4px;color:#e6e6e6}
+.fold a{color:#4daafc;font-family:"DejaVu Sans Mono",monospace;font-size:11.5px;text-decoration:none}
+.fold .note{color:#9d9d9d}
+.status .sbi{display:flex;align-items:center;gap:5px}
+.status .sbi i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.xr .l1 b+.chev{margin-left:auto}
