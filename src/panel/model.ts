@@ -177,7 +177,8 @@ function rowOf(plan: Plan, now: number): Row {
     const { reason, name } = plan.waits_for;
     return row("other", `Waits for ${[reason, name].filter((x) => x).join(" ")}`, false);
   }
-  return row("other", "Look at it", false);
+  // A plan to look at is the person's move: counted in Needs you, though it blocks nothing (#46).
+  return row("needs_you", "Look at it", false, { reason: "look at it" });
 }
 
 const GROUPS: { key: GroupKey; title: string }[] = [

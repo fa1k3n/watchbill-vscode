@@ -27,9 +27,11 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .fold { display: flex; align-items: center; gap: 4px; width: 100%; margin: 12px 0 4px; padding: 2px 0; font: inherit; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: inherit; background: transparent; border: 0; cursor: pointer; text-align: left; }
   .fold .chev { flex: none; width: 12px; text-align: center; }
   .fold:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
-  .row { display: flex; align-items: flex-start; gap: 6px; padding: 5px 6px 5px 8px; border-left: 3px solid transparent; cursor: default; }
-  .row + .row { border-top: 1px solid var(--vscode-panel-border, var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border))); }
-  .row.blocks { border-left-color: var(--vscode-editorWarning-foreground); background: color-mix(in srgb, var(--vscode-editorWarning-foreground) 8%, transparent); }
+  .list { outline: none; }
+  .row { display: flex; align-items: flex-start; gap: 6px; padding: 5px 6px 5px 8px; cursor: pointer; }
+  .row:hover { background: var(--vscode-list-hoverBackground); }
+  .row.selected { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
+  .list:focus .row.selected { outline: 1px solid var(--vscode-list-focusOutline, var(--vscode-focusBorder)); outline-offset: -1px; }
   .row .body { flex: 1; min-width: 0; }
   .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sub, .detail { opacity: .7; font-size: 11px; overflow-wrap: anywhere; }
@@ -60,6 +62,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   const root = document.getElementById("root");
   const seen = new Set();
   let data = null, kind = null, text = "";
+  let selected = null;
   // Which groups are folded is the one thing kept, in the webview's own state; all start open.
   const saved = vscode.getState();
   const folded = new Set(saved && Array.isArray(saved.folded) ? saved.folded : []);
@@ -87,15 +90,38 @@ export function panelHtml(nonce: string, cspSource: string): string {
   };
   setInterval(tick, 60000);
 
+  // The filter box is made once and kept, so that it keeps the focus and the caret while the rows are drawn again (#46).
+  const top = el("div");
+  const input = el("input");
+  input.placeholder = "Filter";
+  input.oninput = () => { text = input.value; render(); };
+  const list = el("div", "list");
+  list.tabIndex = 0;
+  list.setAttribute("role", "listbox");
+  // The arrow keys move the selection, as in VS Code's own lists.
+  list.onkeydown = (e) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const rows = [...list.querySelectorAll(".row")].map((r) => r.dataset.number);
+    if (rows.length === 0) return;
+    e.preventDefault();
+    const at = rows.indexOf(selected);
+    const next = e.key === "ArrowDown" ? Math.min(rows.length - 1, at + 1) : Math.max(0, at === -1 ? 0 : at - 1);
+    selected = rows[next];
+    render();
+  };
+  root.append(top, input, list);
+
   function render() {
-    root.replaceChildren();
+    top.replaceChildren();
+    list.replaceChildren();
     const bar = el("div", "toolbar");
     const refresh = el("button", "act", "Refresh");
     refresh.onclick = () => vscode.postMessage({ type: "refresh" });
     bar.append(refresh);
-    root.append(bar);
-    if (!data) { root.append(el("p", "line", "Reading wb status.")); return; }
-    if (data.state === "cannot-read") { root.append(el("p", "line", data.line)); return; }
+    top.append(bar);
+    input.hidden = !data || data.state === "cannot-read";
+    if (!data) { top.append(el("p", "line", "Reading wb status.")); return; }
+    if (data.state === "cannot-read") { top.append(el("p", "line", data.line)); return; }
     const panel = data.panel;
     const strip = el("div", "strip");
     for (const s of panel.strip) {
@@ -105,14 +131,9 @@ export function panelHtml(nonce: string, cspSource: string): string {
       b.onclick = () => { kind = kind === s.key ? null : s.key; render(); };
       strip.append(b);
     }
-    root.append(strip);
-    const input = el("input");
-    input.placeholder = "Filter";
-    input.value = text;
-    input.oninput = () => { text = input.value; render(); input.focus(); input.setSelectionRange(text.length, text.length); };
-    root.append(input);
+    top.append(strip);
     const message = panel.calm;
-    if (message) { root.append(el("p", "line", message[0] + " " + message[1])); }
+    if (message) { list.append(el("p", "line", message[0] + " " + message[1])); }
     for (const g of panel.groups) {
       const rows = g.rows.filter(matches);
       if (rows.length === 0) continue;
@@ -123,15 +144,19 @@ export function panelHtml(nonce: string, cspSource: string): string {
         if (folded.has(g.key)) folded.delete(g.key); else folded.add(g.key);
         vscode.setState({ folded: [...folded] });
         render();
-        const again = [...root.querySelectorAll(".fold")].find((b) => b.dataset.key === g.key);
+        const again = [...list.querySelectorAll(".fold")].find((b) => b.dataset.key === g.key);
         if (again) again.focus();
       };
       head.dataset.key = g.key;
-      root.append(head);
+      list.append(head);
       if (folded.has(g.key)) continue;
       for (const r of rows) {
-        const row = el("div", "row" + (r.chip.blocks ? " blocks" : "") + (seen.has(r.number) ? " seen" : ""));
-        row.onclick = () => { if (!seen.has(r.number)) { seen.add(r.number); row.classList.add("seen"); } };
+        const row = el("div", "row" + (r.chip.blocks ? " blocks" : "") + (seen.has(r.number) ? " seen" : "") + (selected === r.number ? " selected" : ""));
+        row.dataset.number = r.number;
+        row.setAttribute("role", "option");
+        row.setAttribute("aria-selected", String(selected === r.number));
+        // A click selects this row alone, drawn solid; opening it in the editor is the job's page (#2).
+        row.onclick = () => { seen.add(r.number); selected = r.number; render(); list.focus(); };
         const badge = el("span", "badge" + (r.badge === "**" ? " bad" : ""));
         badge.append(el("span", "glyph", r.badge));
         row.append(badge);
@@ -155,7 +180,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
           b.onclick = (e) => { e.stopPropagation(); seen.add(r.number); vscode.postMessage({ type: "act", number: r.number }); };
           row.append(b);
         }
-        root.append(row);
+        list.append(row);
       }
     }
   }
