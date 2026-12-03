@@ -207,13 +207,15 @@ tr+='<div style="padding:12px 16px 14px;border-top:1px solid #2d2d2d" class="not
 # 4b. Nothing needs you (calm.png), drawn here since #61: the rows of Agents' move, and the gear of a row open
 CALMAG=[AGENTS[0],AGENTS[1],AGENTS[2]]
 b='<div class="side"><h1><span>WATCHBILL</span><span style="letter-spacing:8px">+ &#8635; &#9881;</span></h1>'
+# the panel starts with the filter box, as every panel does since the counts left it for the status bar (#61)
+b+='<div class="filt"><span class="inp2">Filter by number, title or branch</span><span class="btn">What\'s blocking?</span></div>'
 b+='<div style="margin:4px 12px 10px;border:1px solid #2f4f37;border-radius:6px;background:#17201a;padding:10px 14px"><div style="color:#e6e6e6;font-weight:600"><span style="color:#4ec169">&#10003;</span>&nbsp; Nothing needs you</div><div class="note" style="font-size:12px;margin-top:3px">Next thing that may need you: 47-ringbuf\'s tester, in about 8 minutes.</div></div>'
 b+=grp("Agents' move",3)+rows(CALMAG,gear="39-watchdog")
 b+='<div class="grp"><span class="tw">&#8964;</span><span>Since this morning</span></div>'
 for t,w in [("11:02","42-debounce reviewer round 1 came back &middot; 1 question"),("09:20","51-can-log tester round 1 came back"),("08:12","you answered 42-debounce.tester.q1")]:
     b+=f'<div style="display:flex;gap:14px;padding:4px 18px;font-size:12.5px"><span class="mono note">{t}</span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{w}</span></div>'
 b+='</div>'
-b+='''<div class="menu" style="left:376px;top:250px;min-width:300px"><div class="on">Open wb status for this job in a Terminal</div></div>'''
+b+='''<div class="menu" style="left:376px;top:282px;min-width:300px"><div class="on">Open wb status for this job in a Terminal</div></div>'''
 b+='''<div class="main" style="z-index:-1"><div class="tabs"><div class="on">&#128737; Watchbill: Flowing</div><div>debounce.c</div></div><div class="page">
 <h2>Flowing</h2><div class="sub">Nothing needs you. Here is what is moving, and when something may need you next.</div>
 <div class="card" style="border-color:#2f4f37;background:#17201a;padding:14px 20px;display:flex;gap:16px;align-items:center"><span style="color:#4ec169;font-size:20px">&#9719;</span><div><div style="color:#e6e6e6;font-weight:600">Next thing that may need you: in about 8 minutes</div><div class="note" style="font-size:12.5px;margin-top:2px">The tester of 47-ringbuf ends then; it may ask a question. The coder of 39-watchdog ends in about 16 minutes, and 51-can-log takes ollama-nuc after it.</div></div></div>
