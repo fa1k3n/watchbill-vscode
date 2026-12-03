@@ -2,12 +2,12 @@ import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { buildPanel, statusBar, statusCounts } from "../panel/model";
+import { buildPanel, statusBar, statusCounts, statusItemName } from "../panel/model";
 import { parseStatus } from "../wb/status";
 import { planOf, together } from "./golden";
 
 // #61, the owner's decision of 2026-12-03 (PR #65): the strip of pills leaves the panel for the status bar, one item
-// for each count beside the branch, a dot of the kind's colour and the count; "2 sessions running" merges into them.
+// for each count beside the branch, a codicon and the count; "2 sessions running" merges into them.
 
 const countsOf = (names: string[]) => statusCounts(buildPanel(parseStatus(together(names.map(planOf))), 0));
 
@@ -75,4 +75,14 @@ test("each count is one status-bar item, its codicon before its text, tinted by 
   // Clicking still filters, and the tooltip is still the count's.
   assert.match(view, /item\.tooltip = count\.tooltip/);
   assert.match(view, /command: "watchbill\.filter", arguments: \[key\]/);
+});
+
+test("each count's item has a name of its own, as Git names its items apart, for the status bar's menu that hides them", () => {
+  assert.deepEqual(
+    (["needs_you", "running", "not_started", "not_read"] as const).map(statusItemName),
+    ["Watchbill: Needs you", "Watchbill: Running", "Watchbill: Not started", "Watchbill: Not read"],
+  );
+  const view = readFileSync(join(__dirname, "..", "..", "src", "panel", "view.ts"), "utf8");
+  assert.match(view, /item\.name = statusItemName\(key\)/);
+  assert.doesNotMatch(view, /item\.name = "Watchbill"/);
 });
