@@ -43,8 +43,9 @@ test("its parts are parted by thin lines in VS Code's quiet border colour", () =
 test("its text starts at the left edge of the row's name", () => {
   const start = px(rule(".state"), "width") + Number(/gap: 0 (\d+)px/.exec(rule(".row"))?.[1]);
   assert.equal(px(rule(".out.inplace"), "margin-left"), start);
-  assert.match(rule(".out.inplace .head"), /padding: \d+px 0/);
-  assert.match(rule(".out.inplace dl"), /padding: \d+px 0/);
+  // The padding of its head and parts is shared with the hover's fold-out, so that nothing moves between the two (#67).
+  assert.match(rule(".out .head"), /padding: \d+px 0/);
+  assert.match(rule(".out dl"), /padding: \d+px 0/);
 });
 
 test("a guide line runs from under the row's icon down beside the fold-out, centred under the icon", () => {

@@ -54,7 +54,9 @@ test("the hover fold-out lies under the row where it fits, else above it where i
 
 test("the page places the hover fold-out by that rule, from its own height and the view's", () => {
   assert.match(html, /function peekTop\(/);
-  assert.match(html, /peekTop\(at\.top, at\.bottom, peek\.offsetHeight, window\.innerHeight\) \+ window\.scrollY/);
+  // Below the row it is lifted a little, so that its text lies where the open fold-out's does (#67).
+  assert.match(html, /const below = peekTop\(at\.top, at\.bottom, peek\.offsetHeight, window\.innerHeight\);/);
+  assert.match(html, /\(below === at\.bottom \? below - PEEK_LIFT : below\) \+ window\.scrollY/);
 });
 
 // The page's own script, run against a small made-up page: only what the folding out and its state need.
