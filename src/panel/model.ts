@@ -1,4 +1,5 @@
 import { Plan, Status } from "../wb/status";
+import { argsOf } from "./commands";
 
 /**
  * What the side panel shows (#1), as plain data worked out from the lines of `wb status --format json`. It decides
@@ -32,6 +33,35 @@ export interface Row {
   since: number | null;
   /** The stage letter, then why the person must move, as `wb status -s` has them; `**` where not read. */
   badge: string;
+  /** Line 2 of the row: what the plan waits for, in plain words (#61). */
+  says: string;
+  /** The stage as `wb` names it, for line 3; null where `wb` gives none. */
+  stage: string | null;
+  /** The icon of the state, on the left of the row, in place of the badge of letters (#61). */
+  icon: Icon;
+  /** The one colour of the row, on its icon: what needs the person, or what is not read; null for none. */
+  tone: "needs" | "unread" | null;
+  /** The hover card of the row (#61). */
+  card: Card;
+}
+
+export type Icon = "question" | "accept" | "person" | "look" | "running" | "next" | "waits" | "unread" | "other";
+
+/** What the hover card of a row shows: only what `wb status --format json` gives. */
+export interface Card {
+  /** The letters of `wb status -s`. */
+  letters: string;
+  branch: string | null;
+  unpushed: number;
+  jobs: { name: string | null; hash: string }[];
+  /** Each role with its last round, in the order the roles first came: "tester 1 · coder 2"; null where none ran. */
+  rounds: string | null;
+  /** The last round: its role and round, its model where `wb` gives one, its time; null where none ran. */
+  last: string | null;
+  /** What the plan waits for, as line 2 says it, whole. */
+  waits: string;
+  /** The command the row's action types, as it would be typed; null where the row has no action. */
+  next: string | null;
 }
 
 export interface Group {
@@ -123,6 +153,34 @@ function badgeOf(plan: Plan): string {
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
+/** Each role with its last round, in the order the roles first came. */
+function roundsOf(plan: Plan): string | null {
+  const last = new Map<string, number>();
+  for (const r of plan.rounds ?? []) {
+    last.set(r.role, Math.max(r.round, last.get(r.role) ?? 0));
+  }
+  return last.size === 0 ? null : [...last].map(([role, round]) => `${role} ${round}`).join(" · ");
+}
+
+const two = (n: number): string => String(n).padStart(2, "0");
+
+/** A time of `wb` on the person's clock, as "11-27 10:37"; `wb`'s own text where it is not a time. */
+function shortTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) {
+    return iso;
+  }
+  return `${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
+function lastOf(plan: Plan): string | null {
+  const r = plan.rounds?.[plan.rounds.length - 1];
+  if (!r) {
+    return null;
+  }
+  return [`${r.role} round ${r.round}`, r.model, shortTime(r.time)].filter((x) => x).join(" · ");
+}
+
 function rowOf(plan: Plan, now: number): Row {
   const since = sinceOf(plan);
   const base = {
@@ -137,51 +195,78 @@ function rowOf(plan: Plan, now: number): Row {
     reason: null as string | null,
     action: null as Action | null,
   };
-  const row = (category: Category, text: string, blocks: boolean, more: Partial<Row> = {}): Row => ({
-    ...base,
-    category,
-    chip: { text, blocks },
-    ...more,
-  });
+  const row = (
+    category: Category,
+    text: string,
+    blocks: boolean,
+    says: string,
+    icon: Icon,
+    more: Partial<Row> = {},
+  ): Row => {
+    const action = more.action ?? null;
+    const card: Card = {
+      letters: base.badge,
+      branch: plan.branch,
+      unpushed: plan.unpushed ?? 0,
+      jobs: (plan.jobs ?? []).map((j) => ({ name: j.name, hash: j.hash })),
+      rounds: roundsOf(plan),
+      last: lastOf(plan),
+      waits: says,
+      next: action ? ["wb", ...argsOf(plan.number, action)].join(" ") : null,
+    };
+    const tone = category === "needs_you" ? "needs" : category === "not_read" ? "unread" : null;
+    return { ...base, category, chip: { text, blocks }, says, stage: plan.stage ?? null, icon, tone, card, ...more };
+  };
 
   if (plan.not_read !== null && plan.not_read !== undefined) {
-    return row("not_read", "Not read", false, { detail: plan.not_read, waited: null, waitSeconds: null });
+    return row("not_read", "Not read", false, `Not read: ${plan.not_read}`, "unread", {
+      detail: plan.not_read,
+      waited: null,
+      waitSeconds: null,
+    });
   }
   const questions = plan.questions ?? [];
   if (plan.person_move === "question") {
-    return row("needs_you", `Answer ${plural(questions.length, "question", "questions")}`, true, {
+    const count = plural(questions.length, "question", "questions");
+    return row("needs_you", `Answer ${count}`, true, `Needs you: answer ${count}`, "question", {
       reason: "answer",
       action: { kind: "answer" },
     });
   }
   if (plan.person_move === "accept") {
-    return row("needs_you", "Accept the plan", true, { reason: "accept", action: { kind: "accept" } });
+    return row("needs_you", "Accept the plan", true, "Needs you: accept the plan", "accept", {
+      reason: "accept",
+      action: { kind: "accept" },
+    });
   }
   if (plan.person_move === "needs_person") {
     const n = plan.needs_person;
-    return row("needs_you", n ? `Needs you: ${n.role}${n.round === null ? "" : ` round ${n.round}`}` : "Needs you", true, { reason: "needs you" });
+    const chip = n ? `Needs you: ${n.role}${n.round === null ? "" : ` round ${n.round}`}` : "Needs you";
+    const says = n ? `Needs you: ${n.role}${n.round === null ? "" : `, round ${n.round}`}` : "Needs you";
+    return row("needs_you", chip, true, says, "person", { reason: "needs you" });
   }
   const running = plan.running ?? [];
   if (running.length > 0) {
     const r = running[0];
-    return row("running", `${r.role} round ${r.round} running`, false);
+    return row("running", `${r.role} round ${r.round} running`, false, `Running: ${r.role}, round ${r.round}`, "running");
   }
   if (plan.move === "agent") {
     if (!plan.waits_for) {
-      return row("other", "Agents' move", false);
+      return row("other", "Agents' move", false, "Agents' move", "other");
     }
     const role = plan.waits_for.role;
-    return row("not_started", `Next: ${role}`, false, { action: { kind: "start", role } });
+    return row("not_started", `Next: ${role}`, false, `Next: ${role}, not started`, "next", { action: { kind: "start", role } });
   }
   if (plan.person_move === "waits" && plan.waits_for) {
     const { reason, name } = plan.waits_for;
-    return row("other", `Waits for ${[reason, name].filter((x) => x).join(" ")}`, false);
+    const waits = `Waits for ${[reason, name].filter((x) => x).join(" ")}`;
+    return row("other", waits, false, waits, "waits");
   }
   // A plan to look at is the person's move: counted in Needs you, though it blocks nothing (#46).
   if (plan.person_move === "look") {
-    return row("needs_you", "Look at it", false, { reason: "look at it" });
+    return row("needs_you", "Look at it", false, "Needs you: look at it", "look", { reason: "look at it" });
   }
-  return row("other", "Look at it", false);
+  return row("other", "Look at it", false, "Look at it", "other");
 }
 
 const GROUPS: { key: GroupKey; title: string }[] = [

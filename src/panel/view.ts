@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import { Throttle } from "../wb/throttle";
 import { Terminals } from "../wb/terminals";
 import { Where, WbRefusal } from "../wb/run";
-import { typeAction } from "./commands";
+import { typeAction, typeStatus } from "./commands";
 import { makeNonce, panelHtml } from "./html";
 import { Loaded, loadPanel, statusBarOf } from "./load";
 import { filterRows, shouldNotify } from "./model";
@@ -133,6 +133,25 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
       typeAction(this.terminals, this.where(), row.number, row.action);
     } catch (err) {
       this.say(err instanceof WbRefusal || err instanceof Error ? err : new Error(String(err)));
+    }
+  }
+
+  /**
+   * Open wb status for this job in a Terminal (#61). The webview names the job; the job typed is the row's of the last
+   * reading, never the webview's word.
+   */
+  jobStatus(job: unknown): void {
+    if (this.loaded?.state !== "shown" || typeof job !== "string") {
+      return;
+    }
+    const row = this.loaded.panel.groups.flatMap((g) => g.rows).find((r) => r.number === job);
+    if (!row) {
+      return;
+    }
+    try {
+      typeStatus(this.terminals, this.where(), row.number);
+    } catch (err) {
+      this.say(err);
     }
   }
 
