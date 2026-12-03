@@ -152,7 +152,14 @@ table.t2 td{padding:11px 18px;border-top:1px solid #2d2d2d;color:#e6e6e6;vertica
 .xr.sel .chev{color:#e6e6e6}
 .fold{flex-basis:100%;margin:8px 4px 2px -8px;background:#202020;border:1px solid #3c3c3c;border-radius:4px;color:#cccccc;font-size:12.5px;line-height:19px}
 .fold.over{position:absolute;top:calc(100% - 4px);left:10px;right:14px;margin:0;box-shadow:0 4px 14px rgba(0,0,0,.5);z-index:5}
+/* #67, 2026-12-03: hover and open share one text column, from the name to the row's padding; the hover's box has its left edge where the guide line is when open, and its text as high. */
+.fold.over{top:calc(100% - 3px);left:35px;right:4px;padding:0 5px 0 30px}
 .fold .hs{padding:6px 10px;border-top:1px solid #2f2f2f}
+/* #67: more room above and below the lines between the parts, the same in hover and open. */
+.fold .hs{padding:8px 0}
+.fold .hs:first-child{padding-top:4px}
+.fold .p,.fold a{white-space:nowrap}
+.fold .k{width:84px}
 .fold .hs:first-child{border-top:0}
 .fold div>div{display:flex}
 .fold .k{color:#9d9d9d;flex:none;width:92px}
@@ -172,7 +179,7 @@ table.t2 td{padding:11px 18px;border-top:1px solid #2d2d2d;color:#e6e6e6;vertica
 .xr.unread .fold:not(.over){--tone:#f08a8a}
 /* After 8f7e7db: the foot goes; the guide line ends, a dash last, at a thin line across the fold-out's foot, 1 px, in the quiet colour of the lines between its parts: one large "L" that closes the block. */
 .fold:not(.over)::after{content:"";position:absolute;left:-31px;right:0;bottom:0;height:1px;background:#313131}
-.fold:not(.over) .hs{padding:5px 0;border-top-color:#313131}
+.fold:not(.over) .hs{border-top-color:#313131}
 .xr.sel .fold:not(.over){color:#ffffff}
 .xr.sel .fold:not(.over) .k,.xr.sel .fold:not(.over) .note{color:#ffffff;opacity:.75}
 .xr.sel .fold:not(.over) code{background:transparent;color:inherit}

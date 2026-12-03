@@ -65,15 +65,18 @@ NOTREAD=[("31-flash-wear","notread","Not read: refs/watchbill/plans/31-flash-wea
 # `wb status -s` (`stage`, `person_move`), the `stage` and `rounds[]` by role, `branch` and `unpushed`, `jobs[]` (name, hash),
 # the last of `rounds[]` (role, round, model, time), and the command the row's action types, as a link to a terminal.
 FOLD={
- "42-debounce":("BQ","built, waits for your answer",("built","planner 1, tester 1, coder 2, reviewer 1"),"issue-42-debounce","debounce <code>3f9a1c2b7e01</code>","reviewer round 1 &middot; claude-opus-5-5<br>11-27 11:02","wb answer 42-debounce --show"),
- "44-can-timeout":("PP","planned, waits for your acceptance",("planned","planner 1"),"issue-44-can-timeout","can-timeout <code>a41f3c07be92</code>","planner round 1 &middot; claude-opus-5-5<br>11-27 10:37","wb accept 44-can-timeout"),
+ "42-debounce":("BQ","built, waits for your answer",("built","planner 1, tester 1, coder 2, reviewer 1"),"issue-42-debounce","debounce <code>3f9a1c2b7e01</code>",("reviewer round 1","claude-opus-5-5","11-27 11:02"),"wb answer 42-debounce --show"),
+ "44-can-timeout":("PP","planned, waits for your acceptance",("planned","planner 1"),"issue-44-can-timeout","can-timeout <code>a41f3c07be92</code>",("planner round 1","claude-opus-5-5","11-27 10:37"),"wb accept 44-can-timeout"),
 }
+# A value of parts breaks only between its parts, each a unit that does not break, the dot held to the part before it (#67).
+def parts(*ps):
+    return ' '.join(f'<span class="p">{x}{"&nbsp;&middot;" if i<len(ps)-1 else ""}</span>' for i,x in enumerate(ps))
 def fold(name,over=False):
     l,why,stg,br,jobs,last,cmd=FOLD[name]
     kv=lambda k,v:f'<div><span class="k">{k}</span><span class="v">{v}</span></div>'
     return (f'<div class="fold{" over" if over else ""}"><div class="hs"><code>{l}</code> <span class="note">&nbsp;{why}</span></div>'
-            f'<div class="hs">{kv("Stage",stg[0])}{kv("Rounds",stg[1])}{kv("Branch","&#9095; "+br+" &middot; 0 not pushed")}{kv("Jobs",jobs)}</div>'
-            f'<div class="hs">{kv("Last session",last)}{kv("Next",f"<a>{cmd}</a>")}</div></div>')
+            f'<div class="hs">{kv("Stage",stg[0])}{kv("Rounds",stg[1])}{kv("Branch",parts("&#9095; "+br,"0 not pushed"))}{kv("Jobs",jobs)}</div>'
+            f'<div class="hs">{kv("Last session",parts(*last))}{kv("Next",f"<a>{cmd}</a>")}</div></div>')
 def rows(lst,sel=None,hov=None,gear=None,open_=()):
     out=''
     for n,i,l2,a,s,b,act in lst:
