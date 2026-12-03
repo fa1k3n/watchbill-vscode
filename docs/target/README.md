@@ -35,12 +35,14 @@ Every element of every picture, where it comes from in `wb`, the issue that buil
 
 | Picture | Element | From | Issue | State |
 |---|---|---|---|---|
-| all | Sidebar groups: Your move, Agents' move, Not read, with counts | `wb status --format json`: whose move | fa1k3n/watchbill#378 | agreed |
+| all | Sidebar groups: Jobs not planned, Your move, Agents' move, Not read. Each header as the Extensions view's: the name, and a round badge with the count; a line between groups. Jobs not planned folded where a job's page is open (`main`, `trust`) | `wb status --format json`: whose move | fa1k3n/watchbill#378, #61 | provisional (#61) |
 | all | Chips: Needs you, Running, Not started, Not read | `wb status --format json`: whose move, session | fa1k3n/watchbill#378 | agreed |
 | all | Chip: Waiting for a resource | the queue of a local resource | fa1k3n/watchbill#391 | provisional |
 | all | Filter box, as the Extensions view's search box: "Filter jobs by name, branch or what they wait for", a clear icon, a funnel whose menu filters by the strip's kinds; What's blocking? button | the extension alone: a filter of what `wb` printed | #52 | agreed (2026-12-03) |
-| all | A job's row: badge of stage, title, what it waits for, for how long | `wb status --format json` | fa1k3n/watchbill#378 | agreed |
-| all | A running round's meter (34m/50m) | the estimate of a session | fa1k3n/watchbill#360 | agreed |
+| all | A job's row, as a row of the Extensions view, in three calm lines. Line 1: the plan's name in bold (its first job's name where it is named by its hash), and on the right, quiet, a clock and how long it has waited or run. Line 2: what it waits for, in plain words: "Needs you: answer 1 question", "Needs you: accept the plan", "Running: coder, round 1", "Next: fixer, not started", "Not read:" and `wb`'s words, cut with an ellipsis. Line 3, quiet: the stage and the branch; on the right the person's action where there is one (Answer…, Accept) and the gear. On the left an icon for the state, in place of the badge of letters; colour only on the icon of what needs the person (amber) or is not read (red) | `wb status --format json`: `number`, `jobs[].name`; `running[].since`, else the last of `rounds[].time`; `person_move`, `questions`, `running[]`, `waits_for`, `not_read`; `stage`, `branch` | fa1k3n/watchbill#378, #61 | provisional (#61) |
+| all | A running round's meter (34m/50m) | the estimate of a session | fa1k3n/watchbill#360 | provisional (#61): it leaves the row, which says how long the round has run on line 1; it stays on the page of `calm` |
+| all | The hover card of a row: its name and the letters of `wb status -s`; branch and commits not pushed; its jobs, with their hashes; its rounds by role; its last session (role, round, model, time); what it waits for; the command of the next step. Drawn open in `trust` | `wb status --format json`: `number`, `stage`, `person_move`, `branch`, `unpushed`, `jobs[]`, `rounds[]`, `waits_for`; the command is the one the row's action types | #61 | provisional (#61) |
+| all | The gear of a row, as the Extensions view's: its menu holds the row's actions, now "Open wb status for this job in a Terminal" (a terminal of its own, since the person asks for one); later pieces add theirs (Answer…, Start…). Drawn open in `calm` | `wb status <plan>` typed in a terminal | #61 | provisional (#61) |
 | all | Status bar: who needs you, sessions running, pinned revision | `wb status --format json`; `wb check --format json` | fa1k3n/watchbill#378, fa1k3n/watchbill#379 | agreed |
 | all | While `wb` is read: VS Code's progress bar across the top of the panel, and the status bar item spinning | the extension alone: it runs `wb` | #48 | agreed |
 | all | The view's "…" (More Actions) menu: Open wb status in a Terminal, Show wb Version; Collapse All, Expand All. Later pieces add theirs (`wb doctor`, the settings, #3) | `wb status` typed in a terminal; `wb --version`, its answer in an information notification (#56); the extension alone | #54, #56 | agreed |
@@ -131,7 +133,7 @@ The extension starts in any git repository, and where `.watchbill` is. Its view 
 
 ## How the pictures are made
 
-These pictures are drawn as HTML in [`src/`](src/): `send.png`, `jobs.png`, `plan.png`, `main.png`, `trust.png`, `settings-checks.png`, `settings-runners.png` and `settings-trust.png`. `kit.css` holds the look, and `build.py` writes each screen from one sidebar (or one settings shell), so the screens agree. To change one, edit `build.py`, run it, and take each page at 1440 × 900:
+These pictures are drawn as HTML in [`src/`](src/): `send.png`, `jobs.png`, `plan.png`, `main.png`, `trust.png`, `calm.png` (since #61), `settings-checks.png`, `settings-runners.png` and `settings-trust.png`. `kit.css` holds the look, and `build.py` writes each screen from one sidebar (or one settings shell), so the screens agree. To change one, edit `build.py`, run it, and take each page at 1440 × 900:
 
 ```sh
 cd docs/target/src && python3 build.py
@@ -140,7 +142,9 @@ google-chrome --headless=new --hide-scrollbars --window-size=1440,900 --screensh
 
 Any Chromium will do. One way is the one Playwright installs, `~/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome`, with the same flags. Never pass `--no-sandbox`.
 
-The other pictures of 2026-11-28 (`answer.png`, `start.png`, `blocking.png`, `resources.png`, `calm.png`) have no source yet. Each is drawn this way when it is next changed.
+The other pictures of 2026-11-28 (`answer.png`, `start.png`, `blocking.png`, `resources.png`) have no source yet. Each is drawn this way when it is next changed. Until then their sidebar is laid over from `build.py`, so that every picture shows the same rows (#61): take `side-42.html` and `side-36.html` as the other pages, into `src/`, and run `python3 paste.py` (it needs Pillow).
+
+The owner's screenshot of VS Code's Extensions view, the reference for the rows (#61), is [`reference/extensions-list.png`](reference/extensions-list.png).
 
 ## Decisions
 
@@ -165,3 +169,4 @@ The other pictures of 2026-11-28 (`answer.png`, `start.png`, `blocking.png`, `re
 - 2026-12-03: Start a role runs as a VS Code Task, each session in a terminal of its own (the owner, #58).
 - 2026-12-03: the extension starts in any git repository, and its view is hidden where there is none (the owner, #58).
 - 2026-12-03: a repository not set up shows a view of its own with VS Code's welcome content and an Initialise wb button; the other states with no list of jobs go there later (the owner, #58).
+- 2026-12-03, proposed, awaiting the owner: a job's row is drawn as a row of VS Code's Extensions view (the owner asked for it, #61, after the screenshot in `reference/`). Three calm lines, an icon in place of the badge of letters, colour only on the icon of what needs the person, a round count badge on each group header, a hover card and a gear. The letters of `wb status -s` stay in the hover card and for screen readers. What `wb status --format json` does not hold is left off the row: the wait for a resource (the row of `51-can-log` says what `wb status` says, Next: coder), the conflicts of a plan, and the meter of a running round, whose estimate is fa1k3n/watchbill#360. The rows use the plans' names (2026-12-01), as `42-debounce`, with the branch `issue-<plan>`.
