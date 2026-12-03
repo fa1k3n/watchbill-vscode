@@ -80,9 +80,12 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .out.peek[hidden] { display: none; }
   .out.peek dl { border-top: 1px solid var(--vscode-editorHoverWidget-border); }
   .out.inplace { box-sizing: border-box; position: relative; flex-basis: calc(100% - 42px); margin-left: 42px; margin-top: 2px; background: none; border: 0; border-radius: 0; box-shadow: none; color: inherit; }
-  .out.inplace::before { content: ""; position: absolute; left: -26px; top: 0; bottom: 0; border-left: 1px solid var(--vscode-tree-indentGuidesStroke, rgba(128, 128, 128, .4)); }
+  .out.inplace::before { content: ""; position: absolute; left: -27px; top: 0; bottom: 5px; width: 2px; background-image: linear-gradient(to bottom, currentColor 50%, transparent 50%); background-size: 2px 6px; background-position: left top; }
+  .out.inplace::after { content: ""; position: absolute; left: -27px; bottom: 0; box-sizing: border-box; width: 6px; height: 5px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; }
+  .row.open:has(> .state.needs) .out.inplace::before, .row.open:has(> .state.needs) .out.inplace::after { color: var(--vscode-editorWarning-foreground); }
+  .row.open:has(> .state.unread) .out.inplace::before, .row.open:has(> .state.unread) .out.inplace::after { color: var(--vscode-errorForeground); }
   .row.open .state { position: relative; }
-  .row.open .state::after { content: ""; position: absolute; left: 50%; top: calc(50% + 14px); bottom: -2px; border-left: 1px solid var(--vscode-tree-indentGuidesStroke, rgba(128, 128, 128, .4)); }
+  .row.open .state::after { content: ""; position: absolute; left: calc(50% - 1px); top: calc(50% + 14px); bottom: -2px; width: 2px; background-image: linear-gradient(to bottom, currentColor 50%, transparent 50%); background-size: 2px 6px; background-position: left bottom; }
   .out.inplace .head { padding: 4px 0; }
   .out.inplace dl { padding: 6px 0; border-top: 1px solid var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35))); }
   .row.selected .out.inplace { color: var(--vscode-list-inactiveSelectionForeground, var(--vscode-foreground)); }
@@ -304,6 +307,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
   // it in, as VS Code's trees (#61).
   list.onkeydown = (e) => {
     if (e.target !== list) return;
+    // Escape clears the selection, as VS Code's lists do; the arrows then start again from the first row.
+    if (e.key === "Escape" && selected !== null) { e.preventDefault(); clearSelection(); return; }
     if ((e.key === "ArrowRight" || e.key === "Enter") && selected !== null) {
       e.preventDefault();
       if (!open.has(selected)) { open.add(selected); keepState(); render(); }
@@ -326,6 +331,10 @@ export function panelHtml(nonce: string, cspSource: string): string {
     if (now) now.scrollIntoView({ block: "nearest" });
   };
   root.append(top, search, list, peek);
+  // A click on the empty area, not on a row, a group header or a control, clears the selection, as the Explorer does.
+  // The selection is never kept in the webview's state, so nothing of it survives a clear.
+  function clearSelection() { if (selected === null) return; selected = null; render(); }
+  document.addEventListener("click", (e) => { if (!e.target.closest(".row, .fold, .out, .search, button, input, a")) clearSelection(); });
 
   function render() {
     hidePeek();

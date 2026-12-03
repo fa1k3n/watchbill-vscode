@@ -59,8 +59,15 @@ test("colour is on the icon alone: amber for what needs the person, red for what
   const coloured = allRules()
     .filter(([, body]) => /editorWarning-foreground|errorForeground/.test(body))
     .map(([selector]) => selector.trim());
-  // The `**` of the fold-out is not on the row; the strip of pills has gone to the status bar (#61).
-  assert.deepEqual(coloured.sort(), [".badge.bad", ".state.needs", ".state.unread"]);
+  // The `**` of the fold-out is not on the row; the strip of pills has gone to the status bar (#61). The guide line of a
+  // row folded out takes its icon's colour (the owner, 2026-12-03, after the build at 37c9dc7).
+  assert.deepEqual(coloured.sort(), [
+    ".badge.bad",
+    ".row.open:has(> .state.needs) .out.inplace::before, .row.open:has(> .state.needs) .out.inplace::after",
+    ".row.open:has(> .state.unread) .out.inplace::before, .row.open:has(> .state.unread) .out.inplace::after",
+    ".state.needs",
+    ".state.unread",
+  ]);
 });
 
 test("a group's header has its count in a round badge, on the right", () => {
