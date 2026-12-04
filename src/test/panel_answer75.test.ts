@@ -9,7 +9,7 @@ import { parseStatus } from "../wb/status";
 import { planOf, together } from "./golden";
 
 // #75: a row whose action is to answer shows VS Code's reply codicon by its gear, and no pill; the gear's menu holds
-// Answer… on that row alone, and both do what the pill did. Start and Accept keep their pills.
+// Answer… on that row alone, and both do what the pill did. The owner widened it the same day: Start <role> shows play and Accept shows check, in the same place and way; no row keeps a pill.
 
 const html = panelHtml("n", "x:");
 const root = join(__dirname, "..", "..");
@@ -126,82 +126,89 @@ function page(saved: unknown = { folded: [], open: [] }) {
 }
 
 const panelOf = (names: string[]): Panel => buildPanel(parseStatus(together(names.map(planOf))), 0);
-const rowNode = (r: Node, number: string): Node => all(r).find((n) => has(n, "row") && n.dataset.number === number)!;
 const shown = (names: string[]) => {
   const p = page();
   p.post({ state: "shown", panel: panelOf(names), watch: [], readAt: 1 });
   return p;
 };
+// One row of each kind of action, from the golden files of wb.
+const KINDS = [
+  { kind: "answer", file: "waiting_on_a_person", icon: "reply", name: /^Answer \d+ questions?$/ },
+  { kind: "start", file: "waits", icon: "play", name: /^Start \w+$/ },
+  { kind: "accept", file: "plan_to_accept", icon: "check", name: /^Accept$/ },
+];
+const rowOfKind = (p: ReturnType<typeof shown>, icon: string): Node =>
+  all(p.root).find((n) => has(n, "row") && all(n).some((c) => has(c, icon)))!;
 
-test("an answer row has the reply button, named as the action in words, and no pill", () => {
-  const p = shown(["waiting_on_a_person"]);
-  const row = all(p.root).find((n) => has(n, "row") && has(n, "gear") === false && all(n).some((c) => has(c, "reply")))!;
-  assert.ok(row, "the row has a reply button");
-  const reply = all(row).find((n) => has(n, "reply"))!;
-  assert.equal(reply.tag, "button");
-  const name = all(row).find((n) => has(n, "title"))!.text;
-  assert.match(name, /^Answer \d+ questions?$/);
-  assert.equal(reply.title, name);
-  assert.equal(reply.attrs["aria-label"], name);
-  assert.equal(all(row).find((n) => has(n, "act")), undefined, "no pill");
-  const svg = all(reply).find((n) => n.tag === "svg");
-  assert.ok(svg, "the icon is drawn");
-});
+for (const k of KINDS) {
+  test(`a ${k.kind} row has the ${k.icon} button, named as the action in words, and no pill`, () => {
+    const p = shown([k.file]);
+    const row = rowOfKind(p, k.icon);
+    assert.ok(row, `the row has a ${k.icon} button`);
+    const button = all(row).find((n) => has(n, k.icon))!;
+    assert.equal(button.tag, "button");
+    assert.match(button.title as string, k.name);
+    assert.equal(button.attrs["aria-label"], button.title);
+    assert.equal(all(row).find((n) => has(n, "act")), undefined, "no pill");
+    assert.ok(all(button).find((n) => n.tag === "svg"), "the icon is drawn");
+  });
 
-test("the reply button is just left of the gear, and a click does what the pill did", () => {
-  const p = shown(["waiting_on_a_person"]);
-  const row = all(p.root).find((n) => has(n, "row"))!;
-  const line3 = all(row).find((n) => has(n, "line3"))!;
-  const kids = line3.children.map((c) => c.className.split(" ")[0]);
-  assert.deepEqual(kids.slice(-2), ["reply", "gear"]);
-  const reply = line3.children.find((c) => has(c, "reply"))!;
-  let stopped = false;
-  (reply.onclick as (e: unknown) => void)({ stopPropagation: () => { stopped = true; } });
-  assert.ok(stopped);
-  assert.deepEqual(p.posted.filter((m) => (m as { type: string }).type === "act"), [{ type: "act", number: row.dataset.number }]);
-});
+  test(`the ${k.icon} button is just left of the gear, and a click does what the pill did`, () => {
+    const p = shown([k.file]);
+    const row = rowOfKind(p, k.icon);
+    const line3 = all(row).find((n) => has(n, "line3"))!;
+    assert.deepEqual(line3.children.map((c) => c.className.split(" ")[0]).slice(-2), [k.icon, "gear"]);
+    const button = line3.children.find((c) => has(c, k.icon))!;
+    let stopped = false;
+    (button.onclick as (e: unknown) => void)({ stopPropagation: () => { stopped = true; } });
+    assert.ok(stopped);
+    assert.deepEqual(p.posted.filter((m) => (m as { type: string }).type === "act"), [{ type: "act", number: row.dataset.number }]);
+  });
 
-test("the reply button is drawn as the gear: 20 by 20, the icon 16, always shown", () => {
+  test(`the ${k.kind} row says so in its context, and no other kind of row does`, () => {
+    const p = shown(KINDS.map((x) => x.file));
+    for (const other of KINDS) {
+      const row = rowOfKind(p, other.icon);
+      const context = JSON.parse(row.dataset.vscodeContext);
+      assert.equal(context.webviewSection, "job");
+      assert.equal(context.job, row.dataset.number);
+      assert.equal(context.action, other.kind);
+    }
+  });
+
+  test(`the gear's menu holds the ${k.kind} item on a ${k.kind} row alone, and not in the palette`, () => {
+    const command = pkg.contributes.commands.find((c: { command: string }) => c.command === `watchbill.${k.kind}`);
+    assert.ok(command, "the command is there");
+    assert.match(command.title, k.kind === "answer" ? /^Answer…$/ : k.kind === "start" ? /^Start/ : /^Accept$/);
+    const menu = pkg.contributes.menus["webview/context"].find((m: { command: string }) => m.command === `watchbill.${k.kind}`);
+    assert.equal(menu?.when, `webviewId == 'watchbill.panel' && webviewSection == 'job' && action == '${k.kind}'`);
+    const palette = pkg.contributes.menus.commandPalette.find((m: { command: string }) => m.command === `watchbill.${k.kind}`);
+    assert.equal(palette?.when, "false");
+  });
+
+  test(`the ${k.kind} command takes the job from the row's context and acts as the icon does, on a ${k.kind} row only`, () => {
+    const ext = readFileSync(join(root, "src", "extension.ts"), "utf8");
+    assert.ok(ext.includes(`registerCommand("watchbill.${k.kind}", (context?: { job?: unknown }) => panel.${k.kind}(context?.job))`));
+    const view = readFileSync(join(root, "src", "panel", "view.ts"), "utf8");
+    const body = new RegExp(`\\n  ${k.kind}\\(job: unknown\\): void \\{([\\s\\S]*?)\\n  \\}`).exec(view)?.[1] ?? "";
+    assert.match(body, /this\.loaded/);
+    assert.ok(body.includes(`action?.kind === "${k.kind}"`));
+    assert.match(body, /this\.act\(row\.number\)/);
+    assert.doesNotMatch(body, /await|settled|whenFresh/);
+  });
+}
+
+test("the action buttons are drawn as the gear: 20 by 20, the icon 16, always shown, with the codicon paths and licence", () => {
   const rules = [...html.matchAll(/\n {2}([^\n{@]+?) \{([^}]*)\}/g)].map((m) => [m[1], m[2]]);
-  const gear = rules.find(([s]) => s.split(",").map((x) => x.trim()).includes(".reply"));
-  assert.ok(gear, "a rule names .reply");
-  assert.match(gear[1], /width: 20px; height: 20px/);
-  assert.match(gear[1], /color: var\(--vscode-descriptionForeground\)/);
-  assert.doesNotMatch(gear[1], /opacity|display: none|visibility/);
-  assert.ok(rules.some(([s, b]) => /\.reply svg/.test(s) && /width: 16px; height: 16px/.test(b)));
-  assert.match(html, /const REPLY = "M6\.35355 3\.64645/);
-  assert.match(html, /microsoft\/vscode-codicons[^\n]*reply[^\n]*CC BY 4\.0/);
-});
-
-test("an Accept row keeps its pill and has no reply button; only an answer row says answer in its context", () => {
-  const p = shown(["plan_to_accept", "waiting_on_a_person"]);
-  const accept = rowNode(p.root, "184");
-  assert.equal(all(accept).find((n) => has(n, "reply")), undefined);
-  assert.equal(all(accept).find((n) => has(n, "act"))!.text, "Accept");
-  assert.equal(JSON.parse(accept.dataset.vscodeContext).answer, undefined);
-  const answer = all(p.root).find((n) => has(n, "row") && all(n).some((c) => has(c, "reply")))!;
-  const context = JSON.parse(answer.dataset.vscodeContext);
-  assert.equal(context.answer, true);
-  assert.equal(context.webviewSection, "job");
-  assert.equal(context.job, answer.dataset.number);
-});
-
-test("the gear's menu holds Answer… on an answer row alone, and not in the palette", () => {
-  const command = pkg.contributes.commands.find((c: { command: string }) => c.command === "watchbill.answer");
-  assert.equal(command?.title, "Answer…");
-  const menu = pkg.contributes.menus["webview/context"].find((m: { command: string }) => m.command === "watchbill.answer");
-  assert.equal(menu?.when, "webviewId == 'watchbill.panel' && webviewSection == 'job' && answer");
-  const palette = pkg.contributes.menus.commandPalette.find((m: { command: string }) => m.command === "watchbill.answer");
-  assert.equal(palette?.when, "false");
-});
-
-test("the command takes the job from the row's context and acts as the icon does, on an answer row only", () => {
-  const ext = readFileSync(join(root, "src", "extension.ts"), "utf8");
-  assert.match(ext, /registerCommand\("watchbill\.answer", \(context\?: \{ job\?: unknown \}\) => panel\.answer\(context\?\.job\)\)/);
-  const view = readFileSync(join(root, "src", "panel", "view.ts"), "utf8");
-  const body = /\n  answer\(job: unknown\): void \{([\s\S]*?)\n  \}/.exec(view)?.[1] ?? "";
-  assert.match(body, /this\.loaded/);
-  assert.match(body, /action\?\.kind === "answer"/);
-  assert.match(body, /this\.act\(row\.number\)/);
-  assert.doesNotMatch(body, /await|settled|whenFresh/);
+  for (const icon of ["reply", "play", "check"]) {
+    const rule = rules.find(([s]) => s.split(",").map((x) => x.trim()).includes(`.${icon}`));
+    assert.ok(rule, `a rule names .${icon}`);
+    assert.match(rule[1], /width: 20px; height: 20px/);
+    assert.match(rule[1], /color: var\(--vscode-descriptionForeground\)/);
+    assert.doesNotMatch(rule[1], /opacity|display: none|visibility/);
+    assert.ok(rules.some(([s, b]) => s.includes(`.${icon} svg`) && /width: 16px; height: 16px/.test(b)));
+    assert.match(html, new RegExp(`const ${icon.toUpperCase()} = "M`));
+    assert.match(html, new RegExp(`microsoft/vscode-codicons[^\\n]*${icon}[^\\n]*CC BY 4\\.0`));
+  }
+  assert.doesNotMatch(html, /\.act \{/, "no pill is left in the style");
 });

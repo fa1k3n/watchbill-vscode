@@ -90,11 +90,10 @@ test("the gear opens VS Code's own menu of the row: the row names its job in dat
   assert.match(html, /new MouseEvent\("contextmenu", \{ bubbles: true/);
 });
 
-test("the person's action is a pill on line 3: Answer… and Accept; Start is no pill of the row", () => {
-  assert.match(html, /"Answer…"/);
-  assert.match(html, /"Accept"/);
+test("the person's action is an icon by the gear on line 3 (#75): a click posts act; Start and Accept are shown too", () => {
   assert.doesNotMatch(html, /"Start " \+ r\.action\.role/);
-  assert.match(html, /r\.action && r\.action\.kind !== "start"/);
+  assert.doesNotMatch(html, /"Accept"\)/);
+  assert.doesNotMatch(html, /r\.action\.kind !== "start"/);
   assert.match(html, /vscode\.postMessage\(\{ type: "act", number: r\.number \}\)/);
 });
 
