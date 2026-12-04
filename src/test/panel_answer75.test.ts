@@ -134,7 +134,7 @@ const shown = (names: string[]) => {
 // One row of each kind of action, from the golden files of wb.
 const KINDS = [
   { kind: "answer", file: "waiting_on_a_person", icon: "reply", name: /^Answer \d+ questions?$/ },
-  { kind: "start", file: "waits", icon: "play", name: /^Start \w+$/ },
+  { kind: "start", file: "in_the_flow", icon: "play", name: /^Start coder$/ },
   { kind: "accept", file: "plan_to_accept", icon: "check", name: /^Accept$/ },
 ];
 const rowOfKind = (p: ReturnType<typeof shown>, icon: string): Node =>
@@ -162,7 +162,7 @@ for (const k of KINDS) {
     let stopped = false;
     (button.onclick as (e: unknown) => void)({ stopPropagation: () => { stopped = true; } });
     assert.ok(stopped);
-    assert.deepEqual(p.posted.filter((m) => (m as { type: string }).type === "act"), [{ type: "act", number: row.dataset.number }]);
+    assert.equal(JSON.stringify(p.posted.filter((m) => (m as { type: string }).type === "act")), JSON.stringify([{ type: "act", number: row.dataset.number }]));
   });
 
   test(`the ${k.kind} row says so in its context, and no other kind of row does`, () => {

@@ -33,6 +33,10 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("watchbill.refresh", () => panel.refresh()),
     // The gear's menu of a row, and its right click (#61): VS Code gives the row's data-vscode-context.
     vscode.commands.registerCommand("watchbill.jobStatus", (context?: { job?: unknown }) => panel.jobStatus(context?.job)),
+    // The gear's menu of a row holds its action, as the row's icon does (#75).
+    vscode.commands.registerCommand("watchbill.answer", (context?: { job?: unknown }) => panel.answer(context?.job)),
+    vscode.commands.registerCommand("watchbill.start", (context?: { job?: unknown }) => panel.start(context?.job)),
+    vscode.commands.registerCommand("watchbill.accept", (context?: { job?: unknown }) => panel.accept(context?.job)),
     // A count of the status bar filters the panel, as the strip's pill did (#61).
     vscode.commands.registerCommand("watchbill.filter", (kind?: unknown) => panel.filter(kind)),
     vscode.commands.registerCommand("watchbill.collapseAll", () => panel.fold("collapse")),

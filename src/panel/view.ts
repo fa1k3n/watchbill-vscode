@@ -319,6 +319,39 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     }
   }
 
+  /** The gear's menu of a answer row (#75): does what the row's icon does, on a answer row only; the row is the last reading's. */
+  answer(job: unknown): void {
+    if (this.loaded?.state !== "shown" || typeof job !== "string") {
+      return;
+    }
+    const row = this.loaded.panel.groups.flatMap((g) => g.rows).find((r) => r.number === job);
+    if (row?.action?.kind === "answer") {
+      this.act(row.number);
+    }
+  }
+
+  /** The gear's menu of a start row (#75): does what the row's icon does, on a start row only; the row is the last reading's. */
+  start(job: unknown): void {
+    if (this.loaded?.state !== "shown" || typeof job !== "string") {
+      return;
+    }
+    const row = this.loaded.panel.groups.flatMap((g) => g.rows).find((r) => r.number === job);
+    if (row?.action?.kind === "start") {
+      this.act(row.number);
+    }
+  }
+
+  /** The gear's menu of a accept row (#75): does what the row's icon does, on a accept row only; the row is the last reading's. */
+  accept(job: unknown): void {
+    if (this.loaded?.state !== "shown" || typeof job !== "string") {
+      return;
+    }
+    const row = this.loaded.panel.groups.flatMap((g) => g.rows).find((r) => r.number === job);
+    if (row?.action?.kind === "accept") {
+      this.act(row.number);
+    }
+  }
+
   /** Watches the paths that `wb status` names in `watch`, by VS Code's file watcher. */
   private watch(paths: string[]): void {
     const key = paths.join("\n");
