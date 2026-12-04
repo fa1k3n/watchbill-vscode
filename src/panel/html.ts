@@ -19,7 +19,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style nonce="${nonce}">
   html { scrollbar-gutter: stable; }
-  body { padding: 0 8px 12px; font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); }
+  body { padding: 6px 8px 12px; font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); }
   .search { display: flex; align-items: center; gap: 1px; position: relative; margin-bottom: 6px; padding-right: 2px; background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); }
   .search:focus-within { border-color: var(--vscode-focusBorder); }
   .search input { flex: 1; min-width: 0; background: transparent; color: var(--vscode-input-foreground); border: 0; outline: none; padding: 3px 6px; font: inherit; }
@@ -112,7 +112,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .out .next:hover { color: var(--vscode-textLink-activeForeground); text-decoration: underline; }
   .out .next:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
   .line { margin: 12px 0; }
-  .read { margin: 6px 0 4px; font-size: 11px; color: var(--vscode-descriptionForeground); }
+  .top > .line { margin-top: 0; }
+  .read { margin: 0 0 4px; font-size: 11px; color: var(--vscode-descriptionForeground); }
 </style></head>
 <body>
 <div id="root"></div>
@@ -161,7 +162,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
 
   // The filter box is made once and kept, so that it keeps the focus and the caret while the rows are drawn again (#46).
   // It works as the search box of the Extensions view: a clear icon and a filter icon inside it (#52).
-  const top = el("div");
+  // Whatever comes first has the panel's room above it, under VS Code's progress bar, and none of its own (#71).
+  const top = el("div", "top");
   const input = el("input");
   input.placeholder = "Filter jobs by name, branch or what they wait for";
   input.setAttribute("aria-label", "Filter jobs by name, branch or what they wait for");
