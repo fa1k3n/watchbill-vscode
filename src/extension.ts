@@ -42,6 +42,7 @@ export function activate(context: vscode.ExtensionContext): void {
   setCommandLog((line) => output.appendLine(line));
 
   const panel = new PanelView(where, terminals, say, context.workspaceState);
+  panel.log = (line) => output.appendLine(line);
   // Start runs as a VS Code Task and Accept as a process (#79); each command line is in the Output channel (#58).
   panel.runtime = {
     task: (spec) => void vscode.tasks.executeTask(makeTask(vscodeKit, spec)),

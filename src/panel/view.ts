@@ -51,6 +51,9 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   /** True where no folder holds a git repository: the status bar's items are hidden (#81). */
   private hiddenBar: boolean;
 
+  /** Where `wb`'s own words of a refusal go: the Output channel (#87). */
+  log?: (line: string) => void;
+
   constructor(
     private readonly where: () => Where,
     private readonly terminals: Terminals,
@@ -133,7 +136,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     const shownBefore = this.loaded;
     let loaded: Loaded;
     try {
-      loaded = await loadPanel(this.where(), undefined, Date.now() / 1000, (status) => this.partly(status));
+      loaded = await loadPanel(this.where(), undefined, Date.now() / 1000, (status) => this.partly(status), (line) => this.log?.(line));
     } catch (err) {
       this.showing.end(null);
       this.restore(shownBefore);
