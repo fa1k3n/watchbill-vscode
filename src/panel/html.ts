@@ -335,6 +335,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
   let hoverTimer = null, peekNumber = null;
   function hidePeek() { clearTimeout(hoverTimer); hoverTimer = null; peek.hidden = true; }
   function showPeek(r, row) {
+    // A row folded out in place shows no hover: folding it out closes the hover, and a redraw does not bring it back (#73).
+    if (open.has(r.number)) return;
     peekNumber = r.number;
     peek.replaceChildren();
     fillFoldOut(peek, r);
