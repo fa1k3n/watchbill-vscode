@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import { Throttle } from "../wb/throttle";
 import { Terminals } from "../wb/terminals";
 import { Where, WbRefusal } from "../wb/run";
-import { typeAction, typeStatus } from "./commands";
+import { doAction, Runtime, typeStatus } from "./commands";
 import { makeNonce, panelHtml } from "./html";
 import { fromKept, KEY, Showing } from "./last";
 import { Loaded, loadPanel, statusBarOf } from "./load";
@@ -43,6 +43,8 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   private text = "wb";
   private busy = false;
   private readonly reader: Reader;
+  /** How Start (a Task) and Accept (a process) run (#79); set by the extension, which owns VS Code's parts of it. */
+  runtime: Omit<Runtime, "terminals"> | undefined;
   /** Many paths change at once; one reading follows. */
   private readonly throttle = new Throttle(1000, () => void this.refresh());
 
@@ -263,7 +265,8 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   }
 
   /**
-   * Types the action of the row the webview names. What is typed comes from the reading shown, never from the webview.
+   * Runs the action of the row the webview names: Start as a Task, Accept as a process, Answer typed (#79). What runs comes
+   * from the reading shown, never from the webview.
    * It acts at once, also while a read runs, and `wb` refuses what no longer holds (the owner, 2026-12-04, #64).
    */
   private act(number: string): void {
@@ -274,11 +277,13 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     if (!row?.action) {
       return;
     }
-    try {
-      typeAction(this.terminals, this.where(), row.number, row.action);
-    } catch (err) {
-      this.say(err instanceof WbRefusal || err instanceof Error ? err : new Error(String(err)));
+    const runtime = this.runtime;
+    if (!runtime) {
+      return;
     }
+    doAction({ ...runtime, terminals: this.terminals }, this.where(), row.number, row.action).catch((err: unknown) =>
+      this.say(err instanceof WbRefusal || err instanceof Error ? err : new Error(String(err))),
+    );
   }
 
   /**

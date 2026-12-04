@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
-import { checkWhere, Where } from "./wb/run";
+import { checkWhere, reportFailure, setCommandLog, Where } from "./wb/run";
+import { makeTask, TASK_SOURCE } from "./wb/task";
 import { versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
 import { Terminals } from "./wb/terminals";
@@ -21,13 +22,33 @@ export function activate(context: vscode.ExtensionContext): void {
     );
     return { trusted: vscode.workspace.isTrusted, flatpak: isFlatpak(), folder, noRepository: folder === undefined };
   };
-  const terminals = new Terminals(() => vscode.window.createTerminal(terminalOptions(where())));
+  const terminals = new Terminals(
+    () => vscode.window.createTerminal(terminalOptions(where())),
+    (line) => output.appendLine(line),
+  );
+  // Every command line `wb` is run with, reads included, is written to the one Output channel, as the Git extension's (#58).
+  setCommandLog((line) => output.appendLine(line));
 
   const panel = new PanelView(where, terminals, say, context.workspaceState);
+  // Start runs as a VS Code Task and Accept as a process (#79); each command line is in the Output channel (#58).
+  panel.runtime = {
+    task: (spec) => void vscode.tasks.executeTask(makeTask(vscodeKit, spec)),
+    io: {
+      log: (line) => output.appendLine(line),
+      fail: (message) =>
+        void reportFailure(message, {
+          error: (m, ...buttons) => vscode.window.showErrorMessage(m, ...buttons),
+          showOutput: () => output.show(true),
+        }),
+      progress: (task) => Promise.resolve(vscode.window.withProgress({ location: { viewId: VIEW_ID } }, task)),
+      ended: () => void panel.refresh(),
+    },
+  };
   void panel.refresh();
 
   context.subscriptions.push(
     output,
+    { dispose: () => setCommandLog(undefined) },
     panel,
     vscode.window.registerWebviewViewProvider(VIEW_ID, panel),
     vscode.commands.registerCommand("watchbill.refresh", () => panel.refresh()),
@@ -45,6 +66,12 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.onDidEndTerminalShellExecution((e) => {
       // Only a command the extension typed: each other command of the person is seen by the file watcher.
       if (terminals.ended(e.terminal)) {
+        void panel.refresh();
+      }
+    }),
+    // A Task of Start ended: what it did shows at once (#79).
+    vscode.tasks.onDidEndTaskProcess((e) => {
+      if (e.execution.task.source === TASK_SOURCE) {
         void panel.refresh();
       }
     }),
@@ -77,5 +104,14 @@ export function activate(context: vscode.ExtensionContext): void {
     void vscode.window.showWarningMessage(line);
   }
 }
+
+/** VS Code's parts of a Task: a process execution, so that no shell reads a value (#79). */
+const vscodeKit = {
+  process: (command: string, args: string[], options: { cwd?: string }) => new vscode.ProcessExecution(command, args, options),
+  task: (definition: vscode.TaskDefinition, name: string, source: string, execution: vscode.ProcessExecution) =>
+    new vscode.Task(definition, vscode.TaskScope.Workspace, name, source, execution),
+  reveal: vscode.TaskRevealKind.Always,
+  panel: vscode.TaskPanelKind.New,
+};
 
 export function deactivate(): void {}

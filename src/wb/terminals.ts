@@ -15,7 +15,11 @@ export class Terminals<T extends TerminalLike = TerminalLike> {
   private readonly all = new Set<T>();
   private readonly idle = new Set<T>();
 
-  constructor(private readonly make: () => T) {}
+  constructor(
+    private readonly make: () => T,
+    /** Where the line of each command typed is written: the Output channel (#58). */
+    private readonly log?: (line: string) => void,
+  ) {}
 
   /** Types `wb` with `args`, each quoted, and returns the terminal. Types nothing if a value cannot be quoted. */
   type(args: string[]): T {
@@ -26,6 +30,7 @@ export class Terminals<T extends TerminalLike = TerminalLike> {
       this.all.add(terminal);
     }
     this.idle.delete(terminal);
+    this.log?.(line);
     terminal.show();
     terminal.sendText(line);
     return terminal;

@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { commandLine, quote } from "./quote";
 
 /**
  * The one module that runs `wb` (#19). Reading runs `wb` as a program with an argument list, never through a shell.
@@ -47,6 +48,8 @@ export class WbRefusal extends Error {
   constructor(
     readonly kind: RefusalKind,
     message: string,
+    /** What `wb` wrote, where the refusal is its exit status 2: kept so that all of it can be logged. */
+    readonly outcome?: Outcome,
   ) {
     super(message);
     this.name = "WbRefusal";
@@ -62,7 +65,7 @@ const MAX_OUTPUT = 16 * 1024 * 1024;
  */
 export const execProgram: Exec = (program, args, cwd, onLine) =>
   new Promise((resolve, reject) => {
-    const child = spawn(program, args, { shell: false, cwd, env: { ...process.env, NO_COLOR: "1" } });
+    const child = spawn(program, args, { shell: false, stdio: ["ignore", "pipe", "pipe"], cwd, env: { ...process.env, NO_COLOR: "1" } });
     let stdout = "";
     let stderr = "";
     let rest = "";
@@ -117,6 +120,13 @@ export const execProgram: Exec = (program, args, cwd, onLine) =>
     });
   });
 
+let commandLog: ((line: string) => void) | undefined;
+
+/** Where the line of every command `runWb` runs is written: the Watchbill Output channel (#58). */
+export function setCommandLog(sink: ((line: string) => void) | undefined): void {
+  commandLog = sink;
+}
+
 /**
  * Runs `wb` with `args`. Exit statuses 0 and 1 are results (`wb` did it, or said it does not hold); 2 means the
  * repository is not set up or the command was used wrongly, and is said in one line.
@@ -128,6 +138,7 @@ export async function runWb(
   onLine?: (line: string) => void,
 ): Promise<Outcome> {
   checkWhere(where);
+  commandLog?.(commandLine(args));
   let outcome: Outcome;
   // The lines given as they came; the rest are given when `wb` ends, as a `wb` before fa1k3n/watchbill#570 writes them.
   let given = 0;
@@ -147,7 +158,7 @@ export async function runWb(
   }
   if (outcome.code === 2) {
     const said = outcome.stderr.split("\n", 1)[0]?.trim() ?? "";
-    throw new WbRefusal("not-set-up", `wb says the repository is not set up, or was used wrongly${said ? `: ${said}` : "."}`);
+    throw new WbRefusal("not-set-up", `wb says the repository is not set up, or was used wrongly${said ? `: ${said}` : "."}`, outcome);
   }
   if (onLine) {
     const lines = outcome.stdout.split("\n");
@@ -175,5 +186,88 @@ export function checkWhere(where: Where): void {
       "flatpak",
       "This VS Code is a Flatpak, whose terminal cannot run wb or its view. Use a VS Code installed from the distribution.",
     );
+  }
+}
+
+/** What a command run as a process needs of VS Code: the Output channel, the failure, the view's progress, and the read after. */
+export interface Io {
+  /** One line to the one Watchbill Output channel. */
+  log(line: string): void;
+  /** Says that the command failed: an error notification with "Show Output" (`reportFailure`). */
+  fail(message: string): void;
+  /** Runs `task` with the progress bar of the view. */
+  progress<T>(task: () => Promise<T>): Promise<T>;
+  exec?: Exec;
+  /** The process ended, well or not: the panel reads `wb status` again. */
+  ended?(): void;
+}
+
+/**
+ * Runs `wb` with `args` as a process through `runWb`, as VS Code's Git extension runs `git` (#58, #79): its command line
+ * and what it wrote go to the Output channel, the view shows progress while it runs, and a failure (any exit status but
+ * 0, `wb` not on PATH, a signal) is said by `io.fail`. Refuses, and writes nothing, where no command may run. The
+ * panel reads again after, whatever the outcome.
+ */
+export async function runVisible(args: string[], where: Where, io: Io): Promise<void> {
+  checkWhere(where);
+  const words = `wb ${args.join(" ")}`;
+  const logOutput = (outcome: Outcome) => {
+    for (const text of [outcome.stdout, outcome.stderr]) {
+      text
+        .split("\n")
+        .filter((l, i, all) => l !== "" || i < all.length - 1)
+        .forEach((l) => io.log(l));
+    }
+  };
+  try {
+    // The command line is written by `runWb`, as every other.
+    const outcome = await io.progress(() => runWb(args, where, io.exec));
+    logOutput(outcome);
+    if (outcome.code !== 0) {
+      io.fail(`${words} failed with exit status ${outcome.code}.`);
+    }
+  } catch (err) {
+    const said = err instanceof Error ? err.message : String(err);
+    if (err instanceof WbRefusal && err.outcome) {
+      logOutput(err.outcome);
+    } else {
+      io.log(said);
+    }
+    io.fail(err instanceof WbRefusal && err.kind === "not-set-up" ? `${words} failed with exit status 2. ${said}` : `${words} failed. ${said}`);
+  } finally {
+    io.ended?.();
+  }
+}
+
+/** A VS Code Task, as plain data: `wb` and its arguments, run as a process with no shell (`src/wb/task.ts`). */
+export interface TaskSpec {
+  command: "wb";
+  /** Each value is one argument, unchanged: no shell sees it. */
+  args: string[];
+  cwd?: string;
+  /** What makes a Start of this role and job one task: VS Code keys a task by its definition. */
+  definition: { type: "watchbill"; role: string; job: string };
+}
+
+/** The Task that runs `wb` with `args` for `role` and `job`. Throws on a value with a control character, as a typed one is refused. */
+export function taskSpec(args: string[], where: Where, of: { role: string; job: string }): TaskSpec {
+  args.forEach((a) => quote(a));
+  // VS Code replaces `${...}` in a task's arguments, a process task's too, before the program starts.
+  if (args.some((a) => a.includes("${"))) {
+    throw new Error("a value with ${ cannot be run in a Task: VS Code would replace it before wb starts");
+  }
+  return { command: "wb", args, cwd: where.folder, definition: { type: "watchbill", role: of.role, job: of.job } };
+}
+
+/** What a failure notification needs of VS Code. */
+export interface FailureUi {
+  error(message: string, ...buttons: string[]): PromiseLike<string | undefined>;
+  showOutput(): void;
+}
+
+/** A failure is an error notification with a "Show Output" button, as the Git extension's (#58). */
+export async function reportFailure(message: string, ui: FailureUi): Promise<void> {
+  if ((await ui.error(message, "Show Output")) === "Show Output") {
+    ui.showOutput();
   }
 }

@@ -30,6 +30,16 @@
     }
   },
   "contributes": {
+    "taskDefinitions": [
+      {
+        "type": "watchbill",
+        "required": ["role", "job"],
+        "properties": {
+          "role": { "type": "string", "description": "The role that wb start runs." },
+          "job": { "type": "string", "description": "The plan wb start runs it for." }
+        }
+      }
+    ],
     "commands": [
       {
         "command": "watchbill.showVersion",
