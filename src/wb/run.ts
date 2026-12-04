@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { commandLine, quote } from "./quote";
 
 /**
  * The one module that runs `wb` (#19). Reading runs `wb` as a program with an argument list, never through a shell.
@@ -175,5 +176,87 @@ export function checkWhere(where: Where): void {
       "flatpak",
       "This VS Code is a Flatpak, whose terminal cannot run wb or its view. Use a VS Code installed from the distribution.",
     );
+  }
+}
+
+/** What a command run as a process needs of VS Code: the Output channel, the failure, the view's progress, and the read after. */
+export interface Io {
+  /** One line to the one Watchbill Output channel. */
+  log(line: string): void;
+  /** Says that the command failed: an error notification with "Show Output" (`reportFailure`). */
+  fail(message: string): void;
+  /** Runs `task` with the progress bar of the view. */
+  progress<T>(task: () => Promise<T>): Promise<T>;
+  exec?: Exec;
+  /** The process ended, well or not: the panel reads `wb status` again. */
+  ended?(): void;
+}
+
+/**
+ * Runs `wb` with `args` as a process through `runWb`, as VS Code's Git extension runs `git` (#58, #79): its command line
+ * and what it wrote go to the Output channel, the view shows progress while it runs, and a failure (any exit status but
+ * 0, `wb` not on PATH, a signal) is said by `io.fail`. Refuses, and writes nothing, where no command may run. The
+ * panel reads again after, whatever the outcome.
+ */
+export async function runVisible(args: string[], where: Where, io: Io): Promise<void> {
+  checkWhere(where);
+  const line = commandLine(args);
+  const words = `wb ${args.join(" ")}`;
+  io.log(line);
+  try {
+    const outcome = await io.progress(() => runWb(args, where, io.exec));
+    for (const text of [outcome.stdout, outcome.stderr]) {
+      text
+        .split("\n")
+        .filter((l, i, all) => l !== "" || i < all.length - 1)
+        .forEach((l) => io.log(l));
+    }
+    if (outcome.code !== 0) {
+      io.fail(`${words} failed with exit status ${outcome.code}.`);
+    }
+  } catch (err) {
+    const said = err instanceof Error ? err.message : String(err);
+    io.log(said);
+    io.fail(err instanceof WbRefusal && err.kind === "not-set-up" ? `${words} failed with exit status 2. ${said}` : `${words} failed. ${said}`);
+  } finally {
+    io.ended?.();
+  }
+}
+
+/** A VS Code Task, as plain data: the extension turns it into `vscode.Task` with a `ShellExecution`. */
+export interface TaskSpec {
+  command: "wb";
+  /** Each value one word of the shell: VS Code quotes it strongly, so nothing in it is run. */
+  args: { value: string; quoting: "strong" }[];
+  cwd?: string;
+  /** A terminal of its own for each task, shown and focused. */
+  panel: "new";
+  reveal: "always";
+  focus: true;
+}
+
+/** The Task that runs `wb` with `args`. Throws on a value with a control character, as a typed one is refused. */
+export function taskSpec(args: string[], where: Where): TaskSpec {
+  args.forEach((a) => quote(a));
+  return {
+    command: "wb",
+    args: args.map((value) => ({ value, quoting: "strong" as const })),
+    cwd: where.folder,
+    panel: "new",
+    reveal: "always",
+    focus: true,
+  };
+}
+
+/** What a failure notification needs of VS Code. */
+export interface FailureUi {
+  error(message: string, ...buttons: string[]): PromiseLike<string | undefined>;
+  showOutput(): void;
+}
+
+/** A failure is an error notification with a "Show Output" button, as the Git extension's (#58). */
+export async function reportFailure(message: string, ui: FailureUi): Promise<void> {
+  if ((await ui.error(message, "Show Output")) === "Show Output") {
+    ui.showOutput();
   }
 }

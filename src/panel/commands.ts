@@ -1,8 +1,9 @@
-import { checkWhere, Where } from "../wb/run";
+import { checkWhere, Io, runVisible, TaskSpec, taskSpec, Where } from "../wb/run";
+import { commandLine } from "../wb/quote";
 import { Terminals } from "../wb/terminals";
 import { Action } from "./model";
 
-/** The arguments of `wb` that an action types. Each value is quoted as one word of the shell by the terminals. */
+/** The arguments of `wb` that an action runs. Each value is quoted as one word of the shell. */
 export function argsOf(job: string, action: Action): string[] {
   switch (action.kind) {
     case "start":
@@ -15,18 +16,42 @@ export function argsOf(job: string, action: Action): string[] {
   }
 }
 
+/** What an action needs to run: VS Code's Task, its terminals, and the parts of a process (#79). */
+export interface Runtime {
+  terminals: Terminals;
+  /** Runs `spec` as a VS Code Task. */
+  task(spec: TaskSpec): void;
+  io: Io;
+}
+
 /**
- * Types the command of `action` into a terminal of the extension's own, through the module of #19. Refuses, and
- * types nothing, in a workspace that is not trusted, in a Flatpak VS Code, and for a value with a control character.
+ * Runs `action` as #58 decided (#79). Start is a VS Code Task, a terminal of its own where the session runs in its view,
+ * with its command line in the Output channel. Accept is a process with progress on the view. Answer is typed into a
+ * terminal until the answer panel of #5. Refuses, and runs nothing, in a workspace that is not trusted, in a Flatpak
+ * VS Code, and for a value with a control character.
  */
-export function typeAction(terminals: Terminals, where: Where, job: string, action: Action): void {
+export async function doAction(rt: Runtime, where: Where, job: string, action: Action): Promise<void> {
   checkWhere(where);
-  terminals.type(argsOf(job, action));
+  const args = argsOf(job, action);
+  switch (action.kind) {
+    case "start": {
+      const spec = taskSpec(args, where);
+      rt.io.log(commandLine(args));
+      rt.task(spec);
+      return;
+    }
+    case "accept":
+      await runVisible(args, where, rt.io);
+      return;
+    case "answer":
+      rt.terminals.type(args);
+      return;
+  }
 }
 
 /**
  * Open wb status for this job in a Terminal, the gear's menu of a row (#61): types `wb status <plan>` into a terminal
- * of the extension's own, since the person asks for one. Refuses as `typeAction` does.
+ * of the extension's own, since the person asks for one. Refuses as `doAction` does.
  */
 export function typeStatus(terminals: Terminals, where: Where, job: string): void {
   checkWhere(where);

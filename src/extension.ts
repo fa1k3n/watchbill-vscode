@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { checkWhere, Where } from "./wb/run";
+import { checkWhere, reportFailure, TaskSpec, Where } from "./wb/run";
 import { versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
 import { Terminals } from "./wb/terminals";
@@ -24,6 +24,20 @@ export function activate(context: vscode.ExtensionContext): void {
   const terminals = new Terminals(() => vscode.window.createTerminal(terminalOptions(where())));
 
   const panel = new PanelView(where, terminals, say, context.workspaceState);
+  // Start runs as a VS Code Task and Accept as a process (#79); each command line is in the Output channel (#58).
+  panel.runtime = {
+    task: (spec) => void vscode.tasks.executeTask(taskOf(spec)),
+    io: {
+      log: (line) => output.appendLine(line),
+      fail: (message) =>
+        void reportFailure(message, {
+          error: (m, ...buttons) => vscode.window.showErrorMessage(m, ...buttons),
+          showOutput: () => output.show(true),
+        }),
+      progress: (task) => Promise.resolve(vscode.window.withProgress({ location: { viewId: VIEW_ID } }, task)),
+      ended: () => void panel.refresh(),
+    },
+  };
   void panel.refresh();
 
   context.subscriptions.push(
@@ -45,6 +59,12 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.onDidEndTerminalShellExecution((e) => {
       // Only a command the extension typed: each other command of the person is seen by the file watcher.
       if (terminals.ended(e.terminal)) {
+        void panel.refresh();
+      }
+    }),
+    // A Task of Start ended: what it did shows at once (#79).
+    vscode.tasks.onDidEndTaskProcess((e) => {
+      if (e.execution.task.source === TASK_SOURCE) {
         void panel.refresh();
       }
     }),
@@ -76,6 +96,26 @@ export function activate(context: vscode.ExtensionContext): void {
     output.appendLine(line);
     void vscode.window.showWarningMessage(line);
   }
+}
+
+const TASK_SOURCE = "Watchbill";
+
+/** The VS Code Task for `spec`: a ShellExecution whose values are each one strongly quoted word of the shell. */
+function taskOf(spec: TaskSpec): vscode.Task {
+  const execution = new vscode.ShellExecution(
+    spec.command,
+    spec.args.map((a) => ({ value: a.value, quoting: vscode.ShellQuoting.Strong })),
+    { cwd: spec.cwd },
+  );
+  const name = [spec.command, ...spec.args.map((a) => a.value)].join(" ");
+  const task = new vscode.Task({ type: "watchbill" }, vscode.TaskScope.Workspace, name, TASK_SOURCE, execution);
+  task.presentationOptions = {
+    reveal: vscode.TaskRevealKind.Always,
+    focus: spec.focus,
+    panel: vscode.TaskPanelKind.New,
+    clear: false,
+  };
+  return task;
 }
 
 export function deactivate(): void {}
