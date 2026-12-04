@@ -101,6 +101,8 @@ export interface Bar {
   sessions: string;
   /** "a1b2c3d pinned"; null where nothing was read. */
   pinned: string | null;
+  /** True where no folder holds a git repository: nothing of Watchbill shows in the status bar (#81). */
+  hidden?: boolean;
 }
 
 /**

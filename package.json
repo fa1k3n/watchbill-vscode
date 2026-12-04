@@ -20,6 +20,7 @@
     "workspace"
   ],
   "activationEvents": [
+    "onStartupFinished",
     "workspaceContains:.git",
     "workspaceContains:.watchbill"
   ],

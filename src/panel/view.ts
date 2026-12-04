@@ -48,6 +48,9 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   /** Many paths change at once; one reading follows. */
   private readonly throttle = new Throttle(1000, () => void this.refresh());
 
+  /** True where no folder holds a git repository: the status bar's items are hidden (#81). */
+  private hiddenBar = false;
+
   constructor(
     private readonly where: () => Where,
     private readonly terminals: Terminals,
@@ -73,7 +76,9 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
         this.busy = busy;
         const needs = this.counts.get("needs_you")!;
         needs.text = spinning(this.text, busy);
-        needs.show();
+        if (!this.hiddenBar) {
+          needs.show();
+        }
       },
       say,
     );
@@ -170,6 +175,17 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   private display(now: Seen): void {
     this.loaded = now;
     const bar = statusBarOf(now);
+    // No git repository: nothing of Watchbill shows in the status bar (#81).
+    this.hiddenBar = bar.hidden === true;
+    if (this.hiddenBar) {
+      this.counts.forEach((item) => item.hide());
+      this.pinned.hide();
+      if (this.view) {
+        this.view.badge = undefined;
+      }
+      this.post();
+      return;
+    }
     this.showCounts(now.state === "shown" ? statusCounts(now.panel) : null, bar.text);
     if (bar.pinned) {
       this.pinned.text = `$(shield) ${bar.pinned}`;

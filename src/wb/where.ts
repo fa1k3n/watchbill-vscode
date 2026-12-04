@@ -50,3 +50,27 @@ export async function syncRepositoryContext(
 ): Promise<void> {
   await setContext(REPOSITORY_KEY, hasRepository(folders, exists));
 }
+
+/** What of a file watcher the extension uses; VS Code's `FileSystemWatcher` fits it. */
+export interface RepositoryWatcher {
+  onDidCreate(listener: () => void): unknown;
+  onDidDelete(listener: () => void): unknown;
+  dispose(): void;
+}
+
+/**
+ * Watches each folder on the file system, at its top level only, for `.git` and `.watchbill` to appear or go (#81), as
+ * the Git extension notices a repository made later. `make` builds the watcher of one folder.
+ */
+export function watchRepository(
+  folders: Folder[],
+  make: (folder: string) => RepositoryWatcher,
+  onChange: () => void,
+): { dispose(): void } {
+  const watchers = folders.filter((f) => f.scheme === "file").map((f) => make(f.path));
+  for (const w of watchers) {
+    w.onDidCreate(onChange);
+    w.onDidDelete(onChange);
+  }
+  return { dispose: () => watchers.forEach((w) => w.dispose()) };
+}

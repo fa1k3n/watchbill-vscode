@@ -4,7 +4,7 @@ import { makeTask, TASK_SOURCE } from "./wb/task";
 import { versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
 import { Terminals } from "./wb/terminals";
-import { isFlatpak, pickRepository, syncRepositoryContext, terminalOptions } from "./wb/where";
+import { isFlatpak, pickRepository, syncRepositoryContext, terminalOptions, watchRepository } from "./wb/where";
 import { existsSync } from "node:fs";
 
 /**
@@ -20,6 +20,16 @@ export function activate(context: vscode.ExtensionContext): void {
   const setRepositoryKey = () =>
     syncRepositoryContext(folders(), existsSync, (key, value) => vscode.commands.executeCommand("setContext", key, value));
   void setRepositoryKey();
+  const repositoryChanged = () => void setRepositoryKey().then(() => panel.refresh());
+  let watching: { dispose(): void } | undefined;
+  const watchFolders = () => {
+    watching?.dispose();
+    watching = watchRepository(
+      folders(),
+      (folder) => vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(folder), "{.git,.watchbill}")),
+      repositoryChanged,
+    );
+  };
   const where = (): Where => {
     const folder = pickRepository(folders(), existsSync);
     return { trusted: vscode.workspace.isTrusted, flatpak: isFlatpak(), folder, noRepository: folder === undefined };
@@ -47,11 +57,15 @@ export function activate(context: vscode.ExtensionContext): void {
     },
   };
   void panel.refresh();
+  watchFolders();
 
   context.subscriptions.push(
     output,
+    // A `.git` or `.watchbill` that appears or goes at the top of a folder: the key and the panel follow (#81).
+    { dispose: () => watching?.dispose() },
     vscode.workspace.onDidChangeWorkspaceFolders(() => {
-      void setRepositoryKey().then(() => panel.refresh());
+      watchFolders();
+      repositoryChanged();
     }),
     { dispose: () => setCommandLog(undefined) },
     panel,
