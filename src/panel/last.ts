@@ -73,16 +73,12 @@ export function agoOf(seconds: number): string {
   return `read ${days} ${days === 1 ? "day" : "days"} ago`;
 }
 
-/**
- * The reading shown, and which of its rows a running read has not named yet. A row not named is stale: an action on
- * it waits for the read to end (`whenFresh`).
- */
+/** The reading shown, and the age of a kept reading while it is shown. */
 export class Showing {
   /** The last complete reading, or the kept one; the rows of a running read are merged into it. */
   base: Status | null = null;
   /** The second the kept reading shown was read; null once a read has ended, so that its age goes. */
   readAt: number | null = null;
-  private pending: Set<string> | null = null;
 
   /** The kept reading is shown, read at `at`. */
   shown(status: Status, at: number): void {
@@ -90,22 +86,13 @@ export class Showing {
     this.readAt = at;
   }
 
-  /** A read starts: every row shown is stale until the read names it. */
-  start(): void {
-    this.pending = new Set((this.base?.plans ?? []).map((p) => p.number));
-  }
-
-  /** The status read so far: the rows it names are no longer stale. What is shown now. */
+  /** The status read so far, merged into the reading shown: what is shown now. */
   line(sofar: Status): Status {
-    for (const p of sofar.plans) {
-      this.pending?.delete(p.number);
-    }
     return merged(this.base, sofar, false);
   }
 
   /** The read ended: with its status, which is shown from now on, or with none where it failed. */
   end(status: Status | null): void {
-    this.pending = null;
     if (status) {
       this.base = status;
       this.readAt = null;
@@ -114,22 +101,7 @@ export class Showing {
 
   /** The read ended in a line that says why nothing is shown: no reading is shown, nor merged into the next. */
   clear(): void {
-    this.pending = null;
     this.base = null;
     this.readAt = null;
-  }
-
-  isStale(number: string): boolean {
-    return this.pending?.has(number) ?? false;
-  }
-}
-
-/**
- * An action on a row (Answer, Accept, Next, the gear's menu, copy) waits, where its row is stale, until the read ends
- * (#64). The caller then looks the row up again in what is shown, and does nothing where the read no longer names it.
- */
-export async function whenFresh(showing: Showing, number: unknown, settled: () => Promise<void>): Promise<void> {
-  if (typeof number === "string" && showing.isStale(number)) {
-    await settled();
   }
 }

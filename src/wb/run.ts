@@ -13,7 +13,9 @@ export interface Outcome {
 }
 
 /**
- * Runs a program with an argument list. Rejects with an error whose `code` is `ENOENT` where it is not there. Where
+ * Runs a program with an argument list. Rejects with an error whose `code` is `ENOENT` where it is not there, and with
+ * an error where it is killed by a signal or stopped at the cap of its output: it has not ended what it writes, so its
+ * output is not a result (the review of PR #69). Where
  * `onLine` is given, each line of standard output may be given to it as it comes, without its line break (#64); a line
  * not given so is given by `runWb` when the program ends.
  */
@@ -54,7 +56,10 @@ export class WbRefusal extends Error {
 /** The most standard output kept of one run, as `execFile`'s buffer was: past it the program is stopped. */
 const MAX_OUTPUT = 16 * 1024 * 1024;
 
-/** Runs the program with no shell, colour off, and the exit status kept; its standard output is read as it comes. */
+/**
+ * Runs the program with no shell, colour off, and the exit status kept; its standard output is read as it comes. A
+ * program killed by a signal, or stopped at the cap, is a failure, never exit status 1.
+ */
 export const execProgram: Exec = (program, args, cwd, onLine) =>
   new Promise((resolve, reject) => {
     const child = spawn(program, args, { shell: false, cwd, env: { ...process.env, NO_COLOR: "1" } });
@@ -62,10 +67,15 @@ export const execProgram: Exec = (program, args, cwd, onLine) =>
     let stderr = "";
     let rest = "";
     let failed = false;
+    let capped = false;
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
     child.stdout.on("data", (chunk: string) => {
+      if (capped) {
+        return;
+      }
       if (stdout.length + chunk.length > MAX_OUTPUT) {
+        capped = true;
         child.kill();
         return;
       }
@@ -93,9 +103,16 @@ export const execProgram: Exec = (program, args, cwd, onLine) =>
       }
       resolve({ code: 1, stdout, stderr });
     });
-    child.on("close", (code) => {
-      if (!failed) {
-        resolve({ code: typeof code === "number" ? code : 1, stdout, stderr });
+    child.on("close", (code, signal) => {
+      if (failed) {
+        return;
+      }
+      if (capped) {
+        reject(new Error(`${program} wrote more than 16 MiB and was stopped, so nothing of this run is read.`));
+      } else if (typeof code !== "number") {
+        reject(new Error(`${program} was stopped by ${signal ?? "a signal"} before it ended, so nothing of this run is read.`));
+      } else {
+        resolve({ code, stdout, stderr });
       }
     });
   });

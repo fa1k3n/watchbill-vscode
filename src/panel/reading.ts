@@ -8,7 +8,6 @@ export type Progress = <T>(task: () => Promise<T>) => Promise<T>;
 export class Reader {
   private reading = false;
   private again = false;
-  private waiting: (() => void)[] = [];
 
   constructor(
     private readonly progress: Progress,
@@ -34,20 +33,8 @@ export class Reader {
       if (this.again) {
         this.again = false;
         void this.refresh();
-      } else {
-        const waiting = this.waiting;
-        this.waiting = [];
-        waiting.forEach((done) => done());
       }
     }
-  }
-
-  /** Resolves when no read runs: at once, or when the read that runs, and the one asked for while it ran, have ended. */
-  settled(): Promise<void> {
-    if (!this.reading) {
-      return Promise.resolve();
-    }
-    return new Promise((done) => this.waiting.push(done));
   }
 }
 

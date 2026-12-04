@@ -4,7 +4,7 @@ import { Terminals } from "../wb/terminals";
 import { Where, WbRefusal } from "../wb/run";
 import { typeAction, typeStatus } from "./commands";
 import { makeNonce, panelHtml } from "./html";
-import { fromKept, KEY, Showing, whenFresh } from "./last";
+import { fromKept, KEY, Showing } from "./last";
 import { Loaded, loadPanel, statusBarOf } from "./load";
 import { buildPanel, Count, filterRows, hashOf, Panel, shouldNotify, statusCounts, statusItemName, StripItem } from "./model";
 import { Reader, spinning } from "./reading";
@@ -31,7 +31,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   private loaded: Seen | undefined;
   /** The last complete read, for the one notification. */
   private lastRead: Loaded | undefined;
-  /** The reading shown, its age, and the rows a running read has not named yet (#64). */
+  /** The reading shown, and its age (#64). */
   private readonly showing = new Showing();
   private watchKey = "";
   private watchers: vscode.Disposable[] = [];
@@ -92,9 +92,9 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
       if (m.type === "ready") {
         this.post();
       } else if (m.type === "act" && typeof m.number === "string") {
-        void this.act(m.number);
+        this.act(m.number);
       } else if (m.type === "copy") {
-        void this.copy(m.number, m.job, m.shown);
+        this.copy(m.number, m.job, m.shown);
       }
     });
     view.onDidChangeVisibility(() => {
@@ -115,16 +115,19 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
 
   /**
    * One read of `wb`. Each plan's row takes its place as its line comes, and the rows it has not named stay until it
-   * ends (#64). A complete read is kept for the next opening.
+   * ends (#64). A complete read is kept for the next opening. A read that fails, other than by a refusal (a `wb` stopped
+   * by a signal or the cap among them), keeps nothing, and the panel shows again what it showed before the read, with
+   * its age: never new rows under an old age (the review of PR #69). The failure is said, as any other.
    */
   private async read(): Promise<void> {
     const before = this.lastRead;
-    this.showing.start();
+    const shownBefore = this.loaded;
     let loaded: Loaded;
     try {
       loaded = await loadPanel(this.where(), undefined, Date.now() / 1000, (status) => this.partly(status));
     } catch (err) {
       this.showing.end(null);
+      this.restore(shownBefore);
       throw err;
     }
     if (loaded.state === "shown") {
@@ -140,6 +143,21 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   /** The status read so far: the rows it names take their places, the others stay, and the counts follow (#64). */
   private partly(status: Status): void {
     this.display(this.seenOf(this.showing.line(status)));
+  }
+
+  /** Shows again what was shown before a read that failed; where nothing was, nothing is. */
+  private restore(seen: Seen | undefined): void {
+    if (seen) {
+      this.display(seen);
+      return;
+    }
+    this.loaded = undefined;
+    this.showCounts(null, "wb");
+    this.pinned.hide();
+    if (this.view) {
+      this.view.badge = undefined;
+      void this.view.webview.postMessage(null);
+    }
   }
 
   private seenOf(status: Status): Seen {
@@ -245,11 +263,10 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   }
 
   /**
-   * Types the action of the row the webview names. What is typed comes from the last reading, never from the webview.
-   * On a row a running read has not named yet, it waits for the read, and looks the row up again (#64).
+   * Types the action of the row the webview names. What is typed comes from the reading shown, never from the webview.
+   * It acts at once, also while a read runs, and `wb` refuses what no longer holds (the owner, 2026-12-04, #64).
    */
-  private async act(number: string): Promise<void> {
-    await whenFresh(this.showing, number, () => this.reader.settled());
+  private act(number: string): void {
     if (this.loaded?.state !== "shown") {
       return;
     }
@@ -267,10 +284,9 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   /**
    * Copies a job's whole hash (#67). The webview names the row, the job's index and the short hash it shows; the hash is
    * the last reading's, never the webview's word, and nothing is copied where the reading has another job there. It
-   * runs nothing and writes nothing of `wb`. On a row a running read has not named yet, it waits for the read (#64).
+   * runs nothing and writes nothing of `wb`. It copies at once, also while a read runs (the owner, 2026-12-04, #64).
    */
-  private async copy(number: unknown, job: unknown, shown: unknown): Promise<void> {
-    await whenFresh(this.showing, number, () => this.reader.settled());
+  private copy(number: unknown, job: unknown, shown: unknown): void {
     if (this.loaded?.state !== "shown") {
       return;
     }
@@ -286,10 +302,9 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
 
   /**
    * Open wb status for this job in a Terminal (#61). The webview names the job; the job typed is the row's of the last
-   * reading, never the webview's word. On a row a running read has not named yet, it waits for the read (#64).
+   * reading, never the webview's word. It acts at once, also while a read runs (the owner, 2026-12-04, #64).
    */
-  async jobStatus(job: unknown): Promise<void> {
-    await whenFresh(this.showing, job, () => this.reader.settled());
+  jobStatus(job: unknown): void {
     if (this.loaded?.state !== "shown" || typeof job !== "string") {
       return;
     }
