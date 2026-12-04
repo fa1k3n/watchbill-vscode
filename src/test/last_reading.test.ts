@@ -2,8 +2,7 @@ import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { agoOf, fromKept, KEY, merged, Showing, whenFresh } from "../panel/last";
-import { Reader } from "../panel/reading";
+import { agoOf, fromKept, KEY, merged, Showing } from "../panel/last";
 import { parseStatus, Status } from "../wb/status";
 import { planOf, together } from "./golden";
 
@@ -74,85 +73,51 @@ test("the age is said quietly, in minutes, then hours, then days", () => {
   assert.equal(agoOf(-5), "read just now");
 });
 
-test("a row is stale from the start of a read until the read names it, and none is once the read ends", () => {
+test("the last reading keeps its age while a read runs, and the age goes when the read ends", () => {
   const showing = new Showing();
   showing.shown(parseStatus(two), 1000);
-  assert.equal(showing.isStale("184"), false, "no read runs");
-  showing.start();
-  assert.equal(showing.isStale("184"), true);
-  assert.equal(showing.isStale("3"), true);
   const partial = showing.line(parseStatus(together([planOf("running")])));
   assert.deepEqual(numbers(partial).sort(), ["184", "3"]);
-  assert.equal(showing.isStale("3"), false);
-  assert.equal(showing.isStale("184"), true);
   assert.equal(showing.readAt, 1000, "the age stays while the read runs");
   showing.end(parseStatus(together([planOf("running")])));
-  assert.equal(showing.isStale("184"), false);
   assert.equal(showing.readAt, null, "the age goes when the read ends");
   assert.deepEqual(numbers(showing.base!), ["3"]);
 });
 
-test("a read that fails leaves no row stale, and the reading shown keeps its age", () => {
+test("a read that fails keeps the reading shown before it, with its age", () => {
   const showing = new Showing();
   showing.shown(parseStatus(two), 1000);
-  showing.start();
-  showing.end(null);
-  assert.equal(showing.isStale("184"), false);
-  assert.equal(showing.readAt, 1000);
-});
-
-test("an action on a stale row waits for the read to end; on a row the read has named, it runs at once", async () => {
-  const showing = new Showing();
-  showing.shown(parseStatus(two), 1000);
-  showing.start();
   showing.line(parseStatus(together([planOf("running")])));
-  let end: () => void = () => {};
-  const ended = new Promise<void>((r) => { end = r; });
-  const order: string[] = [];
-  const stale = whenFresh(showing, "184", () => ended).then(() => order.push("184 runs"));
-  const named = whenFresh(showing, "3", () => ended).then(() => order.push("3 runs"));
-  await named;
-  assert.deepEqual(order, ["3 runs"]);
-  order.push("read ends");
-  end();
-  await stale;
-  assert.deepEqual(order, ["3 runs", "read ends", "184 runs"]);
+  showing.end(null);
+  assert.equal(showing.readAt, 1000);
+  assert.deepEqual(numbers(showing.base!), ["184", "3"]);
 });
 
-test("the view waits for the read before Answer, Accept, Next, the gear's menu and copy on a stale row, then looks the row up again", () => {
+// The owner, 2026-12-04 (#64): an action on a row acts at once, also while a new read runs; `wb` refuses what no longer
+// holds. Copying a hash is at once too.
+test("Answer, Accept, Next, the gear's menu and copy act at once, also while a read runs: nothing waits for the read", () => {
   const view = readFileSync(join(__dirname, "..", "..", "src", "panel", "view.ts"), "utf8");
   for (const fn of ["act", "copy", "jobStatus"]) {
-    const body = new RegExp(`\\n  (?:private )?async ${fn}\\(([\\s\\S]*?)\\n  \\}`).exec(view)?.[1] ?? "";
-    assert.match(body, /await whenFresh\(this\.showing, /, fn);
-    // The row is looked up after the wait, in what is shown then.
-    assert.ok(body.indexOf("await whenFresh") < body.indexOf("this.loaded"), fn);
+    const body = new RegExp(`\\n  (?:private )?(?:async )?${fn}\\(([\\s\\S]*?)\\n  \\}`).exec(view)?.[1] ?? "";
+    assert.ok(body.includes("this.loaded"), fn);
+    assert.doesNotMatch(body, /await|settled|whenFresh/, fn);
   }
+  const last = readFileSync(join(__dirname, "..", "..", "src", "panel", "last.ts"), "utf8");
+  assert.doesNotMatch(last, /whenFresh|isStale/);
 });
 
-test("the reader says when no read runs, after the one read asked for while it ran", async () => {
-  let release: () => void = () => {};
-  let calls = 0;
-  const reader = new Reader(
-    async (task) => task(),
-    () => {
-      calls += 1;
-      return calls === 1 ? new Promise<void>((r) => { release = r; }) : Promise.resolve();
-    },
-    () => {},
-    () => {},
-  );
-  await reader.settled();
-  const first = reader.refresh();
-  void reader.refresh();
-  let settled = false;
-  const done = reader.settled().then(() => { settled = true; });
-  await new Promise((r) => setImmediate(r));
-  assert.equal(settled, false);
-  release();
-  await first;
-  await done;
-  assert.equal(calls, 2);
-  assert.equal(settled, true);
+// The review of PR #69, findings 1 and 4: a read that fails, other than by a refusal (a wb stopped by a signal or the
+// cap among them), keeps nothing, and the panel shows again what it showed before the read, with its age, never a mix
+// of new rows under the old age.
+test("a read that fails shows again what was shown before it, and keeps nothing as the last reading", () => {
+  const view = readFileSync(join(__dirname, "..", "..", "src", "panel", "view.ts"), "utf8");
+  const read = /\n {2}private async read\(([\s\S]*?)\n {2}\}/.exec(view)?.[1] ?? "";
+  const failed = /catch \(err\) \{([\s\S]*?)\n {4}\}/.exec(read)?.[1] ?? "";
+  assert.match(read, /const shownBefore = this\.loaded;/);
+  assert.match(failed, /this\.showing\.end\(null\)/);
+  assert.match(failed, /this\.restore\(shownBefore\)/);
+  assert.match(failed, /throw err/);
+  assert.doesNotMatch(failed, /state\.update/);
 });
 
 test("the status bar's counts come from the last reading at once, then follow each line, then the end of the read", () => {

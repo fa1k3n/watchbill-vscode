@@ -98,3 +98,21 @@ test("the program is read as it writes: a line comes before the program has ende
   assert.equal(failed.stderr, "no\n");
   await assert.rejects(execProgram("wb-not-there-64", []), (err: { code?: unknown }) => err.code === "ENOENT");
 });
+
+// The review of PR #69, finding 1: a `wb` killed by a signal, or stopped at the cap of 16 MiB, has not ended its
+// reading. It is a failure, never exit status 1: nothing of it is kept as the last reading, and it is said as a failure.
+
+test("a program killed by a signal after some of its lines is a failure, not exit status 1", async () => {
+  const lines: string[] = [];
+  const script = `process.stdout.write(${JSON.stringify(together([planOf("plan_to_accept")]))}, () => process.kill(process.pid, "SIGKILL"));`;
+  await assert.rejects(
+    execProgram(process.execPath, ["-e", script], undefined, (line) => lines.push(line)),
+    (err: Error & { code?: unknown }) => /stopped by SIGKILL/.test(err.message) && err.code !== "ENOENT",
+  );
+  assert.equal(lines.length, 2, "the lines that came were given as they came");
+});
+
+test("a program stopped at the cap of 16 MiB is a failure, not exit status 1", async () => {
+  const script = "const b = Buffer.alloc(1024 * 1024, 120); let n = 0; const w = () => { while (n < 40) { n += 1; if (!process.stdout.write(b)) { process.stdout.once('drain', w); return; } } }; w();";
+  await assert.rejects(execProgram(process.execPath, ["-e", script]), /16 MiB/);
+});
