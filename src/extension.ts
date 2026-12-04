@@ -4,22 +4,34 @@ import { makeTask, TASK_SOURCE } from "./wb/task";
 import { versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
 import { Terminals } from "./wb/terminals";
-import { isFlatpak, pickFolder, terminalOptions } from "./wb/where";
+import { isFlatpak, pickRepository, syncRepositoryContext, terminalOptions, watchRepository } from "./wb/where";
 import { existsSync } from "node:fs";
-import { join } from "node:path";
 
 /**
- * The extension starts where the workspace holds `.watchbill/`. Every part that runs `wb` goes through `src/wb/`
+ * The extension starts where the workspace holds a git repository, as VS Code's Git extension does, and where it holds
+ * `.watchbill/` (#81); its view is hidden where there is no repository. Every part that runs `wb` goes through `src/wb/`
  * (#19). It shows the panel of jobs (#1), and offers in the view's "…" menu `wb status`, typed in a terminal of its own;
  * `wb --version`, which only reads and so answers in a notification (#56); and Collapse All and Expand All (#54).
  */
 export function activate(context: vscode.ExtensionContext): void {
   const output = vscode.window.createOutputChannel("Watchbill");
-  const where = (): Where => {
-    const folder = pickFolder(
-      (vscode.workspace.workspaceFolders ?? []).map((f) => ({ scheme: f.uri.scheme, path: f.uri.fsPath })),
-      (p) => existsSync(join(p, ".watchbill")),
+  const folders = () => (vscode.workspace.workspaceFolders ?? []).map((f) => ({ scheme: f.uri.scheme, path: f.uri.fsPath }));
+  // The view's `when` reads the key; with no repository it is hidden and `wb` runs nowhere (#81).
+  const setRepositoryKey = () =>
+    syncRepositoryContext(folders(), existsSync, (key, value) => vscode.commands.executeCommand("setContext", key, value));
+  void setRepositoryKey();
+  const repositoryChanged = () => void setRepositoryKey().then(() => panel.refresh());
+  let watching: { dispose(): void } | undefined;
+  const watchFolders = () => {
+    watching?.dispose();
+    watching = watchRepository(
+      folders(),
+      (folder) => vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(folder), "{.git,.watchbill}")),
+      repositoryChanged,
     );
+  };
+  const where = (): Where => {
+    const folder = pickRepository(folders(), existsSync);
     return { trusted: vscode.workspace.isTrusted, flatpak: isFlatpak(), folder, noRepository: folder === undefined };
   };
   const terminals = new Terminals(
@@ -45,9 +57,16 @@ export function activate(context: vscode.ExtensionContext): void {
     },
   };
   void panel.refresh();
+  watchFolders();
 
   context.subscriptions.push(
     output,
+    // A `.git` or `.watchbill` that appears or goes at the top of a folder: the key and the panel follow (#81).
+    { dispose: () => watching?.dispose() },
+    vscode.workspace.onDidChangeWorkspaceFolders(() => {
+      watchFolders();
+      repositoryChanged();
+    }),
     { dispose: () => setCommandLog(undefined) },
     panel,
     vscode.window.registerWebviewViewProvider(VIEW_ID, panel),
