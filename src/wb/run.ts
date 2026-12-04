@@ -26,9 +26,9 @@ export type Exec = (program: string, args: string[], cwd?: string, onLine?: (lin
 export interface Where {
   trusted: boolean;
   flatpak: boolean;
-  /** The workspace folder `wb` runs in: the one that holds `.watchbill`. */
+  /** The workspace folder `wb` runs in: the one that holds `.watchbill`, else a git repository (#81). */
   folder?: string;
-  /** True where no workspace folder holds `.watchbill`: nothing runs. */
+  /** True where no workspace folder holds a git repository: nothing runs. */
   noRepository?: boolean;
 }
 
@@ -179,7 +179,7 @@ export function checkWhere(where: Where): void {
     );
   }
   if (where.noRepository) {
-    throw new WbRefusal("no-repository", "No folder of this workspace holds .watchbill, so no wb command runs.");
+    throw new WbRefusal("no-repository", "No folder of this workspace holds a git repository, so no wb command runs.");
   }
   if (where.flatpak) {
     throw new WbRefusal(

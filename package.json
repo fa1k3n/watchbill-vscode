@@ -20,6 +20,7 @@
     "workspace"
   ],
   "activationEvents": [
+    "workspaceContains:.git",
     "workspaceContains:.watchbill"
   ],
   "main": "./out/extension.js",
@@ -190,6 +191,7 @@
         {
           "id": "watchbill.panel",
           "name": "Jobs",
+          "when": "watchbill.hasRepository",
           "type": "webview"
         }
       ]
