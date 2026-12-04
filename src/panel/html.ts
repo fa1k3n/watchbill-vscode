@@ -112,7 +112,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .out .next:hover { color: var(--vscode-textLink-activeForeground); text-decoration: underline; }
   .out .next:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
   .line { margin: 12px 0; }
-  .read { margin: 0 0 4px; font-size: 11px; color: var(--vscode-descriptionForeground); }
+  .read { margin: 6px 0 4px; font-size: 11px; color: var(--vscode-descriptionForeground); }
 </style></head>
 <body>
 <div id="root"></div>
