@@ -7,6 +7,9 @@ import { panelHtml } from "../panel/html";
 // `vscode` object of a webview. A test posts a reading, presses a key, clicks, moves the pointer, and looks at what is
 // drawn, what is kept with `setState` and what is sent with `postMessage`.
 
+/** The most timers one `advance` runs before it says the page loops. */
+const MAX_TIMERS = 10_000;
+
 /** The page's clock when it starts, in seconds since 1970: 60 seconds after the `running` example began. */
 export const NOW_SECONDS = 1_700_000_060;
 
@@ -48,10 +51,11 @@ function hide(o: object, ...keys: string[]): void {
 
 /** The kinds of the selectors the script uses: `tag.class.class#id`, joined by spaces or commas. */
 function matchesCompound(e: El, sel: string): boolean {
-  const re = /([.#]?)([\w-]+)/g;
+  const re = /([.#]?)([\w-]+|\*)/g;
   let any = false;
   for (let m = re.exec(sel); m; m = re.exec(sel)) {
     any = true;
+    if (m[2] === "*") continue;
     if (m[1] === "." && !e.classes().includes(m[2])) return false;
     if (m[1] === "#" && e.id !== m[2]) return false;
     if (m[1] === "" && e.tag !== m[2]) return false;
@@ -126,6 +130,8 @@ export class El {
     this.children = this.children.filter((x) => x !== c);
   }
   replaceChildren(...nodes: El[]): void {
+    // A browser that lays out an empty list scrolls to its top: the page must put the scroll back.
+    if (this.children.length > 0 && this.doc) this.doc.scrollingElement.scrollTop = 0;
     for (const c of this.children) c.parent = null;
     this.children = [];
     this.own = "";
@@ -156,16 +162,24 @@ export class El {
     return false;
   }
   matches(sel: string): boolean {
-    return sel.split(",").some((s) => matchesCompound(this, s.trim().split(/\s+/).pop()!) && this.ancestorsMatch(s.trim().split(/\s+/)));
+    if (/[^\w\s.#,>*-]/.test(sel)) throw new Error(`the made-up page does not know the selector ${sel}`);
+    return sel.split(",").some((s) => {
+      // `a b` is a descendant, `a > b` a child: the tokens are the compounds and the `>`s between them.
+      const parts = s.replace(/>/g, " > ").trim().split(/\s+/);
+      if (parts.some((p, i) => p === ">" && (i === 0 || i === parts.length - 1 || parts[i - 1] === ">"))) {
+        throw new Error(`the made-up page does not know the selector ${sel}`);
+      }
+      return this.pathMatches(parts);
+    });
   }
-  private ancestorsMatch(parts: string[]): boolean {
-    let at: El | null = this.parent;
-    for (const p of parts.slice(0, -1).reverse()) {
-      while (at && !matchesCompound(at, p)) at = at.parent;
-      if (!at) return false;
-      at = at.parent;
-    }
-    return true;
+  private pathMatches(parts: string[]): boolean {
+    const last = parts[parts.length - 1]!;
+    if (!matchesCompound(this, last)) return false;
+    const rest = parts.slice(0, -1);
+    if (rest.length === 0) return true;
+    if (rest[rest.length - 1] === ">") return this.parent?.pathMatches(rest.slice(0, -1)) ?? false;
+    for (let at = this.parent; at; at = at.parent) if (at.pathMatches(rest)) return true;
+    return false;
   }
   closest(sel: string): El | null {
     if (this.tag !== "#text" && this.matches(sel)) return this;
@@ -300,13 +314,15 @@ export function page(saved?: unknown): Page {
   let nextId = 1;
   const timers = new Map<number, { at: number; f: () => void; every: number | null }>();
   const setTimer = (f: () => void, ms: number, every: number | null) => {
+    if (!(ms > 0)) throw new Error(`a timer of ${ms} ms would never let the page's clock move on`);
     const id = nextId++;
     timers.set(id, { at: now + ms, f, every });
     return id;
   };
   const advance = (ms: number) => {
     const end = now + ms;
-    for (;;) {
+    for (let ran = 0; ; ran++) {
+      if (ran >= MAX_TIMERS) throw new Error(`the page ran ${MAX_TIMERS} timers in ${ms} ms: it loops`);
       const due = [...timers.entries()].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
       if (!due) break;
       const [id, t] = due;
