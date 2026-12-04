@@ -82,3 +82,25 @@ test("a value that cannot be quoted writes no line", () => {
   assert.throws(() => pool.type(["status", "a\nb"]));
   assert.deepEqual(lines, []);
 });
+
+test("a value with ${ makes no Task and writes no line: VS Code would replace it before wb starts", async () => {
+  const { doAction } = await import("../panel/commands");
+  const lines: string[] = [];
+  const made: unknown[] = [];
+  const rt = {
+    terminals: new Terminals(() => ({ sendText() {}, show() {} })),
+    task: (s: unknown) => made.push(s),
+    io: { log: (l: string) => lines.push(l), fail: () => {}, progress: <T>(t: () => Promise<T>) => t() },
+  };
+  for (const value of ["${command:some.id}", "${env:HOME}", "a${input:x}b", "${workspaceFolder}"]) {
+    assert.throws(() => taskSpec(["start", "coder", value], where, { role: "coder", job: value }));
+    await assert.rejects(doAction(rt, where, value, { kind: "start", role: "coder" }));
+    await assert.rejects(doAction(rt, where, "1", { kind: "start", role: value }));
+  }
+  assert.deepEqual(made, []);
+  assert.deepEqual(lines, []);
+});
+
+test("a value with a dollar sign alone, or a brace alone, is a Task as before", () => {
+  assert.doesNotThrow(() => taskSpec(["start", "coder", "$HOME{x}"], where, { role: "coder", job: "$HOME{x}" }));
+});
