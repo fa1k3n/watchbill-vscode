@@ -18,8 +18,8 @@ const rowOf = (plan: Line, now = 0): Row => {
 };
 
 test("line 2 says what the job waits for, in plain words", () => {
-  assert.equal(rowOf(planOf("waiting_on_a_person")).says, "Needs you: answer 1 question");
-  assert.equal(rowOf({ ...planOf("waiting_on_a_person"), questions: ["a", "b"] }).says, "Needs you: answer 2 questions");
+  assert.equal(rowOf(planOf("waiting_on_a_person")).says, "Needs you");
+  assert.equal(rowOf({ ...planOf("waiting_on_a_person"), questions: ["a", "b"] }).says, "Needs you");
   assert.equal(rowOf(planOf("plan_to_accept")).says, "Needs you: accept the plan");
   assert.equal(rowOf(planOf("needs_a_person")).says, "Needs you: coder, round 1");
   assert.equal(rowOf({ ...planOf("needs_a_person"), needs_person: { role: "coder", round: null } }).says, "Needs you: coder");

@@ -35,6 +35,10 @@ export interface Row {
   badge: string;
   /** Line 2 of the row: what the plan waits for, in plain words (#61). */
   says: string;
+  /** Line 2 as it is read aloud: `says`, and where the badge holds the count, the count and the action in words (#77). */
+  said: string;
+  /** The count of open questions, shown as a badge on the icon; null where the row waits for no answer (#77). */
+  questions: number | null;
   /** The stage as `wb` names it, for line 3; null where `wb` gives none. */
   stage: string | null;
   /** The icon of the state, on the left of the row, in place of the badge of letters (#61). */
@@ -249,7 +253,7 @@ function rowOf(plan: Plan, now: number): Row {
       next: action ? ["wb", ...argsOf(plan.number, action)].join(" ") : null,
     };
     const tone = category === "needs_you" ? "needs" : category === "not_read" ? "unread" : null;
-    return { ...base, category, chip: { text, blocks }, says, stage: plan.stage ?? null, icon, tone, foldOut, ...more };
+    return { ...base, category, chip: { text, blocks }, says, said: says, questions: null, stage: plan.stage ?? null, icon, tone, foldOut, ...more };
   };
 
   if (plan.not_read !== null && plan.not_read !== undefined) {
@@ -262,9 +266,11 @@ function rowOf(plan: Plan, now: number): Row {
   const questions = plan.questions ?? [];
   if (plan.person_move === "question") {
     const count = plural(questions.length, "question", "questions");
-    return row("needs_you", `Answer ${count}`, true, `Needs you: answer ${count}`, "question", {
+    return row("needs_you", `Answer ${count}`, true, "Needs you", "question", {
       reason: "answer",
       action: { kind: "answer" },
+      said: `Needs you: answer ${count}`,
+      questions: questions.length,
     });
   }
   if (plan.person_move === "accept") {
