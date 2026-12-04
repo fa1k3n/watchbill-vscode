@@ -51,12 +51,13 @@ export function panelHtml(nonce: string, cspSource: string): string {
   svg.codicon { fill: currentColor; stroke: none; }
   .state { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; align-self: stretch; }
   .state svg { width: 22px; height: 22px; }
-  .state .count { position: absolute; top: calc(50% - 16px); left: calc(50% + 3px); box-sizing: border-box; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 10px; font-size: 9px; font-weight: 600; line-height: 14px; text-align: center; background: var(--vscode-activityBarBadge-background); color: var(--vscode-activityBarBadge-foreground); }
+  .state .count { position: absolute; top: calc(50% - 17px); left: calc(50% + 2px); box-sizing: border-box; min-width: 16px; height: 16px; padding: 0 4px; border: 1px solid var(--vscode-contrastBorder, transparent); border-radius: 16px; font-size: 9px; font-weight: 600; line-height: 14px; text-align: center; background: var(--vscode-activityBarBadge-background); color: var(--vscode-activityBarBadge-foreground); }
   @keyframes codicon-spin { to { transform: rotate(360deg); } }
   .spin { animation: codicon-spin 1.5s steps(30) infinite; }
   @media (prefers-reduced-motion: reduce) {
     .spin { animation: none; }
   }
+  body.vscode-reduce-motion .spin { animation: none; }
   .state.needs { color: var(--vscode-editorWarning-foreground); }
   .state.unread { color: var(--vscode-errorForeground); }
   .line1 { display: flex; align-items: center; gap: 6px; }
