@@ -131,6 +131,7 @@ const shown = (names: string[]) => {
   p.post({ state: "shown", panel: panelOf(names), watch: [], readAt: 1 });
   return p;
 };
+const A = (kind: string): string => (/^[aeiou]/.test(kind) ? "an" : "a");
 // One row of each kind of action, from the golden files of wb.
 const KINDS = [
   { kind: "answer", file: "waiting_on_a_person", icon: "reply", name: /^Answer \d+ questions?$/ },
@@ -141,7 +142,7 @@ const rowOfKind = (p: ReturnType<typeof shown>, icon: string): Node =>
   all(p.root).find((n) => has(n, "row") && all(n).some((c) => has(c, icon)))!;
 
 for (const k of KINDS) {
-  test(`a ${k.kind} row has the ${k.icon} button, named as the action in words, and no pill`, () => {
+  test(`${A(k.kind)} ${k.kind} row has the ${k.icon} button, named as the action in words, and no pill`, () => {
     const p = shown([k.file]);
     const row = rowOfKind(p, k.icon);
     assert.ok(row, `the row has a ${k.icon} button`);
@@ -176,7 +177,7 @@ for (const k of KINDS) {
     }
   });
 
-  test(`the gear's menu holds the ${k.kind} item on a ${k.kind} row alone, and not in the palette`, () => {
+  test(`the gear's menu holds the ${k.kind} item on ${A(k.kind)} ${k.kind} row alone, and not in the palette`, () => {
     const command = pkg.contributes.commands.find((c: { command: string }) => c.command === `watchbill.${k.kind}`);
     assert.ok(command, "the command is there");
     assert.match(command.title, k.kind === "answer" ? /^Answer…$/ : k.kind === "start" ? /^Start/ : /^Accept$/);
@@ -186,13 +187,14 @@ for (const k of KINDS) {
     assert.equal(palette?.when, "false");
   });
 
-  test(`the ${k.kind} command takes the job from the row's context and acts as the icon does, on a ${k.kind} row only`, () => {
+  test(`the ${k.kind} command takes the job from the row's context and acts as the icon does, on ${A(k.kind)} ${k.kind} row only`, () => {
     const ext = readFileSync(join(root, "src", "extension.ts"), "utf8");
     assert.ok(ext.includes(`registerCommand("watchbill.${k.kind}", (context?: { job?: unknown }) => panel.${k.kind}(context?.job))`));
     const view = readFileSync(join(root, "src", "panel", "view.ts"), "utf8");
-    const body = new RegExp(`\\n  ${k.kind}\\(job: unknown\\): void \\{([\\s\\S]*?)\\n  \\}`).exec(view)?.[1] ?? "";
+    assert.ok(view.includes(`\n  ${k.kind}(job: unknown): void {\n    this.actOn(job, "${k.kind}");\n  }`));
+    const body = /\n {2}private actOn\(job: unknown, kind: Action\["kind"\]\): void \{([\s\S]*?)\n {2}\}/.exec(view)?.[1] ?? "";
     assert.match(body, /this\.loaded/);
-    assert.ok(body.includes(`action?.kind === "${k.kind}"`));
+    assert.ok(body.includes("row?.action?.kind === kind"));
     assert.match(body, /this\.act\(row\.number\)/);
     assert.doesNotMatch(body, /await|settled|whenFresh/);
   });
@@ -209,6 +211,12 @@ test("the action buttons are drawn as the gear: 20 by 20, the icon 16, always sh
     assert.ok(rules.some(([s, b]) => s.includes(`.${icon} svg`) && /width: 16px; height: 16px/.test(b)));
     assert.match(html, new RegExp(`const ${icon.toUpperCase()} = "M`));
     assert.match(html, new RegExp(`microsoft/vscode-codicons[^\\n]*${icon}[^\\n]*CC BY 4\\.0`));
+  }
+  // What the removed pill's test held: a hover background and a focus ring (and no colour of the button's own).
+  for (const [state, token] of [[":hover", "--vscode-toolbar-hoverBackground"], [":focus-visible", "--vscode-focusBorder"]]) {
+    const rule = rules.find(([s, b]) => s.includes(`.reply${state}`) && b.includes(token));
+    assert.ok(rule, state);
+    for (const icon of ["play", "check"]) assert.ok(rule[0].split(",").map((x) => x.trim()).includes(`.${icon}${state}`), `${icon}${state}`);
   }
   assert.doesNotMatch(html, /\.act \{/, "no pill is left in the style");
 });
