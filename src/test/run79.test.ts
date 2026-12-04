@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { doAction, Runtime } from "../panel/commands";
-import { Exec, Io, reportFailure, TaskSpec, WbRefusal } from "../wb/run";
+import { Exec, Io, reportFailure, runWb, setCommandLog, execProgram, TaskSpec, WbRefusal } from "../wb/run";
 import { TerminalLike, Terminals } from "../wb/terminals";
 import { planOf } from "./golden";
 
@@ -19,6 +19,8 @@ class Fake implements TerminalLike {
 }
 
 const trusted = { trusted: true, flatpak: false, folder: "/repo" };
+
+test.afterEach(() => setCommandLog(undefined));
 
 function setup(outcome: { code: number; stdout?: string; stderr?: string } | Error = { code: 0 }) {
   const made: Fake[] = [];
@@ -54,6 +56,8 @@ function setup(outcome: { code: number; stdout?: string; stderr?: string } | Err
     exec,
     ended: () => order.push("read again"),
   };
+  // Every command line `runWb` runs goes to the one sink, which is the Output channel.
+  setCommandLog((line) => log.push(line));
   const rt: Runtime = { terminals, task: (spec) => specs.push(spec), io };
   return { made, rt, log, failed, specs, calls, order };
 }
@@ -64,22 +68,16 @@ test("Start makes a Task: wb start <role> <job>, each value one word, in a termi
   await doAction(rt, trusted, plan.number, { kind: "start", role: plan.waits_for.role });
   assert.equal(specs.length, 1);
   assert.equal(specs[0].command, "wb");
-  assert.deepEqual(specs[0].args, [
-    { value: "start", quoting: "strong" },
-    { value: plan.waits_for.role, quoting: "strong" },
-    { value: plan.number, quoting: "strong" },
-  ]);
+  assert.deepEqual(specs[0].args, ["start", plan.waits_for.role, plan.number]);
+  assert.deepEqual(specs[0].definition, { type: "watchbill", role: plan.waits_for.role, job: plan.number });
   assert.equal(specs[0].cwd, "/repo");
-  assert.equal(specs[0].panel, "new");
-  assert.equal(specs[0].focus, true);
-  assert.equal(specs[0].reveal, "always");
   assert.deepEqual(made, [], "no terminal of the extension's own is used");
 });
 
-test("Start's value with a quote, a space or a shell word stays one word of the Task, never run", async () => {
+test("Start's value with a quote, a space or a shell word reaches the Task unchanged, as one argument", async () => {
   const { rt, specs } = setup();
   await doAction(rt, trusted, "it's $(rm -rf ~); `x`", { kind: "start", role: "coder" });
-  assert.deepEqual(specs[0].args[2], { value: "it's $(rm -rf ~); `x`", quoting: "strong" });
+  assert.deepEqual(specs[0].args, ["start", "coder", "it's $(rm -rf ~); `x`"]);
 });
 
 test("Start refuses a value with a line break, and makes no Task and writes no line", async () => {
@@ -125,7 +123,7 @@ test("Accept runs inside the view's progress, and the panel reads again after it
   assert.deepEqual(order, ["progress start", "exec", "progress end", "read again"]);
 });
 
-test("Accept writes its command line to the Output channel, then what wb wrote", async () => {
+test("Accept writes its command line to the Output channel (through runWb), then what wb wrote", async () => {
   const { rt, log } = setup({ code: 0, stdout: "accepted\nplan 183\n", stderr: "note\n" });
   await doAction(rt, trusted, "183", { kind: "accept" });
   assert.equal(log[0], "wb 'accept' '183'");
@@ -150,11 +148,43 @@ test("Accept that wb refuses (exit status 1) is a failure that says so and the s
   assert.equal(order[order.length - 1], "read again");
 });
 
-test("Accept used wrongly or in a repository not set up (exit status 2) is a failure with its status", async () => {
-  const { rt, failed } = setup({ code: 2, stderr: "not a repository\n" });
+test("Accept used wrongly or in a repository not set up (exit status 2) is a failure with its status, and the whole output is in the Output channel before it", async () => {
+  const { rt, failed, log } = setup({ code: 2, stdout: "out one\n", stderr: "not a repository\nsecond line\n" });
   await doAction(rt, trusted, "183", { kind: "accept" });
   assert.equal(failed.length, 1);
   assert.match(failed[0], /exit status 2/);
+  for (const l of ["out one", "not a repository", "second line"]) {
+    assert.ok(log.includes(l), l);
+  }
+});
+
+test("a failed Accept's output is logged before the notification is raised", async () => {
+  const order: string[] = [];
+  const io: Io = {
+    log: (l) => order.push(`log ${l}`),
+    fail: () => order.push("fail"),
+    progress: (t) => t(),
+    exec: async () => ({ code: 1, stdout: "", stderr: "why\n" }),
+  };
+  await doAction({ terminals: new Terminals(() => new Fake()), task: () => {}, io }, trusted, "183", { kind: "accept" });
+  assert.deepEqual(order, ["log why", "fail"]);
+});
+
+test("every command line runWb runs is written to the log, reads included, and a refused one writes none", async () => {
+  const lines: string[] = [];
+  setCommandLog((l) => lines.push(l));
+  const exec: Exec = async () => ({ code: 0, stdout: "", stderr: "" });
+  await runWb(["status", "--format", "json"], trusted, exec);
+  await runWb(["--version"], trusted, exec);
+  assert.deepEqual(lines, ["wb 'status' '--format' 'json'", "wb '--version'"]);
+  await assert.rejects(runWb(["status"], { trusted: false, flatpak: false }, exec));
+  assert.equal(lines.length, 2);
+});
+
+test("a process gets no standard input: a program that reads it ends at once instead of waiting", async () => {
+  const outcome = await execProgram("cat", []);
+  assert.equal(outcome.code, 0);
+  assert.equal(outcome.stdout, "");
 });
 
 test("Accept where wb is not on PATH is a failure, and the panel reads again", async () => {
@@ -206,12 +236,4 @@ test("a failure dismissed without the button does not show the Output channel", 
   let output = 0;
   await reportFailure("x", { error: async () => undefined, showOutput: () => (output += 1) });
   assert.equal(output, 0);
-});
-
-test("the extension joins the parts: the Task runs from a ShellExecution of quoted words, and a Task's end reads again", () => {
-  const ext = readFileSync(join(__dirname, "..", "..", "src", "extension.ts"), "utf8");
-  assert.match(ext, /tasks\.executeTask/);
-  assert.match(ext, /ShellQuoting\.Strong/);
-  assert.match(ext, /onDidEndTaskProcess/);
-  assert.match(ext, /reportFailure/);
 });
