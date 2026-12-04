@@ -1,0 +1,52 @@
+// The architecture of the VS Code extension in C4 (#70): its container and its components.
+// Each component names its files under `paths`; src/test/ is not a module. test/architecture70.test.ts holds that true.
+// wb, its contracts and the person are in fa1k3n/watchbill; the uses of this extension of them are added there.
+
+specification {
+  element person
+  element system
+  element container
+  element component
+  element contract
+  element library
+}
+
+model {
+
+  extension = container 'Watchbill extension' {
+    technology 'TypeScript, a VS Code workspace extension'
+    description 'Shows what wb prints: it runs wb as a process, reads its JSON forms and decides nothing'
+
+    activation = component 'Activation and commands' {
+      description 'Starts in a trusted git repository, registers the commands, the view and the one Output channel, and lets a person start, accept and open a session'
+      metadata {
+        paths ['src/extension.ts']
+      }
+    }
+
+    panel = component 'Panel' {
+      description 'The view of the jobs and plans: its model, rows, filter, last read, one read at a time, and the actions of a row'
+      metadata {
+        paths ['src/panel/commands.ts', 'src/panel/html.ts', 'src/panel/last.ts', 'src/panel/load.ts', 'src/panel/model.ts', 'src/panel/reading.ts', 'src/panel/view.ts']
+      }
+    }
+
+    runner = component 'wb process' {
+      description 'The one module that runs wb (#19): the handshake on version and format, the JSON forms of status, tasks, terminals, quoting and the limit on refreshing'
+      metadata {
+        paths ['src/version.ts', 'src/wb/handshake.ts', 'src/wb/quote.ts', 'src/wb/run.ts', 'src/wb/status.ts', 'src/wb/task.ts', 'src/wb/terminals.ts', 'src/wb/throttle.ts', 'src/wb/where.ts']
+      }
+    }
+
+  }
+
+}
+
+views {
+
+  view index of extension {
+    title 'The components of the extension'
+    include *
+  }
+
+}
