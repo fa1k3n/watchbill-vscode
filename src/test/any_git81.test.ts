@@ -148,3 +148,12 @@ test("the status bar is hidden where no folder holds a repository, and shown whe
   const notSetUp = statusBarOf(await loadPanel({ trusted: true, flatpak: false, folder: "/a" }, exec, 0));
   assert.notEqual(notSetUp.hidden, true);
 });
+
+test("the status bar is hidden where no folder holds a repository, also where the workspace is not trusted", async () => {
+  const exec: Exec = async () => ({ code: 0, stdout: "", stderr: "" });
+  const loaded = await loadPanel({ trusted: false, flatpak: false, noRepository: true }, exec, 0);
+  assert.equal(statusBarOf(loaded).hidden, true);
+  // Untrusted with a repository is still shown as "cannot read".
+  const withRepo = await loadPanel({ trusted: false, flatpak: false, folder: "/a" }, exec, 0);
+  assert.notEqual(statusBarOf(withRepo).hidden, true);
+});
