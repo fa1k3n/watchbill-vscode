@@ -29,6 +29,7 @@ The folder `built/` holds the panel as built, from the made-up data (brake-contr
 - `filter-52.png`: the filter, #52.
 - `more-54.png`: the more menu, #54.
 - `fold-67.png`: the fold-out polish, as built at 7f467ae, #67 (PR #68).
+- `top-room-71.png`: the room at the panel's top, as built at 15e3371, #71 (PR #72). The owner looked at it on the NUC on 2026-12-04 and said it looks good.
 
 ## The elements
 

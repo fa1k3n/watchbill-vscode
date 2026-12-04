@@ -17,19 +17,16 @@ const sides = (block: string, prop: string): number[] => {
   return [t, r, b, l];
 };
 
-test("the panel has about 6 px of room at its top", () => {
+test("the panel has about 6 px of room at its top, and the filter box adds none of its own", () => {
   assert.deepEqual(sides(rule("body"), "padding"), [6, 8, 12, 8]);
+  assert.doesNotMatch(rule(".search"), /margin(-top)?: [1-9]/);
 });
 
 test("the read line has no room of its own above it, and keeps its 4 px below", () => {
   assert.deepEqual(sides(rule(".read"), "margin"), [0, 0, 4, 0]);
 });
 
-test("the filter box has no room of its own above it", () => {
-  assert.doesNotMatch(rule(".search"), /margin(-top)?: [1-9]/);
-});
-
 test("a line that comes first, as \"Reading wb status.\" or a refusal, has no room of its own above it", () => {
-  assert.match(html, /const top = el\("div", "top"\);/);
+  assert.match(html, /el\("div", "top"\)/);
   assert.match(rule(".top > .line"), /(?:^|[ ;])margin-top: 0;/);
 });
