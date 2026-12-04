@@ -186,9 +186,10 @@ test("a click on the empty area clears the selection; a click on a row, a header
   p.click(p.$("input"));
   assert.ok(has(p.row(ACCEPT), "selected"), "the filter box");
   p.click(p.row(RUNNING).querySelector(".gear")!);
-  assert.ok(has(p.row(ACCEPT), "selected") || has(p.row(RUNNING), "selected"), "a control");
+  assert.ok(has(p.row(ACCEPT), "selected"), "a control: the row that was selected stays");
+  assert.ok(!has(p.row(RUNNING), "selected"), "a control: its own row is not selected");
   p.click(p.$(".search"));
-  assert.ok(has(p.row(ACCEPT), "selected") || has(p.row(RUNNING), "selected"), "the frame of the filter box");
+  assert.ok(has(p.row(ACCEPT), "selected"), "the frame of the filter box: the row that was selected stays");
   p.click(p.row(ACCEPT));
   p.hover(p.row(RUNNING));
   p.advance(500);
@@ -206,6 +207,12 @@ test("the selection is never kept: the state holds the folded groups and the row
   assert.ok(p.states.length > 0);
   for (const s of p.states) assert.deepEqual(Object.keys(s).sort(), ["folded", "open"]);
   assert.deepEqual(p.states.at(-1), { folded: [], open: [ACCEPT] });
+});
+
+test("the selection is not read back: a state that holds `selected` selects no row", () => {
+  const p = shown(["plan_to_accept", "running"], { folded: [], open: [], selected: ACCEPT });
+  assert.equal(p.$$(".selected").length, 0);
+  assert.equal(list(p).attrs["aria-activedescendant"] ?? null, null);
 });
 
 // The gear's menu
