@@ -120,10 +120,6 @@ export const execProgram: Exec = (program, args, cwd, onLine) =>
     });
   });
 
-/**
- * Runs `wb` with `args`. Exit statuses 0 and 1 are results (`wb` did it, or said it does not hold); 2 means the
- * repository is not set up or the command was used wrongly, and is said in one line.
- */
 let commandLog: ((line: string) => void) | undefined;
 
 /** Where the line of every command `runWb` runs is written: the Watchbill Output channel (#58). */
@@ -131,6 +127,10 @@ export function setCommandLog(sink: ((line: string) => void) | undefined): void 
   commandLog = sink;
 }
 
+/**
+ * Runs `wb` with `args`. Exit statuses 0 and 1 are results (`wb` did it, or said it does not hold); 2 means the
+ * repository is not set up or the command was used wrongly, and is said in one line.
+ */
 export async function runWb(
   args: string[],
   where: Where,
@@ -252,6 +252,10 @@ export interface TaskSpec {
 /** The Task that runs `wb` with `args` for `role` and `job`. Throws on a value with a control character, as a typed one is refused. */
 export function taskSpec(args: string[], where: Where, of: { role: string; job: string }): TaskSpec {
   args.forEach((a) => quote(a));
+  // VS Code replaces `${...}` in a task's arguments, a process task's too, before the program starts.
+  if (args.some((a) => a.includes("${"))) {
+    throw new Error("a value with ${ cannot be run in a Task: VS Code would replace it before wb starts");
+  }
   return { command: "wb", args, cwd: where.folder, definition: { type: "watchbill", role: of.role, job: of.job } };
 }
 

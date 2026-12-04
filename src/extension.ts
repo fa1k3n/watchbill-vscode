@@ -48,6 +48,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     output,
+    { dispose: () => setCommandLog(undefined) },
     panel,
     vscode.window.registerWebviewViewProvider(VIEW_ID, panel),
     vscode.commands.registerCommand("watchbill.refresh", () => panel.refresh()),
