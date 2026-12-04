@@ -172,14 +172,15 @@ export async function runWb(
 
 /** Refuses where no `wb` command may run or be typed: a workspace that is not trusted, and a Flatpak VS Code. */
 export function checkWhere(where: Where): void {
+  // No repository comes first, whatever else holds: nothing of Watchbill shows then (#81).
+  if (where.noRepository) {
+    throw new WbRefusal("no-repository", "No folder of this workspace holds a git repository, so no wb command runs.");
+  }
   if (!where.trusted) {
     throw new WbRefusal(
       "untrusted",
       "This workspace is not trusted, so no wb command runs: wb runs its patterns. The panel reads wb once the workspace is trusted.",
     );
-  }
-  if (where.noRepository) {
-    throw new WbRefusal("no-repository", "No folder of this workspace holds a git repository, so no wb command runs.");
   }
   if (where.flatpak) {
     throw new WbRefusal(

@@ -49,7 +49,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   private readonly throttle = new Throttle(1000, () => void this.refresh());
 
   /** True where no folder holds a git repository: the status bar's items are hidden (#81). */
-  private hiddenBar = false;
+  private hiddenBar: boolean;
 
   constructor(
     private readonly where: () => Where,
@@ -57,6 +57,8 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     private readonly say: (err: unknown) => void,
     private readonly state: vscode.Memento,
   ) {
+    // Worked out at start, so neither the first read's spinner nor a kept reading shows where there is no repository.
+    this.hiddenBar = where().noRepository === true;
     // Left, after the branch of VS Code's own source control item; each count one item, its codicon and its text.
     this.counts = new Map(
       KINDS.map((key, i) => {
@@ -84,7 +86,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     );
     // The last reading, at once, with its age, and the status bar's counts from it (#64); a new read follows.
     const kept = fromKept(this.state.get(KEY));
-    if (kept) {
+    if (kept && !this.hiddenBar) {
       this.showing.shown(kept.status, kept.at);
       this.display(this.seenOf(kept.status));
     }
