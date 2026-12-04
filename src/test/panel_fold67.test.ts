@@ -336,31 +336,7 @@ test("the copy icon is the button: role button, says Copy hash, can take the foc
   assert.notEqual(h.tabIndex, 0);
 });
 
-test("a click on the copy icon sends the row's number, the job's index and the short hash it shows, never the whole hash", () => {
-  const { out, posted } = openRow();
-  const icons = all(out).filter((n) => has(n, "copy"));
-  let stopped = false;
-  (icons[1].onclick as (e: unknown) => void)({ preventDefault: () => {}, stopPropagation: () => (stopped = true) });
-  assert.deepEqual(posted.at(-1), { type: "copy", number: "42-debounce", job: 1, shown: "a41f3c07be92" });
-  assert.ok(stopped, "the click does not also select the row");
-  assert.ok(!JSON.stringify(posted).includes(HASH.slice(0, 13)));
-});
-
-test("Enter or Space on the copy icon with the focus copies as a click does; another key does not", () => {
-  const { out, posted } = openRow();
-  const c = all(out).find((n) => has(n, "copy"))!;
-  const key = (k: string) => (c.onkeydown as (e: unknown) => void)({ key: k, preventDefault: () => {}, stopPropagation: () => {} });
-  key("Enter");
-  key(" ");
-  key("a");
-  assert.deepEqual(
-    posted.filter((m) => (m as { type: string }).type === "copy"),
-    [
-      { type: "copy", number: "42-debounce", job: 0, shown: HASH.slice(0, 12) },
-      { type: "copy", number: "42-debounce", job: 0, shown: HASH.slice(0, 12) },
-    ],
-  );
-});
+// #66: what a click, Enter or Space on the copy icon sends is tested by running the page (panel_page66.test.ts).
 
 test("the copy icon is 14 to 16 px, in descriptionForeground, brighter under the pointer, outlined with the focus", () => {
   const c = rule(".out .copy");

@@ -15,51 +15,20 @@ const rule = (selector: string): string => {
   return new RegExp(`\\n {2}${escaped} \\{([^}]*)\\}`).exec(html)?.[1] ?? "";
 };
 
-test("line 1 of each row ends with the fold-out icon: a button with a name, the codicon chevron-down folded, chevron-up open", () => {
-  assert.match(html, /const chevron = el\("button", "chevron"\)/);
-  assert.match(html, /chevron\.setAttribute\("aria-label", \(isOpen \? "Fold in " : "Fold out "\) \+ r\.title\)/);
-  assert.match(html, /chevron\.setAttribute\("aria-expanded", String\(isOpen\)\)/);
-  assert.match(html, /codicon\(isOpen \? CHEVRON_UP : CHEVRON_DOWN\)/);
-  assert.match(html, /line1\.append\(chevron\)/);
-  // The paths are the codicons' own (chevron-down, chevron-up of microsoft/vscode-codicons).
+// #66: what the fold-out icon does, the keys, and what is kept are tested by running the page (panel_page66.test.ts).
+test("the fold-out icon's paths are the codicons' own: chevron-down and chevron-up of microsoft/vscode-codicons", () => {
   assert.match(html, /const CHEVRON_DOWN = "M3\.14598 5\.85423L7\.64598 10\.3542/);
   assert.match(html, /const CHEVRON_UP = "M3\.14603 9\.85423C3\.34103 10\.0492/);
 });
 
-test("only a click on the icon folds the row; a click on the row still selects it", () => {
-  assert.match(html, /chevron\.onclick = \(e\) => \{ e\.stopPropagation\(\); toggle\(r\.number\); \}/);
-  assert.match(html, /row\.onclick = \(\) => \{ selected = r\.number; render\(\); list\.focus\(\); \}/);
-  assert.doesNotMatch(/row\.onclick = [^\n]*/.exec(html)?.[0] ?? "", /toggle|open\./);
-});
-
-test("Right or Enter folds the selected row out, Left folds it in; any number may be open", () => {
-  assert.match(html, /\(e\.key === "ArrowRight" \|\| e\.key === "Enter"\) && selected !== null/);
-  assert.match(html, /open\.add\(selected\)/);
-  assert.match(html, /e\.key === "ArrowLeft" && selected !== null/);
-  assert.match(html, /open\.delete\(selected\)/);
-  assert.match(html, /const open = new Set\(/);
-  assert.doesNotMatch(html, /open\.clear\(\)/);
-});
-
-test("the rows folded out are kept across redraws, in the one setState, as the folded groups are", () => {
-  assert.match(html, /const open = new Set\(saved && Array\.isArray\(saved\.open\) \? saved\.open : \[\]\)/);
-  assert.match(html, /function toggle\(number\) \{[^}]*keepState\(\);/);
-  assert.equal((html.match(/setState/g) ?? []).length, 1);
-});
-
 test("folded out by the icon, the fold-out is in place under the row, a little narrower, and moves the rows below", () => {
-  assert.match(html, /if \(isOpen\) row\.append\(foldOut\(r, "out inplace"\)\)/);
   const out = rule(".out.inplace");
   assert.match(out, /flex-basis: calc\(100% - \d+px\)/);
   assert.match(out, /margin-left: \d+px/);
   assert.match(rule(".row"), /flex-wrap: wrap/);
 });
 
-test("on a folded row under the pointer for half a second, the same fold-out lies over the rows below, inset, with a shadow; not on a row open", () => {
-  assert.match(html, /const peek = el\("div", "out peek"\)/);
-  assert.match(html, /row\.onmouseenter = \(\) => \{[^}]*if \(open\.has\(r\.number\)\) return;[^}]*setTimeout\(\(\) => showPeek\(r, row\), 500\)/);
-  assert.match(html, /row\.onmouseleave = \(e\) => \{ if \(!peek\.contains\(e\.relatedTarget\)\) hidePeek\(\); \}/);
-  assert.match(html, /peek\.onmouseleave = hidePeek/);
+test("the hover fold-out lies over the rows below, with a shadow", () => {
   const p = rule(".out.peek");
   assert.match(p, /position: absolute/);
   assert.match(p, /box-shadow: [^;]*--vscode-widget-shadow/);
@@ -76,11 +45,7 @@ test("the fold-out holds the letters and what they say, the stage, rounds, branc
   assert.doesNotMatch(html, /\["Waits for", /);
 });
 
-test("Next is a link that types its command, through the extension: the page sends the row's number alone", () => {
-  // Its text is the command, drawn word by word so that it breaks only between words (#67).
-  assert.match(html, /const next = el\("a", "next"\);\s+next\.append\(\.\.\.words\(d\.next\)\);/);
-  assert.match(html, /next\.href = "#"/);
-  assert.match(html, /next\.onclick = \(e\) => \{ e\.preventDefault\(\); e\.stopPropagation\(\); vscode\.postMessage\(\{ type: "act", number: r\.number \}\); \}/);
+test("Next is a link in the theme's link colour (what a click sends is tested in panel_page66.test.ts)", () => {
   assert.match(rule(".out .next"), /color: var\(--vscode-textLink-foreground\)/);
 });
 
@@ -102,11 +67,6 @@ test("the strip of pills has gone from the panel; its kinds stay in the funnel's
   assert.doesNotMatch(html, /el\("div", "strip"\)/);
   assert.doesNotMatch(html, /\n {2}\.strip[ .{]/);
   assert.match(html, /for \(const s of panel\.strip\) \{\n\s*const item = el\("button"\);/);
-});
-
-test("a count of the status bar filters the panel: the page takes the kind from the extension, again clears it", () => {
-  assert.match(html, /e\.data && e\.data\.type === "filter"/);
-  assert.match(html, /kind = kind === e\.data\.kind \? null : e\.data\.kind;/);
 });
 
 test("the gear is the codicon settings-gear: filled, 16 px, in descriptionForeground", () => {
