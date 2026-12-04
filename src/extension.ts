@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
-import { checkWhere, reportFailure, TaskSpec, Where } from "./wb/run";
+import { checkWhere, reportFailure, setCommandLog, Where } from "./wb/run";
+import { makeTask, TASK_SOURCE } from "./wb/task";
 import { versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
 import { Terminals } from "./wb/terminals";
@@ -21,12 +22,17 @@ export function activate(context: vscode.ExtensionContext): void {
     );
     return { trusted: vscode.workspace.isTrusted, flatpak: isFlatpak(), folder, noRepository: folder === undefined };
   };
-  const terminals = new Terminals(() => vscode.window.createTerminal(terminalOptions(where())));
+  const terminals = new Terminals(
+    () => vscode.window.createTerminal(terminalOptions(where())),
+    (line) => output.appendLine(line),
+  );
+  // Every command line `wb` is run with, reads included, is written to the one Output channel, as the Git extension's (#58).
+  setCommandLog((line) => output.appendLine(line));
 
   const panel = new PanelView(where, terminals, say, context.workspaceState);
   // Start runs as a VS Code Task and Accept as a process (#79); each command line is in the Output channel (#58).
   panel.runtime = {
-    task: (spec) => void vscode.tasks.executeTask(taskOf(spec)),
+    task: (spec) => void vscode.tasks.executeTask(makeTask(vscodeKit, spec)),
     io: {
       log: (line) => output.appendLine(line),
       fail: (message) =>
@@ -98,24 +104,13 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 }
 
-const TASK_SOURCE = "Watchbill";
-
-/** The VS Code Task for `spec`: a ShellExecution whose values are each one strongly quoted word of the shell. */
-function taskOf(spec: TaskSpec): vscode.Task {
-  const execution = new vscode.ShellExecution(
-    spec.command,
-    spec.args.map((a) => ({ value: a.value, quoting: vscode.ShellQuoting.Strong })),
-    { cwd: spec.cwd },
-  );
-  const name = [spec.command, ...spec.args.map((a) => a.value)].join(" ");
-  const task = new vscode.Task({ type: "watchbill" }, vscode.TaskScope.Workspace, name, TASK_SOURCE, execution);
-  task.presentationOptions = {
-    reveal: vscode.TaskRevealKind.Always,
-    focus: spec.focus,
-    panel: vscode.TaskPanelKind.New,
-    clear: false,
-  };
-  return task;
-}
+/** VS Code's parts of a Task: a process execution, so that no shell reads a value (#79). */
+const vscodeKit = {
+  process: (command: string, args: string[], options: { cwd?: string }) => new vscode.ProcessExecution(command, args, options),
+  task: (definition: vscode.TaskDefinition, name: string, source: string, execution: vscode.ProcessExecution) =>
+    new vscode.Task(definition, vscode.TaskScope.Workspace, name, source, execution),
+  reveal: vscode.TaskRevealKind.Always,
+  panel: vscode.TaskPanelKind.New,
+};
 
 export function deactivate(): void {}

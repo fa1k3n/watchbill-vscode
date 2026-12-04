@@ -265,7 +265,8 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   }
 
   /**
-   * Types the action of the row the webview names. What is typed comes from the reading shown, never from the webview.
+   * Runs the action of the row the webview names: Start as a Task, Accept as a process, Answer typed (#79). What runs comes
+   * from the reading shown, never from the webview.
    * It acts at once, also while a read runs, and `wb` refuses what no longer holds (the owner, 2026-12-04, #64).
    */
   private act(number: string): void {

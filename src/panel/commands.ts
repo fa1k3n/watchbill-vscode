@@ -35,7 +35,7 @@ export async function doAction(rt: Runtime, where: Where, job: string, action: A
   const args = argsOf(job, action);
   switch (action.kind) {
     case "start": {
-      const spec = taskSpec(args, where);
+      const spec = taskSpec(args, where, { role: action.role, job });
       rt.io.log(commandLine(args));
       rt.task(spec);
       return;

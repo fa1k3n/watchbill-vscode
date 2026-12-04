@@ -48,6 +48,8 @@ export class WbRefusal extends Error {
   constructor(
     readonly kind: RefusalKind,
     message: string,
+    /** What `wb` wrote, where the refusal is its exit status 2: kept so that all of it can be logged. */
+    readonly outcome?: Outcome,
   ) {
     super(message);
     this.name = "WbRefusal";
@@ -63,7 +65,7 @@ const MAX_OUTPUT = 16 * 1024 * 1024;
  */
 export const execProgram: Exec = (program, args, cwd, onLine) =>
   new Promise((resolve, reject) => {
-    const child = spawn(program, args, { shell: false, cwd, env: { ...process.env, NO_COLOR: "1" } });
+    const child = spawn(program, args, { shell: false, stdio: ["ignore", "pipe", "pipe"], cwd, env: { ...process.env, NO_COLOR: "1" } });
     let stdout = "";
     let stderr = "";
     let rest = "";
@@ -122,6 +124,13 @@ export const execProgram: Exec = (program, args, cwd, onLine) =>
  * Runs `wb` with `args`. Exit statuses 0 and 1 are results (`wb` did it, or said it does not hold); 2 means the
  * repository is not set up or the command was used wrongly, and is said in one line.
  */
+let commandLog: ((line: string) => void) | undefined;
+
+/** Where the line of every command `runWb` runs is written: the Watchbill Output channel (#58). */
+export function setCommandLog(sink: ((line: string) => void) | undefined): void {
+  commandLog = sink;
+}
+
 export async function runWb(
   args: string[],
   where: Where,
@@ -129,6 +138,7 @@ export async function runWb(
   onLine?: (line: string) => void,
 ): Promise<Outcome> {
   checkWhere(where);
+  commandLog?.(commandLine(args));
   let outcome: Outcome;
   // The lines given as they came; the rest are given when `wb` ends, as a `wb` before fa1k3n/watchbill#570 writes them.
   let given = 0;
@@ -148,7 +158,7 @@ export async function runWb(
   }
   if (outcome.code === 2) {
     const said = outcome.stderr.split("\n", 1)[0]?.trim() ?? "";
-    throw new WbRefusal("not-set-up", `wb says the repository is not set up, or was used wrongly${said ? `: ${said}` : "."}`);
+    throw new WbRefusal("not-set-up", `wb says the repository is not set up, or was used wrongly${said ? `: ${said}` : "."}`, outcome);
   }
   if (onLine) {
     const lines = outcome.stdout.split("\n");
@@ -200,52 +210,49 @@ export interface Io {
  */
 export async function runVisible(args: string[], where: Where, io: Io): Promise<void> {
   checkWhere(where);
-  const line = commandLine(args);
   const words = `wb ${args.join(" ")}`;
-  io.log(line);
-  try {
-    const outcome = await io.progress(() => runWb(args, where, io.exec));
+  const logOutput = (outcome: Outcome) => {
     for (const text of [outcome.stdout, outcome.stderr]) {
       text
         .split("\n")
         .filter((l, i, all) => l !== "" || i < all.length - 1)
         .forEach((l) => io.log(l));
     }
+  };
+  try {
+    // The command line is written by `runWb`, as every other.
+    const outcome = await io.progress(() => runWb(args, where, io.exec));
+    logOutput(outcome);
     if (outcome.code !== 0) {
       io.fail(`${words} failed with exit status ${outcome.code}.`);
     }
   } catch (err) {
     const said = err instanceof Error ? err.message : String(err);
-    io.log(said);
+    if (err instanceof WbRefusal && err.outcome) {
+      logOutput(err.outcome);
+    } else {
+      io.log(said);
+    }
     io.fail(err instanceof WbRefusal && err.kind === "not-set-up" ? `${words} failed with exit status 2. ${said}` : `${words} failed. ${said}`);
   } finally {
     io.ended?.();
   }
 }
 
-/** A VS Code Task, as plain data: the extension turns it into `vscode.Task` with a `ShellExecution`. */
+/** A VS Code Task, as plain data: `wb` and its arguments, run as a process with no shell (`src/wb/task.ts`). */
 export interface TaskSpec {
   command: "wb";
-  /** Each value one word of the shell: VS Code quotes it strongly, so nothing in it is run. */
-  args: { value: string; quoting: "strong" }[];
+  /** Each value is one argument, unchanged: no shell sees it. */
+  args: string[];
   cwd?: string;
-  /** A terminal of its own for each task, shown and focused. */
-  panel: "new";
-  reveal: "always";
-  focus: true;
+  /** What makes a Start of this role and job one task: VS Code keys a task by its definition. */
+  definition: { type: "watchbill"; role: string; job: string };
 }
 
-/** The Task that runs `wb` with `args`. Throws on a value with a control character, as a typed one is refused. */
-export function taskSpec(args: string[], where: Where): TaskSpec {
+/** The Task that runs `wb` with `args` for `role` and `job`. Throws on a value with a control character, as a typed one is refused. */
+export function taskSpec(args: string[], where: Where, of: { role: string; job: string }): TaskSpec {
   args.forEach((a) => quote(a));
-  return {
-    command: "wb",
-    args: args.map((value) => ({ value, quoting: "strong" as const })),
-    cwd: where.folder,
-    panel: "new",
-    reveal: "always",
-    focus: true,
-  };
+  return { command: "wb", args, cwd: where.folder, definition: { type: "watchbill", role: of.role, job: of.job } };
 }
 
 /** What a failure notification needs of VS Code. */
