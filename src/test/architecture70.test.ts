@@ -34,7 +34,7 @@ function modelText(): string {
 
 /** Whether a file name is one of a module: what tsc compiles as TypeScript. */
 function isModuleFile(name: string): boolean {
-  return name.endsWith(".ts");
+  return /\.(ts|tsx|mts|cts)$/.test(name);
 }
 
 /** Every module file under src/, except under src/test/, repo-relative with `/`. */
@@ -57,7 +57,7 @@ function modulesOfSrc(): string[] {
 }
 
 /** What is wrong between a model and the files: a module no component names, a path named twice, a path named
- * that is not there. */
+ * that is not there, or is there and is not a module. */
 function faults(model: string, files: string[], exists: (path: string) => boolean): string[] {
   const count = new Map<string, number>();
   for (const path of namedPaths(model)) {
@@ -76,6 +76,8 @@ function faults(model: string, files: string[], exists: (path: string) => boolea
     }
     if (!exists(path)) {
       found.push(`${path} is named, and is not there`);
+    } else if (!files.includes(path)) {
+      found.push(`${path} is named, and is not a module of src/`);
     }
   }
   return found;

@@ -1,5 +1,5 @@
 // The architecture of the VS Code extension in C4 (#70): its container and its components.
-// Each component names its files under `paths`; src/test/ is not a module. test/architecture70.test.ts holds that true.
+// Each component names its files under `paths`; src/test/ is not a module. src/test/architecture70.test.ts holds that true.
 // wb, its contracts and the person are in fa1k3n/watchbill; the uses of this extension of them are added there.
 
 specification {
@@ -18,7 +18,7 @@ model {
     description 'Shows what wb prints: it runs wb as a process, reads its JSON forms and decides nothing'
 
     activation = component 'Activation and commands' {
-      description 'Starts in a trusted git repository, registers the commands, the view and the one Output channel, and lets a person start, accept and open a session'
+      description 'Starts in a trusted git repository, registers the commands, the view and the one Output channel, makes the VS Code Task of a Start and the terminals of a session, and lets a person start, accept and open one'
       metadata {
         paths ['src/extension.ts']
       }
@@ -32,7 +32,7 @@ model {
     }
 
     runner = component 'wb process' {
-      description 'The one module that runs wb (#19): the handshake on version and format, the JSON forms of status, tasks, terminals, quoting and the limit on refreshing'
+      description 'The one module that runs wb (#19): the handshake on version and format, the JSON forms of status, the specs of tasks and terminals, quoting, the limit on refreshing, and where it runs (the folder, Flatpak, the options of a terminal)'
       metadata {
         paths ['src/version.ts', 'src/wb/handshake.ts', 'src/wb/quote.ts', 'src/wb/run.ts', 'src/wb/status.ts', 'src/wb/task.ts', 'src/wb/terminals.ts', 'src/wb/throttle.ts', 'src/wb/where.ts']
       }
