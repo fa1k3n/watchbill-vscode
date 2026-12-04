@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { agoOf } from "./last";
 import { formatWait, GROUP_KEYS, peekTop } from "./model";
 
 /** A nonce for the page's content security policy: 16 random bytes. */
@@ -111,6 +112,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .out .next:hover { color: var(--vscode-textLink-activeForeground); text-decoration: underline; }
   .out .next:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
   .line { margin: 12px 0; }
+  .read { margin: 6px 0 4px; font-size: 11px; color: var(--vscode-descriptionForeground); }
 </style></head>
 <body>
 <div id="root"></div>
@@ -141,12 +143,18 @@ export function panelHtml(nonce: string, cspSource: string): string {
 
   ${formatWait.toString()}
 
+  ${agoOf.toString()}
+
   ${peekTop.toString()}
 
   // The waits count on this page's own clock from the second each began; nothing here asks wb.
   const tick = () => {
     for (const e of document.querySelectorAll(".waited")) {
       e.textContent = formatWait(Date.now() / 1000 - Number(e.dataset.since));
+    }
+    // The age of the last reading shown while a new read runs (#64), on the same clock.
+    for (const e of document.querySelectorAll(".read")) {
+      e.textContent = agoOf(Date.now() / 1000 - Number(e.dataset.at));
     }
   };
   setInterval(tick, 60000);
@@ -242,6 +250,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
       const copy = (e) => { e.preventDefault(); e.stopPropagation(); vscode.postMessage({ type: "copy", number: r.number, job: i, shown: short }); };
       button.onclick = copy;
       button.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") copy(e); };
+      mark(button, r.number, "copy " + i);
       const unit = el("span", "unit");
       if (j.name) {
         const name = el("span", "part", j.name);
@@ -271,6 +280,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
       next.append(...words(d.next));
       next.href = "#";
       next.onclick = (e) => { e.preventDefault(); e.stopPropagation(); vscode.postMessage({ type: "act", number: r.number }); };
+      mark(next, r.number, "next");
       link = next;
     }
     part([["Last session", d.last ? parts(d.last) : null], ["Next", link]]);
@@ -320,9 +330,10 @@ export function panelHtml(nonce: string, cspSource: string): string {
   const PEEK_LIFT = 5;
   const peek = el("div", "out peek");
   peek.hidden = true;
-  let hoverTimer = null;
+  let hoverTimer = null, peekNumber = null;
   function hidePeek() { clearTimeout(hoverTimer); hoverTimer = null; peek.hidden = true; }
   function showPeek(r, row) {
+    peekNumber = r.number;
     peek.replaceChildren();
     fillFoldOut(peek, r);
     const at = row.getBoundingClientRect();
@@ -435,7 +446,31 @@ export function panelHtml(nonce: string, cspSource: string): string {
   function clearSelection() { if (selected === null) return; selected = null; render(); }
   document.addEventListener("click", (e) => { if (!e.target.closest(".row, .fold, .out, .search, button, input, a")) clearSelection(); });
 
+  // While wb's lines come, the rows are drawn again for each (#64): the control that had the focus, and the scroll, are
+  // put back on the same row's control, so that the list does not jump. A control kept so carries data-keep.
+  let keep = null, refocus = null;
+  function mark(e, number, key) {
+    e.dataset.keep = key;
+    if (keep && keep.number === number && keep.key === key) refocus = e;
+  }
   function render() {
+    const active = document.activeElement;
+    const activeRow = active && active.dataset && active.dataset.keep && active.closest ? active.closest(".row") : null;
+    keep = activeRow ? { number: activeRow.dataset.number, key: active.dataset.keep } : null;
+    refocus = null;
+    const scroller = document.scrollingElement;
+    const scrolled = scroller ? scroller.scrollTop : 0;
+    const peekWas = peek.hidden ? null : peekNumber;
+    let peekAgain = null;
+    draw((r, row) => { if (r.number === peekWas) peekAgain = [r, row]; });
+    keep = null;
+    if (refocus) refocus.focus();
+    refocus = null;
+    if (scroller) scroller.scrollTop = scrolled;
+    if (peekAgain) showPeek(peekAgain[0], peekAgain[1]);
+  }
+
+  function draw(drawn) {
     hidePeek();
     top.replaceChildren();
     list.replaceChildren();
@@ -449,6 +484,12 @@ export function panelHtml(nonce: string, cspSource: string): string {
     menu.replaceChildren();
     if (!data) { top.append(el("p", "line", "Reading wb status.")); return; }
     if (data.state === "cannot-read") { top.append(el("p", "line", data.line)); return; }
+    // The last reading, shown at once while a new read runs, says its age quietly; it goes when the read ends (#64).
+    if (data.readAt) {
+      const age = el("p", "read", agoOf(Date.now() / 1000 - data.readAt));
+      age.dataset.at = String(data.readAt);
+      top.append(age);
+    }
     const panel = data.panel;
     if (menuOpen) {
       search.append(menu);
@@ -531,6 +572,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
         chevron.setAttribute("aria-expanded", String(isOpen));
         chevron.append(codicon(isOpen ? CHEVRON_UP : CHEVRON_DOWN));
         chevron.onclick = (e) => { e.stopPropagation(); toggle(r.number); };
+        mark(chevron, r.number, "chevron");
         line1.append(chevron);
         body.append(line1);
         // Line 2: what it waits for, in plain words, cut with an ellipsis.
@@ -544,6 +586,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
         if (r.action && r.action.kind !== "start") {
           const b = el("button", "act", r.action.kind === "accept" ? "Accept" : "Answer\u2026");
           b.onclick = (e) => { e.stopPropagation(); vscode.postMessage({ type: "act", number: r.number }); };
+          mark(b, r.number, "act");
           line3.append(b);
         }
         const gear = el("button", "gear");
@@ -552,12 +595,14 @@ export function panelHtml(nonce: string, cspSource: string): string {
         gear.setAttribute("aria-haspopup", "menu");
         gear.append(codicon(GEAR, 24));
         gear.onclick = (e) => { e.stopPropagation(); openMenu(gear); };
+        mark(gear, r.number, "gear");
         line3.append(gear);
         body.append(line3);
         row.append(body);
         // Folded out by its icon: in place, under the row, as one block with it, and the rows below move down.
         if (isOpen) row.append(foldOut(r, "out inplace"));
         list.append(row);
+        drawn(r, row);
       }
     }
   }

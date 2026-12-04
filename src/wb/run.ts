@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { spawn } from "node:child_process";
 
 /**
  * The one module that runs `wb` (#19). Reading runs `wb` as a program with an argument list, never through a shell.
@@ -12,8 +12,14 @@ export interface Outcome {
   stderr: string;
 }
 
-/** Runs a program with an argument list. Rejects with an error whose `code` is `ENOENT` where it is not there. */
-export type Exec = (program: string, args: string[], cwd?: string) => Promise<Outcome>;
+/**
+ * Runs a program with an argument list. Rejects with an error whose `code` is `ENOENT` where it is not there, and with
+ * an error where it is killed by a signal or stopped at the cap of its output: it has not ended what it writes, so its
+ * output is not a result (the review of PR #69). Where
+ * `onLine` is given, each line of standard output may be given to it as it comes, without its line break (#64); a line
+ * not given so is given by `runWb` when the program ends.
+ */
+export type Exec = (program: string, args: string[], cwd?: string, onLine?: (line: string) => void) => Promise<Outcome>;
 
 /** What the extension knows of where it runs. */
 export interface Where {
@@ -47,33 +53,92 @@ export class WbRefusal extends Error {
   }
 }
 
-/** Runs the program with no shell, colour off, and the exit status kept. */
-export const execProgram: Exec = (program, args, cwd) =>
+/** The most standard output kept of one run, as `execFile`'s buffer was: past it the program is stopped. */
+const MAX_OUTPUT = 16 * 1024 * 1024;
+
+/**
+ * Runs the program with no shell, colour off, and the exit status kept; its standard output is read as it comes. A
+ * program killed by a signal, or stopped at the cap, is a failure, never exit status 1.
+ */
+export const execProgram: Exec = (program, args, cwd, onLine) =>
   new Promise((resolve, reject) => {
-    execFile(
-      program,
-      args,
-      { shell: false, cwd, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, NO_COLOR: "1" } },
-      (err, stdout, stderr) => {
-        const code = (err as { code?: unknown } | null)?.code;
-        if (code === "ENOENT") {
-          reject(err);
-          return;
-        }
-        resolve({ code: typeof code === "number" ? code : err ? 1 : 0, stdout: String(stdout), stderr: String(stderr) });
-      },
-    );
+    const child = spawn(program, args, { shell: false, cwd, env: { ...process.env, NO_COLOR: "1" } });
+    let stdout = "";
+    let stderr = "";
+    let rest = "";
+    let failed = false;
+    let capped = false;
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => {
+      if (capped) {
+        return;
+      }
+      if (stdout.length + chunk.length > MAX_OUTPUT) {
+        capped = true;
+        child.kill();
+        return;
+      }
+      stdout += chunk;
+      if (!onLine) {
+        return;
+      }
+      rest += chunk;
+      for (let at = rest.indexOf("\n"); at >= 0; at = rest.indexOf("\n")) {
+        const line = rest.slice(0, at);
+        rest = rest.slice(at + 1);
+        onLine(line);
+      }
+    });
+    child.stderr.on("data", (chunk: string) => {
+      if (stderr.length < MAX_OUTPUT) {
+        stderr += chunk;
+      }
+    });
+    child.on("error", (err: NodeJS.ErrnoException) => {
+      failed = true;
+      if (err.code === "ENOENT") {
+        reject(err);
+        return;
+      }
+      resolve({ code: 1, stdout, stderr });
+    });
+    child.on("close", (code, signal) => {
+      if (failed) {
+        return;
+      }
+      if (capped) {
+        reject(new Error(`${program} wrote more than 16 MiB and was stopped, so nothing of this run is read.`));
+      } else if (typeof code !== "number") {
+        reject(new Error(`${program} was stopped by ${signal ?? "a signal"} before it ended, so nothing of this run is read.`));
+      } else {
+        resolve({ code, stdout, stderr });
+      }
+    });
   });
 
 /**
  * Runs `wb` with `args`. Exit statuses 0 and 1 are results (`wb` did it, or said it does not hold); 2 means the
  * repository is not set up or the command was used wrongly, and is said in one line.
  */
-export async function runWb(args: string[], where: Where, exec: Exec = execProgram): Promise<Outcome> {
+export async function runWb(
+  args: string[],
+  where: Where,
+  exec: Exec = execProgram,
+  onLine?: (line: string) => void,
+): Promise<Outcome> {
   checkWhere(where);
   let outcome: Outcome;
+  // The lines given as they came; the rest are given when `wb` ends, as a `wb` before fa1k3n/watchbill#570 writes them.
+  let given = 0;
+  const each = onLine
+    ? (line: string) => {
+        given += 1;
+        onLine(line);
+      }
+    : undefined;
   try {
-    outcome = await exec("wb", args, where.folder);
+    outcome = await exec("wb", args, where.folder, each);
   } catch (err) {
     if ((err as { code?: unknown }).code === "ENOENT") {
       throw new WbRefusal("missing", "wb is not on PATH. Install the watchbill RPM on the machine of the repository.");
@@ -83,6 +148,13 @@ export async function runWb(args: string[], where: Where, exec: Exec = execProgr
   if (outcome.code === 2) {
     const said = outcome.stderr.split("\n", 1)[0]?.trim() ?? "";
     throw new WbRefusal("not-set-up", `wb says the repository is not set up, or was used wrongly${said ? `: ${said}` : "."}`);
+  }
+  if (onLine) {
+    const lines = outcome.stdout.split("\n");
+    if (lines[lines.length - 1] === "") {
+      lines.pop();
+    }
+    lines.slice(given).forEach((line) => onLine(line));
   }
   return outcome;
 }

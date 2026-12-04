@@ -23,7 +23,7 @@ export function activate(context: vscode.ExtensionContext): void {
   };
   const terminals = new Terminals(() => vscode.window.createTerminal(terminalOptions(where())));
 
-  const panel = new PanelView(where, terminals, say);
+  const panel = new PanelView(where, terminals, say, context.workspaceState);
   void panel.refresh();
 
   context.subscriptions.push(

@@ -4,11 +4,16 @@ import { Terminals } from "../wb/terminals";
 import { Where, WbRefusal } from "../wb/run";
 import { typeAction, typeStatus } from "./commands";
 import { makeNonce, panelHtml } from "./html";
+import { fromKept, KEY, Showing } from "./last";
 import { Loaded, loadPanel, statusBarOf } from "./load";
-import { Count, filterRows, hashOf, shouldNotify, statusCounts, statusItemName, StripItem } from "./model";
+import { buildPanel, Count, filterRows, hashOf, Panel, shouldNotify, statusCounts, statusItemName, StripItem } from "./model";
 import { Reader, spinning } from "./reading";
+import { Status } from "../wb/status";
 
 export const VIEW_ID = "watchbill.panel";
+
+/** What the panel shows: a complete read, the last reading, or a read so far; or the line that says why it cannot. */
+type Seen = { state: "shown"; panel: Panel; watch: string[] } | Extract<Loaded, { state: "cannot-read" }>;
 
 /** The kinds counted in the status bar, in the strip's order. */
 const KINDS: StripItem["key"][] = ["needs_you", "running", "not_started", "not_read"];
@@ -16,11 +21,18 @@ const KINDS: StripItem["key"][] = ["needs_you", "running", "not_started", "not_r
 /**
  * The side panel, its status bar items, and the one notification when the state turns to needs you. It is read
  * again on a command, on a change of a path `wb status` names in `watch`, and when the panel is shown. Never on a
- * timer. Nothing is kept but the last reading, which the next one replaces.
+ * timer. Nothing is kept but the last reading, which the next one replaces: in the extension's storage for this
+ * workspace, so that it is shown at once on opening, with its age, while a new read runs (#64). Its loss changes nothing
+ * shown after the next read.
  */
 export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable {
   private view: vscode.WebviewView | undefined;
-  private loaded: Loaded | undefined;
+  /** What is shown now. */
+  private loaded: Seen | undefined;
+  /** The last complete read, for the one notification. */
+  private lastRead: Loaded | undefined;
+  /** The reading shown, and its age (#64). */
+  private readonly showing = new Showing();
   private watchKey = "";
   private watchers: vscode.Disposable[] = [];
   /** The counts of the status bar, beside the branch (#61): the strip of pills, moved there. */
@@ -38,6 +50,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     private readonly where: () => Where,
     private readonly terminals: Terminals,
     private readonly say: (err: unknown) => void,
+    private readonly state: vscode.Memento,
   ) {
     // Left, after the branch of VS Code's own source control item; each count one item, its codicon and its text.
     this.counts = new Map(
@@ -62,6 +75,12 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
       },
       say,
     );
+    // The last reading, at once, with its age, and the status bar's counts from it (#64); a new read follows.
+    const kept = fromKept(this.state.get(KEY));
+    if (kept) {
+      this.showing.shown(kept.status, kept.at);
+      this.display(this.seenOf(kept.status));
+    }
   }
 
   resolveWebviewView(view: vscode.WebviewView): void {
@@ -94,15 +113,60 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     return this.reader.refresh();
   }
 
+  /**
+   * One read of `wb`. Each plan's row takes its place as its line comes, and the rows it has not named stay until it
+   * ends (#64). A complete read is kept for the next opening. A read that fails, other than by a refusal (a `wb` stopped
+   * by a signal or the cap among them), keeps nothing, and the panel shows again what it showed before the read, with
+   * its age: never new rows under an old age (the review of PR #69). The failure is said, as any other.
+   */
   private async read(): Promise<void> {
-    const before = this.loaded;
-    const loaded = await loadPanel(this.where());
-    this.loaded = loaded;
+    const before = this.lastRead;
+    const shownBefore = this.loaded;
+    let loaded: Loaded;
+    try {
+      loaded = await loadPanel(this.where(), undefined, Date.now() / 1000, (status) => this.partly(status));
+    } catch (err) {
+      this.showing.end(null);
+      this.restore(shownBefore);
+      throw err;
+    }
+    if (loaded.state === "shown") {
+      this.showing.end(loaded.status);
+      void Promise.resolve(this.state.update(KEY, loaded.kept)).catch(() => {});
+    } else {
+      this.showing.clear();
+    }
+    this.lastRead = loaded;
     this.show(before, loaded);
   }
 
-  /** The one notification: the state turned from nothing needing the person to something that does. */
-  private show(before: Loaded | undefined, now: Loaded): void {
+  /** The status read so far: the rows it names take their places, the others stay, and the counts follow (#64). */
+  private partly(status: Status): void {
+    this.display(this.seenOf(this.showing.line(status)));
+  }
+
+  /** Shows again what was shown before a read that failed; where nothing was, nothing is. */
+  private restore(seen: Seen | undefined): void {
+    if (seen) {
+      this.display(seen);
+      return;
+    }
+    this.loaded = undefined;
+    this.showCounts(null, "wb");
+    this.pinned.hide();
+    if (this.view) {
+      this.view.badge = undefined;
+      void this.view.webview.postMessage(null);
+    }
+  }
+
+  private seenOf(status: Status): Seen {
+    return { state: "shown", panel: buildPanel(status, Date.now() / 1000), watch: status.repository.watch };
+  }
+
+  /** Shows what is read: the panel, the status bar's counts, the pinned revision and the view's badge. */
+  private display(now: Seen): void {
+    this.loaded = now;
     const bar = statusBarOf(now);
     this.showCounts(now.state === "shown" ? statusCounts(now.panel) : null, bar.text);
     if (bar.pinned) {
@@ -116,11 +180,18 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     if (this.view) {
       this.view.badge = count > 0 ? { value: count, tooltip: bar.reasons.join(", ") } : undefined;
     }
+    this.post();
+  }
+
+  /** A read ended. The one notification: the state turned from nothing needing the person to something that does. */
+  private show(before: Loaded | undefined, now: Loaded): void {
+    this.display(now);
+    const bar = statusBarOf(now);
+    const count = now.state === "shown" ? filterRows(now.panel, "needs_you").length : 0;
     const was = before?.state === "shown" ? filterRows(before.panel, "needs_you").length : null;
     if (shouldNotify(was, count, vscode.workspace.getConfiguration("watchbill").get<boolean>("notifyWhenNeedsYou", true))) {
       void vscode.window.showInformationMessage(`Watchbill: ${bar.text.replace(/^wb: /, "")} (${bar.reasons.join(", ")}).`);
     }
-    this.post();
     if (now.state === "shown") {
       this.watch(now.watch);
     }
@@ -171,10 +242,17 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     });
   }
 
+  /** Sends the page what is shown, and the second the last reading was read while it is shown (#64). */
   private post(): void {
-    if (this.view && this.loaded) {
-      void this.view.webview.postMessage(this.loaded);
+    if (!this.view || !this.loaded) {
+      return;
     }
+    const seen = this.loaded;
+    void this.view.webview.postMessage(
+      seen.state === "shown"
+        ? { state: "shown", panel: seen.panel, watch: seen.watch, readAt: this.showing.readAt }
+        : { state: seen.state, kind: seen.kind, line: seen.line },
+    );
   }
 
   /** Folds every group of the panel, or opens every one: Collapse All and Expand All of the view's "…" menu (#54). */
@@ -184,7 +262,10 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     }
   }
 
-  /** Types the action of the row the webview names. What is typed comes from the last reading, never from the webview. */
+  /**
+   * Types the action of the row the webview names. What is typed comes from the reading shown, never from the webview.
+   * It acts at once, also while a read runs, and `wb` refuses what no longer holds (the owner, 2026-12-04, #64).
+   */
   private act(number: string): void {
     if (this.loaded?.state !== "shown") {
       return;
@@ -203,7 +284,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   /**
    * Copies a job's whole hash (#67). The webview names the row, the job's index and the short hash it shows; the hash is
    * the last reading's, never the webview's word, and nothing is copied where the reading has another job there. It
-   * runs nothing and writes nothing of `wb`.
+   * runs nothing and writes nothing of `wb`. It copies at once, also while a read runs (the owner, 2026-12-04, #64).
    */
   private copy(number: unknown, job: unknown, shown: unknown): void {
     if (this.loaded?.state !== "shown") {
@@ -221,7 +302,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
 
   /**
    * Open wb status for this job in a Terminal (#61). The webview names the job; the job typed is the row's of the last
-   * reading, never the webview's word.
+   * reading, never the webview's word. It acts at once, also while a read runs (the owner, 2026-12-04, #64).
    */
   jobStatus(job: unknown): void {
     if (this.loaded?.state !== "shown" || typeof job !== "string") {
