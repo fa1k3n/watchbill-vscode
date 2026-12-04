@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { LOWEST, showVersion } from "../version";
 import { commandLine, quote } from "./quote";
 
 /**
@@ -152,7 +153,7 @@ export async function runWb(
     outcome = await exec("wb", args, where.folder, each);
   } catch (err) {
     if ((err as { code?: unknown }).code === "ENOENT") {
-      throw new WbRefusal("missing", "wb is not on PATH. Install wb 0.13.0 or later on the machine of the repository.");
+      throw new WbRefusal("missing", `wb is not on PATH. Install the watchbill RPM, ${showVersion(LOWEST)} or later, on the machine of the repository.`);
     }
     throw err;
   }

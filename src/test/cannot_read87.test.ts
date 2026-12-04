@@ -52,7 +52,7 @@ test("the panel says wb is not installed, and how to install it", async () => {
   const loaded = await loadPanel(trusted, exec, 0);
   assert.ok(loaded.state === "cannot-read");
   assert.equal(loaded.kind, "missing");
-  assert.equal(loaded.line, "wb is not on PATH. Install wb 0.13.0 or later on the machine of the repository.");
+  assert.equal(loaded.line, "wb is not on PATH. Install the watchbill RPM, 0.13.0 or later, on the machine of the repository.");
 });
 
 function notSetUp(version: string, stderr: string): Exec {
@@ -122,4 +122,11 @@ test("Show version, wb status in a terminal and Refresh are in the Command Palet
     const entry = palette.find((e) => e.command === command);
     assert.equal(entry?.when, "watchbill.hasRepository", command);
   }
+});
+
+test("the view passes its log sink to the read, and extension.ts sets it to the Output channel", () => {
+  const view = readFileSync(join(__dirname, "..", "..", "src", "panel", "view.ts"), "utf8");
+  assert.match(view, /loadPanel\([^\n]*\(line\) => this\.log\?\.\(line\)\)/);
+  const extension = readFileSync(join(__dirname, "..", "..", "src", "extension.ts"), "utf8");
+  assert.match(extension, /panel\.log = \(line\) => output\.appendLine\(line\);/);
 });
