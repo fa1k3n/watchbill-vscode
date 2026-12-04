@@ -163,10 +163,10 @@ test("no hand-drawn path is left in ICONS: each of its entries is a codicon cons
   const block = /const ICONS = \{([\s\S]*?)\n {2}\};/.exec(html)?.[1] ?? "";
   assert.ok(block.length > 0, "ICONS is there");
   assert.doesNotMatch(block, /"M[\d.]/, "no path literal");
-  assert.doesNotMatch(block, /CIRCLE/);
-  assert.match(html, /at 07e1e11163078a39a6bc74db97f3981394e0bd8e \([^)]*comment-unresolved[^)]*\), \(c\) Microsoft Corporation, CC BY 4\.0/);
+  assert.doesNotMatch(block, /\bCIRCLE\b/);
+  assert.match(html, /at 07e1e11163078a39a6bc74db97f3981394e0bd8e \(comment-unresolved, .*\), \(c\) Microsoft Corporation, CC BY 4\.0/);
   assert.doesNotMatch(html, /const CIRCLE\b/);
-  assert.match(html, /state\.append\(codicon\(/);
+  assert.match(html, /codicon\(ICONS\[r\.icon\]/);
 });
 
 test("the tone still colours the icon: the answer row needs, the unread row is red", () => {
