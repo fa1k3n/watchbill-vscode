@@ -32,7 +32,12 @@ function modelText(): string {
     .join("");
 }
 
-/** Every .ts file under src/, except under src/test/, repo-relative with `/`. */
+/** Whether a file name is one of a module: what tsc compiles as TypeScript. */
+function isModuleFile(name: string): boolean {
+  return name.endsWith(".ts");
+}
+
+/** Every module file under src/, except under src/test/, repo-relative with `/`. */
 function modulesOfSrc(): string[] {
   const out: string[] = [];
   const walk = (dir: string): void => {
@@ -42,7 +47,7 @@ function modulesOfSrc(): string[] {
         if (path !== "src/test") {
           walk(path);
         }
-      } else if (name.endsWith(".ts")) {
+      } else if (isModuleFile(name)) {
         out.push(path);
       }
     }
@@ -99,4 +104,24 @@ test("the project of docs/architecture/ is named vscode, as watchbill imports it
   const file = join(root, "docs", "architecture", "likec4.config.json");
   assert.ok(existsSync(file), "docs/architecture/likec4.config.json is not there");
   assert.equal(JSON.parse(readFileSync(file, "utf8")).name, "vscode");
+});
+
+test("a path named that is there and is not a module of src/ is found: a folder, a test, a file outside src/", () => {
+  const model =
+    "a = component 'A' {\n  metadata {\n    paths ['src/a.ts', 'src/panel', 'src/test/t.ts', 'README.md']\n  }\n}\n";
+  const found = faults(model, ["src/a.ts"], () => true);
+  assert.deepEqual(found, [
+    "README.md is named, and is not a module of src/",
+    "src/panel is named, and is not a module of src/",
+    "src/test/t.ts is named, and is not a module of src/",
+  ]);
+});
+
+test("the modules are the .ts, .tsx, .mts and .cts files, as tsc compiles them", () => {
+  for (const name of ["a.ts", "a.tsx", "a.mts", "a.cts"]) {
+    assert.ok(isModuleFile(name), `${name} is a module`);
+  }
+  for (const name of ["a.js", "a.json", "a.d.tsx.map", "README.md"]) {
+    assert.ok(!isModuleFile(name), `${name} is not a module`);
+  }
 });
