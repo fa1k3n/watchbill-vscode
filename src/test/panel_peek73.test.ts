@@ -134,13 +134,14 @@ function page() {
   const inPlace = () => all(row()).some((n) => has(n, "inplace"));
   const stop = { stopPropagation: () => {}, preventDefault: () => {} };
   /** The pointer comes onto the row and rests there. */
+  const enter = () => (row().onmouseenter as Handler)();
   const hover = () => {
-    (row().onmouseenter as Handler)();
+    enter();
     rest();
   };
   const click = () => (chevron().onclick as Handler)(stop);
   const key = (k: string) => (list().onkeydown as Handler)({ ...stop, key: k, target: list() });
-  return { post, rest, row, hover, click, key, hoverShows, inPlace };
+  return { post, rest, row, enter, hover, click, key, hoverShows, inPlace };
 }
 
 const plan = { ...planOf("waiting_on_a_person"), number: "42-debounce", branch: "issue-42-debounce" };
@@ -196,4 +197,18 @@ test("folded in again, the hover fold-out comes back the next time the pointer r
   assert.ok(!p.hoverShows(), "not at once on the fold-in");
   p.hover();
   assert.ok(p.hoverShows(), "on the next rest of the pointer");
+});
+
+test("a hover still waiting for the pointer to rest does not show once the row is folded out", () => {
+  for (const how of ["icon", "Enter"]) {
+    const p = shown();
+    if (how === "Enter") (p.row().onclick as Handler)();
+    // The pointer comes onto the row, and the row is folded out before half a second has passed.
+    p.enter();
+    if (how === "icon") p.click();
+    else p.key("Enter");
+    assert.ok(p.inPlace(), how);
+    p.rest();
+    assert.ok(!p.hoverShows(), how);
+  }
 });
