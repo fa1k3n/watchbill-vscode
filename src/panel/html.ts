@@ -21,6 +21,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   html { scrollbar-gutter: stable; }
   body { padding: 6px 8px 12px; font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); }
   .search { display: flex; align-items: center; gap: 1px; position: relative; margin-bottom: 6px; padding-right: 2px; background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); }
+  [hidden] { display: none !important; }
   .search:focus-within { border-color: var(--vscode-focusBorder); }
   .search input { flex: 1; min-width: 0; background: transparent; color: var(--vscode-input-foreground); border: 0; outline: none; padding: 3px 6px; font: inherit; }
   .search input::placeholder { color: var(--vscode-input-placeholderForeground); }

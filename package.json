@@ -149,6 +149,18 @@
       ],
       "commandPalette": [
         {
+          "command": "watchbill.showVersion",
+          "when": "watchbill.hasRepository"
+        },
+        {
+          "command": "watchbill.status",
+          "when": "watchbill.hasRepository"
+        },
+        {
+          "command": "watchbill.refresh",
+          "when": "watchbill.hasRepository"
+        },
+        {
           "command": "watchbill.jobStatus",
           "when": "false"
         },

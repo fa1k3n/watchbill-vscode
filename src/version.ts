@@ -6,6 +6,11 @@
 /** The first `wb` whose JSON forms the extension reads (fa1k3n/watchbill#378, in 0.13.0). */
 export const LOWEST: Version = { major: 0, minor: 13, patch: 0 };
 
+/** A version as `wb` prints it: `0.13.0`. */
+export function showVersion(v: Version): string {
+  return `${v.major}.${v.minor}.${v.patch}`;
+}
+
 export interface Version {
   major: number;
   minor: number;
