@@ -47,6 +47,21 @@
         "category": "Watchbill"
       },
       {
+        "command": "watchbill.answer",
+        "title": "Answer…",
+        "category": "Watchbill"
+      },
+      {
+        "command": "watchbill.start",
+        "title": "Start",
+        "category": "Watchbill"
+      },
+      {
+        "command": "watchbill.accept",
+        "title": "Accept",
+        "category": "Watchbill"
+      },
+      {
         "command": "watchbill.filter",
         "title": "Filter the jobs by a count of the status bar",
         "category": "Watchbill"
@@ -103,11 +118,38 @@
           "command": "watchbill.jobStatus",
           "when": "webviewId == 'watchbill.panel' && webviewSection == 'job'",
           "group": "1_wb@1"
+        },
+        {
+          "command": "watchbill.answer",
+          "when": "webviewId == 'watchbill.panel' && webviewSection == 'job' && action == 'answer'",
+          "group": "1_wb@2"
+        },
+        {
+          "command": "watchbill.start",
+          "when": "webviewId == 'watchbill.panel' && webviewSection == 'job' && action == 'start'",
+          "group": "1_wb@3"
+        },
+        {
+          "command": "watchbill.accept",
+          "when": "webviewId == 'watchbill.panel' && webviewSection == 'job' && action == 'accept'",
+          "group": "1_wb@4"
         }
       ],
       "commandPalette": [
         {
           "command": "watchbill.jobStatus",
+          "when": "false"
+        },
+        {
+          "command": "watchbill.answer",
+          "when": "false"
+        },
+        {
+          "command": "watchbill.start",
+          "when": "false"
+        },
+        {
+          "command": "watchbill.accept",
           "when": "false"
         },
         {

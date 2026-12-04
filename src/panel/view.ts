@@ -6,7 +6,7 @@ import { typeAction, typeStatus } from "./commands";
 import { makeNonce, panelHtml } from "./html";
 import { fromKept, KEY, Showing } from "./last";
 import { Loaded, loadPanel, statusBarOf } from "./load";
-import { buildPanel, Count, filterRows, hashOf, Panel, shouldNotify, statusCounts, statusItemName, StripItem } from "./model";
+import { Action, buildPanel, Count, filterRows, hashOf, Panel, shouldNotify, statusCounts, statusItemName, StripItem } from "./model";
 import { Reader, spinning } from "./reading";
 import { Status } from "../wb/status";
 
@@ -316,6 +316,32 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
       typeStatus(this.terminals, this.where(), row.number);
     } catch (err) {
       this.say(err);
+    }
+  }
+
+  /**
+   * The gear's menu of a row (#75): Answer…, Start and Accept do what the row's icon does, each on a row of its kind only.
+   * The webview names the job; the row is the last reading's. It acts at once, also while a read runs (#64).
+   */
+  answer(job: unknown): void {
+    this.actOn(job, "answer");
+  }
+
+  start(job: unknown): void {
+    this.actOn(job, "start");
+  }
+
+  accept(job: unknown): void {
+    this.actOn(job, "accept");
+  }
+
+  private actOn(job: unknown, kind: Action["kind"]): void {
+    if (this.loaded?.state !== "shown" || typeof job !== "string") {
+      return;
+    }
+    const row = this.loaded.panel.groups.flatMap((g) => g.rows).find((r) => r.number === job);
+    if (row?.action?.kind === kind) {
+      this.act(row.number);
     }
   }
 

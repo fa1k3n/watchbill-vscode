@@ -84,17 +84,15 @@ test("the count of a group is a quiet badge: a light grey of VS Code's own label
 });
 
 test("the gear opens VS Code's own menu of the row: the row names its job in data-vscode-context, the gear raises a contextmenu", () => {
-  assert.match(html, /row\.dataset\.vscodeContext = JSON\.stringify\(\{ webviewSection: "job", job: r\.number, preventDefaultContextMenuItems: true \}\)/);
+  assert.match(html, /row\.dataset\.vscodeContext = JSON\.stringify\(\{ webviewSection: "job", job: r.number, action: r\.action \? r\.action\.kind : "", preventDefaultContextMenuItems: true \}\)/);
   assert.match(html, /const gear = el\("button", "gear"\)/);
   assert.match(html, /gear\.setAttribute\("aria-label", "Manage " \+ r\.title\)/);
   assert.match(html, /new MouseEvent\("contextmenu", \{ bubbles: true/);
 });
 
-test("the person's action is a pill on line 3: Answer… and Accept; Start is no pill of the row", () => {
-  assert.match(html, /"Answer…"/);
-  assert.match(html, /"Accept"/);
-  assert.doesNotMatch(html, /"Start " \+ r\.action\.role/);
-  assert.match(html, /r\.action && r\.action\.kind !== "start"/);
+test("the person's action is an icon by the gear on line 3 (#75): a click posts act; Start and Accept are shown too", () => {
+  assert.doesNotMatch(html, /el\("button", "act"/);
+  assert.doesNotMatch(html, /r\.action\.kind !== "start"/);
   assert.match(html, /vscode\.postMessage\(\{ type: "act", number: r\.number \}\)/);
 });
 

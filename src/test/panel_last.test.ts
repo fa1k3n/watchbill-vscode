@@ -164,9 +164,9 @@ test("as each line comes, the focus stays on the control of the row that had it"
   assert.notEqual(now, gear, "the row was drawn again");
   assert.ok(has(now, "gear"));
   assert.equal(now.closest(".row")?.dataset.number, "3");
-  const accept = all(rowNode(p.root, "184")).find((n) => has(n, "act"))!;
+  const accept = all(rowNode(p.root, "184")).find((n) => has(n, "check"))!;
   accept.focus();
   p.post({ state: "shown", panel: panelOf(["plan_to_accept", "running"]), watch: [], readAt: null });
-  assert.ok(has(p.doc.activeElement!, "act"));
+  assert.ok(has(p.doc.activeElement!, "check"));
   assert.equal(p.doc.activeElement!.closest(".row")?.dataset.number, "184");
 });
