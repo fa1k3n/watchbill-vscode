@@ -138,13 +138,9 @@ const dOf = (svg: Node): string => all(svg).filter((n) => n.tag === "path").map(
 
 // Each codicon whole, path by path with its fill rule, from microsoft/vscode-codicons at 07e1e11163078a39a6bc74db97f3981394e0bd8e.
 const WHOLE: Record<string, [string, boolean][]> = {
-  "comment-unresolved": [
+  "comment": [
     [
-      "M8.081 11.203C8.028 11.46 8 11.727 8 12V11.999C8 12.1664 8.02354 12.3283 8.04698 12.4896C8.05001 12.5104 8.05303 12.5312 8.056 12.552L5.625 14.679C4.992 15.234 4 14.784 4 13.942V12H3.5C2.119 12 1 10.881 1 9.5V4.5C1 3.119 2.119 2 3.5 2H12.5C13.881 2 15 3.119 15 4.5V9.382C14.714 9.054 14.378 8.777 14 8.556V4.5C14 3.672 13.328 3 12.5 3H3.5C2.672 3 2 3.672 2 4.5V9.5C2 10.328 2.672 11 3.5 11H5V13.898L8.081 11.203Z",
-      false
-    ],
-    [
-      "M15 12C15 13.6569 13.6569 15 12 15C10.3431 15 9 13.6569 9 12C9 10.3431 10.3431 9 12 9C13.6569 9 15 10.3431 15 12Z",
+      "M1 4.5C1 3.11929 2.11929 2 3.5 2H12.5C13.8807 2 15 3.11929 15 4.5V9.5C15 10.8807 13.8807 12 12.5 12H8.68787L5.62533 14.6797C4.99168 15.2342 4 14.7842 4 13.9422V12H3.5C2.11929 12 1 10.8807 1 9.5V4.5ZM3.5 3C2.67157 3 2 3.67157 2 4.5V9.5C2 10.3284 2.67157 11 3.5 11H5V13.8981L8.31213 11H12.5C13.3284 11 14 10.3284 14 9.5V4.5C14 3.67157 13.3284 3 12.5 3H3.5Z",
       false
     ]
   ],
@@ -198,7 +194,7 @@ const WHOLE: Record<string, [string, boolean][]> = {
 
 // The first numbers of each codicon's path, from microsoft/vscode-codicons at 07e1e11163078a39a6bc74db97f3981394e0bd8e.
 const KINDS: { icon: string; codicon: string; plan: Line; start: string }[] = [
-  { icon: "question", codicon: "comment-unresolved", plan: planOf("waiting_on_a_person"), start: "M8.081 11.203C8.028 11.46" },
+  { icon: "question", codicon: "comment", plan: planOf("waiting_on_a_person"), start: "M1 4.5C1 3.11929" },
   { icon: "accept", codicon: "pass", plan: planOf("plan_to_accept"), start: "M10.6484 5.64648C10.8434 5.45148" },
   { icon: "person", codicon: "person", plan: planOf("needs_a_person"), start: "M9.342 4.53549C9.597" },
   { icon: "look", codicon: "eye", plan: planOf("named_by_its_job"), start: "M2.98444 8.62471L2.98346" },
@@ -231,7 +227,7 @@ test("no hand-drawn path is left in ICONS: each of its entries is a codicon cons
   assert.ok(block.length > 0, "ICONS is there");
   assert.doesNotMatch(block, /"M[\d.]/, "no path literal");
   assert.doesNotMatch(block, /\bCIRCLE\b/);
-  assert.match(html, /at 07e1e11163078a39a6bc74db97f3981394e0bd8e \(comment-unresolved, .*\), \(c\) Microsoft Corporation, CC BY 4\.0/);
+  assert.match(html, /at 07e1e11163078a39a6bc74db97f3981394e0bd8e \(comment, .*\), \(c\) Microsoft Corporation, CC BY 4\.0/);
   assert.doesNotMatch(html, /const CIRCLE\b/);
   assert.match(html, /codicon\(ICONS\[r\.icon\]/);
 });
