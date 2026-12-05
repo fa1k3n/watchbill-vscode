@@ -21,6 +21,7 @@ export async function loadPanel(
   exec: Exec = execProgram,
   nowSeconds = Date.now() / 1000,
   sofar?: (status: Status) => void,
+  log?: (line: string) => void,
 ): Promise<Loaded> {
   try {
     const v = await handshake(where, exec);
@@ -29,6 +30,14 @@ export async function loadPanel(
     return { state: "shown", panel: buildPanel(status, nowSeconds), watch: status.repository.watch, status, kept };
   } catch (err) {
     if (err instanceof WbRefusal) {
+      if (err.kind === "not-set-up") {
+        // The words of `wb` are for the Output channel; the line is the extension's own (#87).
+        const said = err.outcome?.stderr.split("\n", 1)[0]?.trim();
+        if (said) {
+          log?.(said);
+        }
+        return { state: "cannot-read", kind: err.kind, line: "Watchbill is not set up in this repository. Run wb init." };
+      }
       return { state: "cannot-read", kind: err.kind, line: err.message.replace(/\s*\n\s*/g, " ") };
     }
     throw err;
@@ -36,9 +45,11 @@ export async function loadPanel(
 }
 
 /** The status bar of what was read: the panel's, or `wb: cannot read` with nothing that asks for the person. */
-export function statusBarOf(loaded: { state: "shown"; panel: Panel } | { state: "cannot-read" }): Bar {
+export function statusBarOf(loaded: { state: "shown"; panel: Panel } | { state: "cannot-read"; kind?: RefusalKind }): Bar {
   if (loaded.state === "shown") {
     return statusBar(loaded.panel);
   }
-  return { text: "wb: cannot read", reasons: [], attention: false, sessions: "", pinned: null };
+  const bar: Bar = { text: "wb: cannot read", reasons: [], attention: false, sessions: "", pinned: null };
+  // With no git repository nothing of Watchbill shows (#81).
+  return loaded.kind === "no-repository" ? { ...bar, hidden: true } : bar;
 }

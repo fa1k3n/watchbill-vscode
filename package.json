@@ -20,6 +20,8 @@
     "workspace"
   ],
   "activationEvents": [
+    "onStartupFinished",
+    "workspaceContains:.git",
     "workspaceContains:.watchbill"
   ],
   "main": "./out/extension.js",
@@ -147,6 +149,18 @@
       ],
       "commandPalette": [
         {
+          "command": "watchbill.showVersion",
+          "when": "watchbill.hasRepository"
+        },
+        {
+          "command": "watchbill.status",
+          "when": "watchbill.hasRepository"
+        },
+        {
+          "command": "watchbill.refresh",
+          "when": "watchbill.hasRepository"
+        },
+        {
           "command": "watchbill.jobStatus",
           "when": "false"
         },
@@ -190,6 +204,7 @@
         {
           "id": "watchbill.panel",
           "name": "Jobs",
+          "when": "watchbill.hasRepository",
           "type": "webview"
         }
       ]

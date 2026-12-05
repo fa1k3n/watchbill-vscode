@@ -125,7 +125,7 @@ export class StatusLines {
     if (record.format !== FORMAT) {
       throw new WbRefusal(
         "unknown-format",
-        `wb status printed format ${JSON.stringify(record.format)}, which this extension does not read (it reads format ${FORMAT}). Nothing is shown.`,
+        `wb status printed format ${JSON.stringify(record.format)}, which this extension does not read. Update the Watchbill extension.`,
       );
     }
     switch (record.kind) {
