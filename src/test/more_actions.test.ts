@@ -35,11 +35,10 @@ test("each entry is in the view's title bar, in a group that is not navigation, 
   }
 });
 
-test("Collapse All and Expand All post a message the webview reads, and it folds or opens every group and keeps that", () => {
+// #66: what the webview does with that message is tested by running the page (panel_page66.test.ts).
+test("Collapse All and Expand All post a message the webview reads", () => {
   const view = readFileSync(join(__dirname, "..", "..", "src", "panel", "view.ts"), "utf8");
   assert.match(view, /postMessage\(\{ type: "fold", all \}\)/);
-  assert.match(html, /e\.data\.type === "fold"/);
-  assert.match(html, /if \(e\.data\.all === "collapse"\) \{ for \(const key of GROUP_KEYS\) folded\.add\(key\); \} else if \(e\.data\.all === "expand"\) \{ folded\.clear\(\); \}/);
 });
 
 test("the webview folds the groups model.ts has, taken from it, not written twice", () => {

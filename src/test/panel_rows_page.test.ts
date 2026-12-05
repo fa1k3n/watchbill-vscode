@@ -20,15 +20,6 @@ const rule = (selector: string): string => {
 const allRules = (): [string, string][] =>
   [...html.matchAll(/\n {2}([^\n{@]+?) \{([^}]*)\}/g)].map((m) => [m[1], m[2]]);
 
-test("a row has three lines: the name and how long, what it waits for, the stage and the branch", () => {
-  assert.match(html, /el\("div", "line1"\)/);
-  assert.match(html, /el\("span", "title", r\.title\)/);
-  assert.match(html, /el\("div", "says", r\.says\)/);
-  assert.match(html, /el\("div", "line3"\)/);
-  assert.match(html, /r\.stage/);
-  assert.match(html, /r\.subtitle/);
-});
-
 test("how long is on the right of line 1, quiet, with a clock, and still counts on the page's clock", () => {
   assert.match(html, /el\("span", "waited", r\.waited\)/);
   assert.match(rule(".age"), /opacity/);
@@ -47,10 +38,6 @@ test("on the left an icon for the state, and no badge of letters and no chip on 
   assert.doesNotMatch(html, /el\("span", "chip"/);
   assert.doesNotMatch(html, /pulse/);
   assert.doesNotMatch(html, /row\.append\(badge\)/);
-});
-
-test("the letters of wb status -s are in the row's accessible name", () => {
-  assert.match(html, /row\.setAttribute\("aria-label", [^\n]*r\.foldOut\.letters/);
 });
 
 test("colour is on the icon alone: amber for what needs the person, red for what is not read", () => {
@@ -83,22 +70,7 @@ test("the count of a group is a quiet badge: a light grey of VS Code's own label
   assert.doesNotMatch(tally, /--vscode-badge-/);
 });
 
-test("the gear opens VS Code's own menu of the row: the row names its job in data-vscode-context, the gear raises a contextmenu", () => {
-  assert.match(html, /row\.dataset\.vscodeContext = JSON\.stringify\(\{ webviewSection: "job", job: r.number, action: r\.action \? r\.action\.kind : "", preventDefaultContextMenuItems: true \}\)/);
-  assert.match(html, /const gear = el\("button", "gear"\)/);
-  assert.match(html, /gear\.setAttribute\("aria-label", "Manage " \+ r\.title\)/);
-  assert.match(html, /new MouseEvent\("contextmenu", \{ bubbles: true/);
-});
-
-test("the person's action is an icon by the gear on line 3 (#75): a click posts act; Start and Accept are shown too", () => {
-  assert.doesNotMatch(html, /el\("button", "act"/);
-  assert.doesNotMatch(html, /r\.action\.kind !== "start"/);
-  assert.match(html, /vscode\.postMessage\(\{ type: "act", number: r\.number \}\)/);
-});
-
-test("the filter also reads what each job waits for, as line 2 says it", () => {
-  assert.match(html, /\[r\.number, r\.title, r\.subtitle, r\.says, r\.chip\.text\]/);
-});
+// #66: the gear, the person's action icon and the filter's reading are tested by running the page (panel_page66.test.ts).
 
 test("the gear's menu holds Open wb status for this job in a Terminal, on the rows of this view only, and not in the palette", () => {
   const command = pkg.contributes.commands.find((c: { command: string }) => c.command === "watchbill.jobStatus");

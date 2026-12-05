@@ -132,21 +132,7 @@ test("the guide line and the line across the foot meet cleanly in one \"L\": the
   assert.doesNotMatch(beside, /clip-path|background-repeat/);
 });
 
-test("a click on the empty area of the list, not on a row, a group header or a control, clears the selection", () => {
-  assert.match(html, /function clearSelection\(\) \{ if \(selected === null\) return; selected = null; render\(\); \}/);
-  assert.match(html, /document\.addEventListener\("click", \(e\) => \{ if \(!e\.target\.closest\("\.row, \.fold, \.out, \.search, button, input, a"\)\) clearSelection\(\); \}\)/);
-  // A click below the last row lands on the page itself (body or html), which is none of these, so it clears too.
-});
-
-test("Escape with the focus in the list clears the selection, as VS Code's lists do; the arrows then start from the top", () => {
-  assert.match(html, /if \(e\.key === "Escape" && selected !== null\) \{ e\.preventDefault\(\); clearSelection\(\); return; \}/);
-  // With nothing selected, Down and Up both go to the first row, as VS Code's list moves its focus from none.
-  assert.match(html, /const next = e\.key === "ArrowDown" \? Math\.min\(rows\.length - 1, at \+ 1\) : Math\.max\(0, at === -1 \? 0 : at - 1\)/);
-  // Nothing of the selection survives a clear: the one setState holds the folded groups and the rows folded out alone.
-  assert.match(html, /function keepState\(\) \{ vscode\.setState\(\{ folded: \[\.\.\.folded\], open: \[\.\.\.open\] \}\); \}/);
-  assert.equal((html.match(/setState\(/g) ?? []).length, 1);
-  assert.doesNotMatch(html, /saved\.selected|selected: /);
-});
+// #66: a click on the empty area and Escape in the list clear the selection: tested by running the page (panel_page66.test.ts).
 
 test("selected, the fold-out takes the selection's foreground, active with the focus on the list and inactive without", () => {
   assert.match(rule(".row.selected .out.inplace"), /color: var\(--vscode-list-inactiveSelectionForeground/);

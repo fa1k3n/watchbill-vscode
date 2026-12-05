@@ -131,13 +131,7 @@ test("a row carries the second its wait began, for the page to count from", () =
   assert.equal(rowsOf(panelOf(together([planOf("plan_to_accept")]), 5))[0].since, null);
 });
 
-test("the page counts the waits itself each minute, and asks wb for nothing", () => {
-  const html = panelHtml("N", "csp:");
-  assert.match(html, /setInterval\([^)]*60000\)/);
-  assert.match(html, /function formatWait/);
-  const timer = html.slice(html.indexOf("setInterval"));
-  assert.doesNotMatch(timer.slice(0, timer.indexOf(";")), /postMessage/);
-});
+// #66: the page's own count of the waits each minute is tested by running the page (panel_page66.test.ts).
 
 // Notes: refresh only for the extension's own terminals.
 
