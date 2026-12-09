@@ -162,7 +162,9 @@ export function pickShown(repositories: string[], active: string | undefined, ex
 
 /**
  * The repository shown, as it follows the active editor (#88). `move` works it out again from the repositories found now
- * and the active editor's file, and is true only when it changed, so that `wb status` is read again only then.
+ * and the active editor's file, and is true only when it changed, so that `wb status` is read again only then. Where the
+ * active editor is not a file (Settings, a webview, an untitled file) while files are open, the repository shown stays,
+ * as Source Control's does, if it is still found.
  */
 export class ShownRepository {
   private now: string | undefined;
@@ -178,11 +180,29 @@ export class ShownRepository {
     return this.now;
   }
 
-  move(active: string | undefined): boolean {
-    const next = pickShown(this.repositories(), active, this.exists);
+  move(active: string | undefined, filesOpen = false): boolean {
+    const found = this.repositories();
+    const keep = active === undefined && filesOpen && this.now !== undefined && found.includes(this.now);
+    const next = keep ? this.now : pickShown(found, active, this.exists);
     const moved = next !== this.now;
     this.now = next;
     return moved;
+  }
+}
+
+/**
+ * The editors seen last (#88): the active file and the set of open files. A tab that turns dirty, is pinned or moves
+ * changes neither, so nothing is worked out again for it.
+ */
+export class EditorsSeen {
+  private last: string | undefined;
+
+  /** True where the active file or the set of open files differs from the last time. */
+  changed(active: string | undefined, open: string[]): boolean {
+    const key = JSON.stringify([active ?? null, [...new Set(open)].sort()]);
+    const changed = key !== this.last;
+    this.last = key;
+    return changed;
   }
 }
 

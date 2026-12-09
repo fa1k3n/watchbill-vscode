@@ -4,10 +4,10 @@ import { Terminals } from "../wb/terminals";
 import { Where, WbRefusal } from "../wb/run";
 import { doAction, Runtime, typeStatus } from "./commands";
 import { makeNonce, panelHtml } from "./html";
-import { fromKept, KEY, Showing } from "./last";
+import { FOLDER_KEY, fromKept, KEY, keptFor, Showing } from "./last";
 import { Loaded, loadPanel, statusBarOf } from "./load";
 import { Action, buildPanel, Count, filterRows, hashOf, Panel, shouldNotify, statusCounts, statusItemName, StripItem } from "./model";
-import { Reader, spinning } from "./reading";
+import { Moves, Reader, spinning } from "./reading";
 import { Status } from "../wb/status";
 
 export const VIEW_ID = "watchbill.panel";
@@ -43,6 +43,8 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   private text = "wb";
   private busy = false;
   private readonly reader: Reader;
+  /** The moves of the repository shown: a read of the one before is dropped (#88). */
+  private readonly moves = new Moves();
   /** How Start (a Task) and Accept (a process) run (#79); set by the extension, which owns VS Code's parts of it. */
   runtime: Omit<Runtime, "terminals"> | undefined;
   /** Many paths change at once; one reading follows. */
@@ -90,8 +92,9 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
       },
       say,
     );
-    // The last reading, at once, with its age, and the status bar's counts from it (#64); a new read follows.
-    const kept = fromKept(this.state.get(KEY));
+    // The last reading, at once, with its age, and the status bar's counts from it (#64); a new read follows. Only
+    // where it was read in the repository shown now (#88).
+    const kept = keptFor(fromKept(this.state.get(KEY)), this.state.get(FOLDER_KEY), where().folder);
     if (kept && !this.hiddenBar) {
       this.showing.shown(kept.status, kept.at);
       this.display(this.seenOf(kept.status));
@@ -134,9 +137,10 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
 
   /**
    * The repository shown changed (#88): nothing of the one before is shown, merged into the next reading, or counted
-   * for the one notification; `wb status` is read in the new one.
+   * for the one notification; a read of the one before that still runs is dropped; `wb status` is read in the new one.
    */
   moved(): Promise<void> {
+    this.moves.moved();
     this.showing.clear();
     this.lastRead = undefined;
     this.restore(undefined);
@@ -152,22 +156,37 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
    * One read of `wb`. Each plan's row takes its place as its line comes, and the rows it has not named stay until it
    * ends (#64). A complete read is kept for the next opening. A read that fails, other than by a refusal (a `wb` stopped
    * by a signal or the cap among them), keeps nothing, and the panel shows again what it showed before the read, with
-   * its age: never new rows under an old age (the review of PR #69). The failure is said, as any other.
+   * its age: never new rows under an old age (the review of PR #69). The failure is said, as any other. A read of a
+   * repository no longer shown shows nothing, keeps nothing and says nothing (#88).
    */
   private async read(): Promise<void> {
+    const current = this.moves.start();
+    const where = this.where();
     const before = this.lastRead;
     const shownBefore = this.loaded;
+    const sofar = (status: Status) => {
+      if (current()) {
+        this.partly(status);
+      }
+    };
     let loaded: Loaded;
     try {
-      loaded = await loadPanel(this.where(), undefined, Date.now() / 1000, (status) => this.partly(status), (line) => this.log?.(line));
+      loaded = await loadPanel(where, undefined, Date.now() / 1000, sofar, (line) => this.log?.(line));
     } catch (err) {
+      if (!current()) {
+        return;
+      }
       this.showing.end(null);
       this.restore(shownBefore);
       throw err;
     }
+    if (!current()) {
+      return;
+    }
     if (loaded.state === "shown") {
       this.showing.end(loaded.status);
       void Promise.resolve(this.state.update(KEY, loaded.kept)).catch(() => {});
+      void Promise.resolve(this.state.update(FOLDER_KEY, where.folder)).catch(() => {});
     } else {
       this.showing.clear();
     }

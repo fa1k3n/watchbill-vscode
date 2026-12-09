@@ -10,6 +10,9 @@ import { parseStatus, Plan, Status } from "../wb/status";
 /** The key of the last reading in `workspaceState`. */
 export const KEY = "watchbill.lastReading";
 
+/** The key of the folder the last reading was read in (#88): one reading is kept, for the repository read last. */
+export const FOLDER_KEY = "watchbill.lastReadingFolder";
+
 /** What is kept of a complete read: the version of `wb` that wrote it, the second it was read, and its lines. */
 export interface Kept {
   version: string;
@@ -38,6 +41,17 @@ export function fromKept(value: unknown): { status: Status; at: number } | null 
   } catch {
     return null;
   }
+}
+
+/**
+ * The kept reading, shown again only where it was read in `folder`, the repository shown now (#88). A reading kept with
+ * no folder, as before #88, is not shown.
+ */
+export function keptFor<T>(kept: T | null | undefined, keptFolder: unknown, folder: string | undefined): T | null {
+  if (folder === undefined || keptFolder !== folder) {
+    return null;
+  }
+  return kept ?? null;
 }
 
 /**

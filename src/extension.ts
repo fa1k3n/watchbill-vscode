@@ -5,6 +5,7 @@ import { versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
 import { Terminals } from "./wb/terminals";
 import {
+  EditorsSeen,
   findRepositories,
   isFlatpak,
   REPOSITORY_KEY,
@@ -28,7 +29,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const repositories = () => findRepositories(folders(), existsSync, listFolder, openFiles());
   // The panel and the status bar show the repository of the active editor's file, as Git's branch in the status bar (#88).
   const shown = new ShownRepository(repositories, existsSync);
-  shown.move(activeFile());
+  shown.move(activeFile(), openFiles().length > 0);
   // The view's `when` reads the key; with no repository it is hidden and `wb` runs nowhere (#81).
   const setRepositoryKey = (found: string[]) => vscode.commands.executeCommand("setContext", REPOSITORY_KEY, found.length > 0);
   let watching: { dispose(): void } | undefined;
@@ -56,11 +57,16 @@ export function activate(context: vscode.ExtensionContext): void {
     const found = repositories();
     void setRepositoryKey(found);
     watchPlacesOf(found);
-    const moved = shown.move(activeFile());
+    const moved = shown.move(activeFile(), openFiles().length > 0);
     panel.setTitle(viewTitle(found, shown.shown));
     return moved;
   };
+  // A tab that turns dirty, is pinned or moves changes nothing found: only a change of the files is worked out (#88).
+  const editors = new EditorsSeen();
   const followEditor = () => {
+    if (!editors.changed(activeFile(), openFiles())) {
+      return;
+    }
     if (follow()) {
       void panel.moved();
     }
@@ -79,6 +85,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const terminals = new Terminals(
     () => vscode.window.createTerminal(terminalOptions(where())),
     (line) => output.appendLine(line),
+    () => where().folder,
   );
   // Every command line `wb` is run with, reads included, is written to the one Output channel, as the Git extension's (#58).
   setCommandLog((line) => output.appendLine(line));

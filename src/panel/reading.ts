@@ -39,6 +39,25 @@ export class Reader {
 }
 
 /**
+ * The moves of the repository shown (#88). A read takes `start()` as it begins, and what it read is shown, kept and
+ * watched only while that is still current: a read of the repository before is dropped, never shown in the new one.
+ */
+export class Moves {
+  private count = 0;
+
+  /** The repository shown moved. */
+  moved(): void {
+    this.count++;
+  }
+
+  /** A read begins: true while the repository shown has not moved since. */
+  start(): () => boolean {
+    const at = this.count;
+    return () => at === this.count;
+  }
+}
+
+/**
  * The status bar's text, with VS Code's spinning icon while a read runs: in place of the codicon the text starts with,
  * so that the item stays one icon and its words (#61), else before it.
  */
