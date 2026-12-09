@@ -20,6 +20,7 @@ These pictures are the extension as it is meant to look, agreed on 2026-11-28. T
 | `jobs.png` | Jobs not planned, at the top of the sidebar; a plan made of the jobs picked | #13 |
 | `plan.png` | A plan before acceptance: its jobs, its file, a ✕ on each row, the check | #13 |
 | `usage.png` | What it used: a job's turns, tokens and seconds, by session and by model | #39 |
+| `welcome.png` | A repository not set up: the view's welcome text and Initialise wb, as Source Control's Initialize Repository. **Provisional** until the owner agrees it in the review of #59 | #59 |
 
 The folder `built/` holds the panel as built, from the made-up data (brake-controller). Each sits beside the target of the same name where there is one.
 
@@ -123,6 +124,10 @@ Every element of every picture, where it comes from in `wb`, the issue that buil
 | usage | The job's total: sessions, turns, seconds; tokens by model only | `wb log <job> --format json`: the job's total | fa1k3n/watchbill#459 | provisional: proposed on fa1k3n/watchbill#459 |
 | usage | A round run lower or higher than its role's tier, and who decided it: the organisation, or the person with `--runner` | the end stamp: the tier asked, the tier run, `by` | fa1k3n/watchbill#463, fa1k3n/watchbill#459 | provisional: a higher run is asked on fa1k3n/watchbill#463 |
 | usage | How to read them, no price | the extension alone | — | agreed |
+| welcome | The view's welcome text, in VS Code's welcome-view form (`viewsWelcome`), as Source Control's in a folder with no git repository: "wb is not set up in this repository. Initialise wb to set it up, and the jobs panel takes this view's place." Under the button: "It asks first, then runs wb init --yes." Shown, in place of the jobs panel, only where `wb` reports the repository not set up; VS Code switches the views by a context key the extension sets | `wb status --format json`: the repository not set up | #59 | provisional (#59) |
+| welcome | Initialise wb: the full-width primary (blue) button VS Code draws for a link on a line of its own, as Initialize Repository. A modal dialog first, then `wb init --yes` as a process, with a progress notification and the command line in the Output channel; a failure is an error notification with "Show Output". The same in the command palette. Nothing runs in a workspace VS Code does not trust | `wb init --yes` | #59 | provisional (#59) |
+| welcome | The view's title: "WATCHBILL", with no actions, since there is nothing to read again or fold | the extension alone | #59 | provisional (#59) |
+| welcome | Status bar: nothing of `wb`, as VS Code's Git shows nothing in a folder with no repository. No counts, no pinned revision, no "wb: cannot read" | the extension alone: `wb` reports the repository not set up | #59 | provisional (#59) |
 
 
 ## How each command runs
@@ -146,7 +151,7 @@ The extension starts in any git repository, and where `.watchbill` is. Its view 
 
 ## How the pictures are made
 
-These pictures are drawn as HTML in [`src/`](src/): `send.png`, `jobs.png`, `plan.png`, `main.png`, `trust.png`, `calm.png` (since #61), `settings-checks.png`, `settings-runners.png` and `settings-trust.png`. `kit.css` holds the look, and `build.py` writes each screen from one sidebar (or one settings shell), so the screens agree. To change one, edit `build.py`, run it, and take each page at 1440 × 900:
+These pictures are drawn as HTML in [`src/`](src/): `send.png`, `jobs.png`, `plan.png`, `main.png`, `trust.png`, `calm.png` (since #61), `settings-checks.png`, `settings-runners.png`, `settings-trust.png` and `welcome.png` (since #59). `kit.css` holds the look, and `build.py` writes each screen from one sidebar (or one settings shell), so the screens agree. To change one, edit `build.py`, run it, and take each page at 1440 × 900:
 
 ```sh
 cd docs/target/src && python3 build.py

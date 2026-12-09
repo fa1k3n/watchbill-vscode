@@ -17,8 +17,9 @@ def counts(items):
     """items: (codicon, text, tint or None)."""
     return ''.join(f'<span class="sbi"{f" style=\"color:{c}\"" if c else ""}>{CODICON[i]}{t}</span>' for i,t,c in items)
 COUNTS=counts([("person","2 need you","#e5a33a"),("sync","2 running",None),("circle-outline","2 not started",None),("error","1 not read","#f05454")])
-def page(body,title="brake-controller — Visual Studio Code",wb=COUNTS,branch="main"):
-    return f'<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="kit.css"></head><body><div class="title">{title}</div><div class="act"><i>&#128196;</i><i>&#9095;</i><i class="on">&#128737;</i></div>{body}<div class="status"><span>&#9095; {branch}</span>{wb}<span style="margin-left:auto">&#128737; a1b2c3d pinned</span></div></body></html>'
+PINNED='<span style="margin-left:auto">&#128737; a1b2c3d pinned</span>'
+def page(body,title="brake-controller — Visual Studio Code",wb=COUNTS,branch="main",right=PINNED):
+    return f'<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="kit.css"></head><body><div class="title">{title}</div><div class="act"><i>&#128196;</i><i>&#9095;</i><i class="on">&#128737;</i></div>{body}<div class="status"><span>&#9095; {branch}</span>{wb}{right}</div></body></html>'
 JOBS=[("Implement BRK-12: debounce over 3 samples","requirements/brake.md:42–43","o","not classed"),
       ("Fix: a stuck sensor is not flagged","src/brake/sensor.c:120–134","c","classed"),
       ("Refactor can_send()","src/can/tx.c:88–97","o","not classed")]
@@ -280,5 +281,15 @@ st='<h2>Trust</h2><div class="sub">What the agents are told. wb decides; this pa
 st+='<div style="display:flex;gap:16px;margin-top:16px"><div class="cardw" style="flex:1"><h3>THE PINNED REVISION</h3><div style="color:#fff;font-weight:600;font-size:14px;margin-bottom:10px">0.14.0 &middot; a1b2c3d4e5f6&hellip;</div><div class="ok3" style="padding:3px 0">&#10003; <span style="margin-left:8px;color:#9fdca8">Every file under .watchbill/revision/ matches its manifest</span></div><div class="ok3" style="padding:3px 0 12px">&#10003; <span style="margin-left:8px;color:#9fdca8">The installed wb, 0.14.0 from the RPM, is that revision</span></div><span class="btn p">wb check</span> <span class="btn">Compare with another revision...</span></div>'
 st+='<div class="cardw" style="flex:1"><h3>CHECK IT WITHOUT WB</h3><div class="note" style="font-size:12.5px">The files of the revision hold against their manifest with sha256sum:</div><div class="codeblk mono">cd .watchbill &amp;&amp; sha256sum -c revision.sha256</div><div class="note" style="font-size:12.5px;margin-top:10px">The signatures are checked by wb, with the role each needs. Without it, make an allowed-signers file from <span class="mono">.watchbill/signers</span> (drop the <span class="mono">roles</span> option) and run <span class="mono">ssh-keygen -Y verify</span> on each signature. git alone checks no role.</div></div></div>'
 (H/'settings-trust.html').write_text(settings("Trust",st))
+
+# 6. A repository not set up (welcome.png, #59): the view's welcome content, as Source Control's "Initialize Repository"
+# in a folder with no git repository: VS Code's `viewsWelcome`, the text, then a link on a line of its own, which VS Code
+# draws as the full-width primary button. Nothing of wb in the status bar, as Git shows nothing there with no repository.
+b='<div class="side"><h1><span>WATCHBILL</span></h1><div class="wv">'
+b+='<p>wb is not set up in this repository. Initialise wb to set it up, and the jobs panel takes this view\'s place.</p>'
+b+='<div class="wvb">Initialise wb</div>'
+b+='<p>It asks first, then runs wb init --yes.</p>'
+b+='</div></div><div class="main"><div class="wm">Show All Commands <span class="mono">Ctrl+Shift+P</span></div></div>'
+(H/'welcome.html').write_text(page(b,wb="",right=""))
 
 print("written")
