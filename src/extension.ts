@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { checkWhere, reportFailure, setCommandLog, Where } from "./wb/run";
-import { makeTask, TASK_SOURCE } from "./wb/task";
+import { makeTask, TASK_SOURCE, taskEnded } from "./wb/task";
 import { versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
 import { Terminals } from "./wb/terminals";
@@ -89,8 +89,11 @@ export function activate(context: vscode.ExtensionContext): void {
         void panel.refresh();
       }
     }),
-    // A Task of Start ended: what it did shows at once (#79).
+    // A Task of Start ended: what it did shows at once (#79), and a failure is said as Accept's is (#83).
     vscode.tasks.onDidEndTaskProcess((e) => {
+      if (panel.runtime) {
+        taskEnded(e.execution.task, e.exitCode, panel.runtime.io);
+      }
       if (e.execution.task.source === TASK_SOURCE) {
         void panel.refresh();
       }
