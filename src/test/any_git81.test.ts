@@ -22,7 +22,8 @@ test("it starts where a workspace holds a git repository, and still where it hol
 test("the Watchbill view is shown only where the extension's context key says there is a repository", () => {
   const views: { id: string; when?: string }[] = pkg.contributes.views.watchbill;
   const panel = views.find((v) => v.id === "watchbill.panel");
-  assert.equal(panel?.when, REPOSITORY_KEY);
+  // Changed by #59: the key is one part of the panel's `when`, which also hides it where the welcome is shown.
+  assert.ok((panel?.when ?? "").split("&&").map((p) => p.trim()).includes(REPOSITORY_KEY), panel?.when);
   assert.equal(REPOSITORY_KEY, "watchbill.hasRepository");
 });
 
@@ -141,12 +142,13 @@ test("only a folder on the file system is watched, one watcher each", () => {
 
 // Finding 3: with no repository nothing of Watchbill shows, the status bar included.
 
-test("the status bar is hidden where no folder holds a repository, and shown where wb is not set up", async () => {
+// Changed by #59: where wb is not set up the status bar shows nothing either, as Git with no repository (the owner, 2026-12-09).
+test("the status bar is hidden where no folder holds a repository, and where wb is not set up", async () => {
   const exec: Exec = async () => ({ code: 2, stdout: "", stderr: "x\n" });
   const none = statusBarOf(await loadPanel({ trusted: true, flatpak: false, noRepository: true }, exec, 0));
   assert.equal(none.hidden, true);
   const notSetUp = statusBarOf(await loadPanel({ trusted: true, flatpak: false, folder: "/a" }, exec, 0));
-  assert.notEqual(notSetUp.hidden, true);
+  assert.equal(notSetUp.hidden, true);
 });
 
 test("the status bar is hidden where no folder holds a repository, also where the workspace is not trusted", async () => {
