@@ -42,7 +42,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .fold ~ .fold { border-top: 1px solid var(--vscode-sideBarSectionHeader-border, var(--vscode-panel-border)); padding-top: 8px; }
   .fold:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
   .list { outline: none; }
-  .row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 10px; padding: 6px 6px 6px 8px; cursor: pointer; }
+  .row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 10px; padding: 6px 6px 6px 8px; cursor: pointer; --line: calc(var(--vscode-font-size, 13px) + 5px); }
   .row:hover { background: var(--vscode-list-hoverBackground); }
   .row.selected { background: var(--vscode-list-inactiveSelectionBackground); color: var(--vscode-list-inactiveSelectionForeground, var(--vscode-foreground)); }
   .list:focus-within .row.selected { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
@@ -50,7 +50,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .row .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .row svg, .out svg { fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
   svg.codicon { fill: currentColor; stroke: none; }
-  .state { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; align-self: flex-start; height: 38px; }
+  .state { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; align-self: flex-start; height: calc(2 * var(--line) + 2px); }
   .state svg { width: 22px; height: 22px; }
   .state .count { position: absolute; top: calc(50% - 17px); left: calc(50% + 2px); box-sizing: border-box; min-width: 16px; height: 16px; padding: 0 4px; border: 1px solid var(--vscode-contrastBorder, transparent); border-radius: 16px; font-size: 9px; font-weight: 600; line-height: 14px; text-align: center; background: var(--vscode-activityBarBadge-background); color: var(--vscode-activityBarBadge-foreground); }
   @keyframes codicon-spin { to { transform: rotate(360deg); } }
@@ -61,11 +61,11 @@ export function panelHtml(nonce: string, cspSource: string): string {
   body.vscode-reduce-motion .spin { animation: none; }
   .state.needs { color: var(--vscode-editorWarning-foreground); }
   .state.unread { color: var(--vscode-errorForeground); }
-  .line1 { display: flex; align-items: center; gap: 6px; height: 18px; }
-  .title { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .line1 { display: flex; align-items: center; gap: 6px; height: var(--line); }
+  .title { flex: 1; min-width: 0; line-height: var(--line); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .age { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: 11px; opacity: .7; }
   .age svg, .line3 .where svg { width: 12px; height: 12px; flex: none; }
-  .says { line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .says { line-height: var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .line3 { display: flex; align-items: center; gap: 6px; min-height: 20px; font-size: 11px; }
   .line3 .where { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 3px; opacity: .7; overflow: hidden; white-space: nowrap; }
   .line3 .where span { overflow: hidden; text-overflow: ellipsis; }
@@ -94,7 +94,9 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .out.inplace::before { content: ""; position: absolute; left: -27px; top: 0; bottom: 1px; width: 1px; background: var(--guide); }
   .out.inplace::after { content: ""; position: absolute; left: -27px; right: 0; bottom: 0; height: 1px; background: var(--guide); }
   .row.open .state { position: relative; }
-  .row.open .state::after { content: ""; position: absolute; left: calc(50% - 1px); top: calc(50% + 14px); bottom: -24px; width: 1px; background: var(--guide); }
+  .row.open .state::after { content: ""; position: absolute; left: calc(50% - 1px); top: calc(50% + 14px); bottom: -2px; width: 1px; background: var(--guide); }
+  .row.open .body { position: relative; }
+  .row.open .body::before { content: ""; position: absolute; left: -27px; top: calc(2 * var(--line) + 4px); bottom: -2px; width: 1px; background: var(--guide); }
   .out.inplace dl { border-top: 1px solid var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35))); }
   .row.selected .out.inplace { color: var(--vscode-list-inactiveSelectionForeground, var(--vscode-foreground)); }
   .list:focus-within .row.selected .out.inplace { color: var(--vscode-list-activeSelectionForeground); }
