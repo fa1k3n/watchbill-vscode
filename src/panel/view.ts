@@ -51,6 +51,9 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   /** True where no folder holds a git repository: the status bar's items are hidden (#81). */
   private hiddenBar: boolean;
 
+  /** The view's title: it names the repository shown where more than one is found (#88). */
+  private title = "Jobs";
+
   /** Where `wb`'s own words of a refusal go: the Output channel (#87). */
   log?: (line: string) => void;
 
@@ -97,6 +100,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
 
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view = view;
+    view.title = this.title;
     view.webview.options = { enableScripts: true };
     const nonce = makeNonce();
     view.webview.html = panelHtml(nonce, view.webview.cspSource);
@@ -118,6 +122,25 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
       this.view = undefined;
     });
     this.post();
+  }
+
+  /** Sets the view's title, as `viewTitle` gives it (#88). */
+  setTitle(title: string): void {
+    this.title = title;
+    if (this.view) {
+      this.view.title = title;
+    }
+  }
+
+  /**
+   * The repository shown changed (#88): nothing of the one before is shown, merged into the next reading, or counted
+   * for the one notification; `wb status` is read in the new one.
+   */
+  moved(): Promise<void> {
+    this.showing.clear();
+    this.lastRead = undefined;
+    this.restore(undefined);
+    return this.refresh();
   }
 
   /** Reads `wb` again, and shows it, with VS Code's progress on the view. A read asked for while one runs is run once after it. */
@@ -373,7 +396,8 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
 
   /** Watches the paths that `wb status` names in `watch`, by VS Code's file watcher. */
   private watch(paths: string[]): void {
-    const key = paths.join("\n");
+    // The folder is in the key: the same relative paths in another repository are other paths (#88).
+    const key = [this.where().folder ?? "", ...paths].join("\n");
     if (key === this.watchKey) {
       return;
     }
