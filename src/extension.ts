@@ -1,11 +1,20 @@
 import * as vscode from "vscode";
 import { checkWhere, reportFailure, setCommandLog, Where } from "./wb/run";
-import { makeTask, TASK_SOURCE } from "./wb/task";
+import { makeTask, TASK_SOURCE, taskEnded } from "./wb/task";
 import { versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
 import { Terminals } from "./wb/terminals";
-import { isFlatpak, pickRepository, syncRepositoryContext, terminalOptions, watchRepository } from "./wb/where";
-import { existsSync } from "node:fs";
+import {
+  EditorsSeen,
+  findRepositories,
+  isFlatpak,
+  REPOSITORY_KEY,
+  ShownRepository,
+  terminalOptions,
+  viewTitle,
+  watchPlaces,
+} from "./wb/where";
+import { existsSync, readdirSync } from "node:fs";
 
 /**
  * The extension starts where the workspace holds a git repository, as VS Code's Git extension does, and where it holds
@@ -16,27 +25,67 @@ import { existsSync } from "node:fs";
 export function activate(context: vscode.ExtensionContext): void {
   const output = vscode.window.createOutputChannel("Watchbill");
   const folders = () => (vscode.workspace.workspaceFolders ?? []).map((f) => ({ scheme: f.uri.scheme, path: f.uri.fsPath }));
+  // The repositories, as VS Code's Git finds them: the top of each folder, one level down, and those of the open files (#88).
+  const repositories = () => findRepositories(folders(), existsSync, listFolder, openFiles());
+  // The panel and the status bar show the repository of the active editor's file, as Git's branch in the status bar (#88).
+  const shown = new ShownRepository(repositories, existsSync);
+  shown.move(activeFile(), openFiles().length > 0);
   // The view's `when` reads the key; with no repository it is hidden and `wb` runs nowhere (#81).
-  const setRepositoryKey = () =>
-    syncRepositoryContext(folders(), existsSync, (key, value) => vscode.commands.executeCommand("setContext", key, value));
-  void setRepositoryKey();
-  const repositoryChanged = () => void setRepositoryKey().then(() => panel.refresh());
+  const setRepositoryKey = (found: string[]) => vscode.commands.executeCommand("setContext", REPOSITORY_KEY, found.length > 0);
   let watching: { dispose(): void } | undefined;
-  const watchFolders = () => {
+  let watchKey = "";
+  // The watchers follow the same places as the repositories found (#88).
+  const watchPlacesOf = (found: string[]) => {
+    const places = watchPlaces(folders(), found);
+    const key = JSON.stringify(places);
+    if (key === watchKey) {
+      return;
+    }
+    watchKey = key;
     watching?.dispose();
-    watching = watchRepository(
-      folders(),
-      (folder) => vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(folder), "{.git,.watchbill}")),
-      repositoryChanged,
+    const watchers = places.map((p) =>
+      vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(p.base), p.glob)),
     );
+    for (const w of watchers) {
+      w.onDidCreate(repositoryChanged);
+      w.onDidDelete(repositoryChanged);
+    }
+    watching = { dispose: () => watchers.forEach((w) => w.dispose()) };
+  };
+  /** Works out again what is found and shown; the panel reads `wb status` again only where the repository shown moved. */
+  const follow = (): boolean => {
+    const found = repositories();
+    void setRepositoryKey(found);
+    watchPlacesOf(found);
+    const moved = shown.move(activeFile(), openFiles().length > 0);
+    panel.setTitle(viewTitle(found, shown.shown));
+    return moved;
+  };
+  // A tab that turns dirty, is pinned or moves changes nothing found: only a change of the files is worked out (#88).
+  const editors = new EditorsSeen();
+  const followEditor = () => {
+    if (!editors.changed(activeFile(), openFiles())) {
+      return;
+    }
+    if (follow()) {
+      void panel.moved();
+    }
+  };
+  const repositoryChanged = () => {
+    if (follow()) {
+      void panel.moved();
+    } else {
+      void panel.refresh();
+    }
   };
   const where = (): Where => {
-    const folder = pickRepository(folders(), existsSync);
+    const folder = shown.shown;
     return { trusted: vscode.workspace.isTrusted, flatpak: isFlatpak(), folder, noRepository: folder === undefined };
   };
   const terminals = new Terminals(
     () => vscode.window.createTerminal(terminalOptions(where())),
     (line) => output.appendLine(line),
+    () => where().folder,
   );
   // Every command line `wb` is run with, reads included, is written to the one Output channel, as the Git extension's (#58).
   setCommandLog((line) => output.appendLine(line));
@@ -57,17 +106,17 @@ export function activate(context: vscode.ExtensionContext): void {
       ended: () => void panel.refresh(),
     },
   };
+  follow();
   void panel.refresh();
-  watchFolders();
 
   context.subscriptions.push(
     output,
-    // A `.git` or `.watchbill` that appears or goes at the top of a folder: the key and the panel follow (#81).
+    // A `.git` or `.watchbill` that appears or goes where the repositories are looked for: the key and the panel follow (#81, #88).
     { dispose: () => watching?.dispose() },
-    vscode.workspace.onDidChangeWorkspaceFolders(() => {
-      watchFolders();
-      repositoryChanged();
-    }),
+    vscode.workspace.onDidChangeWorkspaceFolders(repositoryChanged),
+    // The active editor moves to a file of another repository, or a file is opened or closed: the panel follows (#88).
+    vscode.window.onDidChangeActiveTextEditor(followEditor),
+    vscode.window.tabGroups.onDidChangeTabs(followEditor),
     { dispose: () => setCommandLog(undefined) },
     panel,
     vscode.window.registerWebviewViewProvider(VIEW_ID, panel),
@@ -89,8 +138,11 @@ export function activate(context: vscode.ExtensionContext): void {
         void panel.refresh();
       }
     }),
-    // A Task of Start ended: what it did shows at once (#79).
+    // A Task of Start ended: what it did shows at once (#79), and a failure is said as Accept's is (#83).
     vscode.tasks.onDidEndTaskProcess((e) => {
+      if (panel.runtime) {
+        taskEnded(e.execution.task, e.exitCode, panel.runtime.io);
+      }
       if (e.execution.task.source === TASK_SOURCE) {
         void panel.refresh();
       }
@@ -123,6 +175,32 @@ export function activate(context: vscode.ExtensionContext): void {
     output.appendLine(line);
     void vscode.window.showWarningMessage(line);
   }
+}
+
+/** The names in a folder, or none where it cannot be read. */
+function listFolder(dir: string): string[] {
+  try {
+    return readdirSync(dir);
+  } catch {
+    return [];
+  }
+}
+
+/** The file of the active editor, where it is on the file system. */
+function activeFile(): string | undefined {
+  const uri = vscode.window.activeTextEditor?.document.uri;
+  return uri?.scheme === "file" ? uri.fsPath : undefined;
+}
+
+/** The files open in an editor's tabs, on the file system, the active one first (#88). */
+function openFiles(): string[] {
+  const tabs = vscode.window.tabGroups.all
+    .flatMap((g) => g.tabs)
+    .map((t) => (t.input instanceof vscode.TabInputText ? t.input.uri : undefined))
+    .filter((u): u is vscode.Uri => u?.scheme === "file")
+    .map((u) => u.fsPath);
+  const active = activeFile();
+  return active === undefined ? tabs : [active, ...tabs.filter((t) => t !== active)];
 }
 
 /** VS Code's parts of a Task: a process execution, so that no shell reads a value (#79). */

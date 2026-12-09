@@ -9,25 +9,32 @@ export interface TerminalLike {
 /**
  * The terminals of the extension's own. A command is typed into one that is idle, never into one where a command
  * runs: a terminal is busy from the moment a command is typed until VS Code says that command ended. Where VS Code
- * cannot say (no shell integration), a terminal stays busy, and each command gets a new one.
+ * cannot say (no shell integration), a terminal stays busy, and each command gets a new one. An idle terminal is used
+ * again only for the folder it was made in, since the folder `wb` runs in follows the active editor (#88).
  */
 export class Terminals<T extends TerminalLike = TerminalLike> {
   private readonly all = new Set<T>();
   private readonly idle = new Set<T>();
+  /** The folder each terminal was made in. */
+  private readonly made = new Map<T, string | undefined>();
 
   constructor(
     private readonly make: () => T,
     /** Where the line of each command typed is written: the Output channel (#58). */
     private readonly log?: (line: string) => void,
+    /** The folder a terminal made now is made in: the repository shown (#88). */
+    private readonly folder: () => string | undefined = () => undefined,
   ) {}
 
   /** Types `wb` with `args`, each quoted, and returns the terminal. Types nothing if a value cannot be quoted. */
   type(args: string[]): T {
     const line = commandLine(args);
-    let terminal = this.idle.values().next().value as T | undefined;
+    const folder = this.folder();
+    let terminal = [...this.idle].find((t) => this.made.get(t) === folder);
     if (!terminal) {
       terminal = this.make();
       this.all.add(terminal);
+      this.made.set(terminal, folder);
     }
     this.idle.delete(terminal);
     this.log?.(line);
@@ -49,5 +56,6 @@ export class Terminals<T extends TerminalLike = TerminalLike> {
   closed(terminal: T): void {
     this.all.delete(terminal);
     this.idle.delete(terminal);
+    this.made.delete(terminal);
   }
 }
