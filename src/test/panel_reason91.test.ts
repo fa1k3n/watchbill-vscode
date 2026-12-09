@@ -118,3 +118,21 @@ test("a status whose plans wait for a reason the extension does not know is read
   const text = together([lookFor(WORD), waitsFor(WORD)]);
   assert.doesNotThrow(() => statusBar(buildPanel(parseStatus(text), 0)));
 });
+
+// f3 of the review of PR #96: an empty reason is no reason. The row is as the person_move gives it with a null reason.
+test("a plan whose reason is empty is the row its person_move gives, as with no reason", () => {
+  for (const plan of [lookFor, waitsFor]) {
+    const [empty] = rowsOf(panelOf([plan("")]));
+    const [none] = rowsOf(panelOf([{ ...plan(""), waits_for: { role: "person", reason: null, name: null } }]));
+    assert.deepEqual(
+      [empty.category, empty.says, empty.icon, empty.action, empty.reason],
+      [none.category, none.says, none.icon, none.action, none.reason],
+    );
+    assert.notEqual(empty.says, "Needs you: ");
+  }
+});
+
+test("the status bar names no plan by an empty reason", () => {
+  const bar = statusBar(panelOf([lookFor("")]));
+  assert.deepEqual(bar.reasons, ["91 look at it"]);
+});
