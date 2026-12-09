@@ -57,3 +57,29 @@ export function typeStatus(terminals: Terminals, where: Where, job: string): voi
   checkWhere(where);
   terminals.type(["status", job]);
 }
+
+/** The modal dialog of Initialise wb: VS Code's `showWarningMessage` with `modal`, as Git's before an action (#59). */
+export interface InitUi {
+  confirm(message: string, options: { modal?: boolean; detail?: string }, ...buttons: string[]): PromiseLike<string | undefined>;
+}
+
+/** The button of the dialog, and of the welcome. */
+export const INITIALISE = "Initialise wb";
+
+/**
+ * Initialise wb, the welcome's button and the command palette's (#59). Refuses, and asks nothing, where no `wb` runs.
+ * Otherwise asks in a modal dialog, then runs `wb init --yes` as a process, with progress, its command line and what
+ * `wb` wrote in the Output channel, and a failure said with "Show Output". Closing the dialog runs nothing.
+ */
+export async function initialise(where: Where, ui: InitUi, io: Io): Promise<void> {
+  checkWhere(where);
+  const answer = await ui.confirm(
+    "Initialise wb in this repository?",
+    { modal: true, detail: "This runs wb init --yes: wb writes its files in .watchbill/, taking each answer it proposes." },
+    INITIALISE,
+  );
+  if (answer !== INITIALISE) {
+    return;
+  }
+  await runVisible(["init", "--yes"], where, io);
+}

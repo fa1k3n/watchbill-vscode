@@ -44,12 +44,25 @@ export async function loadPanel(
   }
 }
 
-/** The status bar of what was read: the panel's, or `wb: cannot read` with nothing that asks for the person. */
+/** The context key that shows the welcome view in place of the jobs panel: `wb` reports the repository not set up (#59). */
+export const NOT_SET_UP_KEY = "watchbill.notSetUp";
+
+/**
+ * True only where `wb` was read and reports the repository not set up (#59). Before the first read, and in every other
+ * state, it is false: the welcome is shown only where Initialise wb is what the person can do.
+ */
+export function isNotSetUp(loaded: { state: "shown" } | { state: "cannot-read"; kind: RefusalKind; line?: string } | undefined): boolean {
+  return loaded?.state === "cannot-read" && loaded.kind === "not-set-up";
+}
+
+/**
+ * The status bar of what was read: the panel's, or `wb: cannot read` with nothing that asks for the person. With no git
+ * repository, and where `wb` is not set up, nothing of Watchbill shows, as Git shows nothing with no repository (#81, #59).
+ */
 export function statusBarOf(loaded: { state: "shown"; panel: Panel } | { state: "cannot-read"; kind?: RefusalKind }): Bar {
   if (loaded.state === "shown") {
     return statusBar(loaded.panel);
   }
   const bar: Bar = { text: "wb: cannot read", reasons: [], attention: false, sessions: "", pinned: null };
-  // With no git repository nothing of Watchbill shows (#81).
-  return loaded.kind === "no-repository" ? { ...bar, hidden: true } : bar;
+  return loaded.kind === "no-repository" || loaded.kind === "not-set-up" ? { ...bar, hidden: true } : bar;
 }

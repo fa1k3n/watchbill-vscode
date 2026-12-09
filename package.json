@@ -79,6 +79,11 @@
         "category": "Watchbill"
       },
       {
+        "command": "watchbill.init",
+        "title": "Initialise wb",
+        "category": "Watchbill"
+      },
+      {
         "command": "watchbill.refresh",
         "title": "Read wb status again",
         "category": "Watchbill",
@@ -161,6 +166,10 @@
           "when": "watchbill.hasRepository"
         },
         {
+          "command": "watchbill.init",
+          "when": "watchbill.hasRepository && watchbill.notSetUp"
+        },
+        {
           "command": "watchbill.jobStatus",
           "when": "false"
         },
@@ -204,11 +213,22 @@
         {
           "id": "watchbill.panel",
           "name": "Jobs",
-          "when": "watchbill.hasRepository",
+          "when": "watchbill.hasRepository && !watchbill.notSetUp",
           "type": "webview"
+        },
+        {
+          "id": "watchbill.welcome",
+          "name": "Watchbill",
+          "when": "watchbill.hasRepository && watchbill.notSetUp"
         }
       ]
     },
+    "viewsWelcome": [
+      {
+        "view": "watchbill.welcome",
+        "contents": "wb is not set up in this repository. Initialise wb to set it up, and the jobs panel takes this view's place.\n[Initialise wb](command:watchbill.init)\nIt asks first, then runs wb init --yes."
+      }
+    ],
     "configuration": {
       "title": "Watchbill",
       "properties": {
