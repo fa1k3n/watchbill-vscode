@@ -220,7 +220,7 @@ function lastOf(plan: Plan): string[] | null {
   return [`${r.role} round ${r.round}`, r.model, shortTime(r.time)].filter((x): x is string => !!x);
 }
 
-/** The values of `waits_for.reason` the extension knows (`wb`'s example files); null is no reason (#91). */
+/** The values of `waits_for.reason` the extension knows (`wb`'s example files); null and "" are no reason (#91). */
 const KNOWN_REASONS = new Set(["accept", "answer", "look", "needs_person", "question"]);
 
 function rowOf(plan: Plan, now: number): Row {
@@ -304,7 +304,7 @@ function rowOf(plan: Plan, now: number): Row {
   }
   // A reason the extension does not know is the person's move, said by wb's word, with no action guessed for it (#91).
   const reason = plan.waits_for?.reason;
-  if (plan.move === "person" && typeof reason === "string" && !KNOWN_REASONS.has(reason)) {
+  if (plan.move === "person" && typeof reason === "string" && reason !== "" && !KNOWN_REASONS.has(reason)) {
     return row("needs_you", `Needs you: ${reason}`, false, `Needs you: ${reason}`, "person", { reason });
   }
   if (plan.person_move === "waits" && plan.waits_for) {
