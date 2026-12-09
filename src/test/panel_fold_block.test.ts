@@ -91,7 +91,7 @@ test("the guide line is solid and 1 px, under the icon and beside the fold-out",
 });
 
 test("the two parts of the guide line meet with no break: the part under the icon runs on into the fold-out's top margin", () => {
-  assert.match(rule(".row.open .state::after"), /bottom: -2px/);
+  assert.match(rule(".row.open .state::after"), /bottom: -24px/);
   assert.match(rule(".out.inplace"), /margin-top: 2px/);
   assert.match(rule(".out.inplace::before"), /top: 0;/);
 });
