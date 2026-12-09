@@ -128,7 +128,7 @@ As VS Code's built-in Git extension runs `git` (the owner, 2026-12-03, #58). Eve
 
 | Command | How it runs | The Git extension's way it follows | Issue | State |
 |---|---|---|---|---|
-| Start a role | A VS Code Task: a terminal of its own, shown and focused, where the session runs in its view. A Start that fails is said as every other failure, with an error notification with "Show Output" (#83); a Task the person ends is not a failure | none in Git; a task is VS Code's way to run a command a person watches | #1, #2, #83 | agreed (2026-12-03) |
+| Start a role | A VS Code Task: a terminal of its own, shown and focused, where the session runs in its view. A Start that fails is said as every other failure, with an error notification with "Show Output" (#83); a Task the person ends is not a failure | none in Git; a task is VS Code's way to run a command a person watches | #1, #2, #83 | agreed (2026-12-03; a failed Start, 2026-12-09, #83) |
 | Accept | As a process; the button is the act, no modal dialog; the signature is the person's word, its passphrase from `ssh-agent` | Commit | #1, #2, #13 | agreed (2026-12-03) |
 | Answer | As a process, from the answer panel; its Run button is the act; every answer given, so `wb` asks nothing | Commit, from the Source Control input | #5 | agreed (2026-12-03) |
 | Stop | A ■ on the row; a modal dialog first; as a process | an action that cannot be undone, as Discard Changes | #43 | agreed (2026-12-03) |
