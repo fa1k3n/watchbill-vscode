@@ -27,7 +27,7 @@ model {
     panel = component 'Panel' {
       description 'The view of the jobs and plans: its model, rows, filter, last read, one read at a time, and the actions of a row'
       metadata {
-        paths ['src/panel/commands.ts', 'src/panel/html.ts', 'src/panel/last.ts', 'src/panel/load.ts', 'src/panel/model.ts', 'src/panel/reading.ts', 'src/panel/view.ts']
+        paths ['src/panel/commands.ts', 'src/panel/html.ts', 'src/panel/last.ts', 'src/panel/load.ts', 'src/panel/model.ts', 'src/panel/reading.ts', 'src/panel/view.ts', 'src/panel/welcome.ts']
       }
     }
 
