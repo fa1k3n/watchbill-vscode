@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { isWritten, Loaded, loadPanel, WRITTEN_KEY } from "../panel/load";
+import { isWritten, Loaded, loadPanel, readingView, WRITTEN_KEY } from "../panel/load";
 import { Exec, RefusalKind, Where } from "../wb/run";
 import { example } from "./golden";
 
@@ -116,4 +116,22 @@ test("the ↻ is in the welcome's title bar in the second state only, as the job
   assert.deepEqual(conjuncts(title[0].when).sort(), ["view == watchbill.welcome", WRITTEN].sort());
   const command = pkg.contributes.commands.find((c: { command: string }) => c.command === "watchbill.refresh");
   assert.equal(command?.icon, "$(refresh)");
+});
+
+// A read started by the ↻ on the welcome shows its progress on the view that is shown, as the jobs panel shows its own
+// (#48): VS Code draws no progress on a view that is hidden.
+
+test("a read shows its progress on the welcome while the welcome is shown, and on the jobs panel otherwise", () => {
+  assert.equal(readingView(notSetUp), "watchbill.welcome");
+  const others: RefusalKind[] = ["untrusted", "no-repository", "flatpak", "missing", "too-old", "unknown-version", "unknown-format", "unreadable"];
+  for (const kind of others) {
+    assert.equal(readingView({ state: "cannot-read", kind, line: "x" }), "watchbill.panel", kind);
+  }
+  assert.equal(readingView({ state: "shown" }), "watchbill.panel");
+  assert.equal(readingView(undefined), "watchbill.panel", "before anything is read");
+});
+
+test("the panel's reads take the view of their progress from what is shown", () => {
+  const view = readFileSync(join(root, "src", "panel", "view.ts"), "utf8");
+  assert.match(view, /withProgress\(\s*\{\s*location:\s*\{\s*viewId:\s*readingView\(/);
 });
