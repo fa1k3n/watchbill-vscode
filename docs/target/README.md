@@ -20,6 +20,7 @@ These pictures are the extension as it is meant to look, agreed on 2026-11-28. T
 | `jobs.png` | Jobs not planned, at the top of the sidebar; a plan made of the jobs picked | #13 |
 | `plan.png` | A plan before acceptance: its jobs, its file, a ✕ on each row, the check | #13 |
 | `usage.png` | What it used: a job's turns, tokens and seconds, by session and by model | #39 |
+| `welcome.png` | A repository not set up: the view's welcome text and Initialise wb, as Source Control's Initialize Repository; and, beside it, the welcome after Initialise wb, until `.watchbill/` is committed. **Provisional** until the owner agrees it in the review of #59 | #59 |
 
 The folder `built/` holds the panel as built, from the made-up data (brake-controller). Each sits beside the target of the same name where there is one.
 
@@ -32,6 +33,7 @@ The folder `built/` holds the panel as built, from the made-up data (brake-contr
 - `top-room-71.png`: the room at the panel's top, as built at 15e3371, #71 (PR #72). The owner looked at it on the NUC on 2026-12-04 and said it looks good.
 - `icon-93.png`: a job's state icon centred on the row's two lines of text, light and dark, with a row open and a count badge, #93.
 - `reason-91.png`: a row that waits for a reason the extension does not know ("Needs you: tests_fail", a word for the picture only), among the brake-controller rows, rendered headless, #91.
+- `welcome-59.png`, `written-59.png`, `initialise-59.png`: the welcome before and after Initialise wb, and its dialog, #59 (PR #100); `not-set-up-59-before.png`, the owner's picture before. `beside-scm-59.png`: Source Control's welcome in a folder with no git repository, beside the Watchbill welcome in a repository where `wb` is not set up, each from VS Code 1.150's web workbench in headless Chromium, cut to the activity bar and the sidebar.
 
 ## The elements
 
@@ -123,6 +125,11 @@ Every element of every picture, where it comes from in `wb`, the issue that buil
 | usage | The job's total: sessions, turns, seconds; tokens by model only | `wb log <job> --format json`: the job's total | fa1k3n/watchbill#459 | provisional: proposed on fa1k3n/watchbill#459 |
 | usage | A round run lower or higher than its role's tier, and who decided it: the organisation, or the person with `--runner` | the end stamp: the tier asked, the tier run, `by` | fa1k3n/watchbill#463, fa1k3n/watchbill#459 | provisional: a higher run is asked on fa1k3n/watchbill#463 |
 | usage | How to read them, no price | the extension alone | — | agreed |
+| welcome | The view's welcome text, in VS Code's welcome-view form (`viewsWelcome`), as Source Control's in a folder with no git repository: "wb is not set up in this repository. Initialise wb, then commit .watchbill/, and the jobs panel takes this view's place." Under the button: "It asks first, then runs wb init --yes." Shown, in place of the jobs panel, only where `wb` reports the repository not set up and the repository has no `.watchbill`; VS Code switches the views by a context key the extension sets | `wb status --format json`: the repository not set up | #59 | provisional (#59; the text changed by the owner's choice 3, 2026-12-10) |
+| welcome | The welcome after Initialise wb, until `.watchbill/` is committed: "wb init wrote .watchbill/. wb reads it only once it is committed." Then: "Commit .watchbill/ in Source Control, then read wb again with ↻ above. The jobs panel then takes this view's place." No button: `wb init` refuses where its files are there. Shown where `wb` reports the repository not set up and `.watchbill` is at the repository's top, as the extension already looks for it to find the repositories; so it is shown again after a reload of the window. The extension reads no file of `.watchbill/` and does not tell a folder written by `wb init` from one put there another way | `wb status --format json`: the repository not set up; `.watchbill` there, as the watchers see it appear or go | #59 | provisional (#59, the owner's choice 3, 2026-12-10) |
+| welcome | Initialise wb: the full-width primary (blue) button VS Code draws for a link on a line of its own, as Initialize Repository. In the first state only, and in the command palette only there. A modal dialog first, then `wb init --yes` as a process, with a progress notification and the command line in the Output channel; a failure is an error notification with "Show Output". The same in the command palette. Nothing runs in a workspace VS Code does not trust | `wb init --yes` | #59 | provisional (#59) |
+| welcome | The view's title: "Watchbill", as VS Code draws it, not in capitals. Before Initialise wb, no actions, as Source Control's welcome: a `.watchbill` that appears is seen by the watchers, and `wb` is read again. After it, a ↻ (the command `watchbill.refresh`, VS Code's codicon `refresh`) in the title bar, as the jobs panel's, which reads `wb status` again: the watchers do not see a commit | `wb status --format json` | #59 | provisional (#59, the owner's choice 3, 2026-12-10) |
+| welcome | Status bar: nothing of `wb`, as VS Code's Git shows nothing in a folder with no repository. No counts, no pinned revision, no "wb: cannot read" | the extension alone: `wb` reports the repository not set up | #59 | provisional (#59) |
 
 
 ## How each command runs
@@ -146,7 +153,7 @@ The extension starts in any git repository, and where `.watchbill` is. Its view 
 
 ## How the pictures are made
 
-These pictures are drawn as HTML in [`src/`](src/): `send.png`, `jobs.png`, `plan.png`, `main.png`, `trust.png`, `calm.png` (since #61), `settings-checks.png`, `settings-runners.png` and `settings-trust.png`. `kit.css` holds the look, and `build.py` writes each screen from one sidebar (or one settings shell), so the screens agree. To change one, edit `build.py`, run it, and take each page at 1440 × 900:
+These pictures are drawn as HTML in [`src/`](src/): `send.png`, `jobs.png`, `plan.png`, `main.png`, `trust.png`, `calm.png` (since #61), `settings-checks.png`, `settings-runners.png`, `settings-trust.png` and `welcome.png` (since #59). `kit.css` holds the look, and `build.py` writes each screen from one sidebar (or one settings shell), so the screens agree. To change one, edit `build.py`, run it, and take each page at 1440 × 900:
 
 ```sh
 cd docs/target/src && python3 build.py
@@ -197,3 +204,4 @@ The owner's screenshot of VS Code's Extensions view, the reference for the rows 
 - 2026-12-04: the question state's icon is the plain `comment` codicon, not `comment-unresolved` (the owner, #77, on the NUC at the build of PR #78: the yellow dot of `comment-unresolved` doubled the badge). The badge holds the count. This replaces `comment-unresolved` in the decision of the same day.
 - 2026-12-04: the repositories are found as VS Code's Git finds them, at the top of each workspace folder, one level down, and where a file open in an editor is; the panel and the status bar show the repository of the active editor's file, and the view's title names it where more than one is found, as "Watchbill: Jobs · watchbill-trial" (the owner's decision on #88, option A). The pictures show one repository, whose title stays "Jobs", so none is redrawn.
 - 2026-12-09: a row's state icon is centred on lines 1 and 2, midway between the name and what it waits for, not on the whole row (the owner, #93, on PR #94), as VS Code's lists place an item's icon beside its name and description, the actions apart. The badge keeps its place on the icon's corner. `main.png` still draws the icon on the whole row; `built/icon-93.png` shows it as decided, and `main.png` is redrawn when the pictures next are, as for #75 and #77.
+- 2026-12-10: `wb init --yes` writes `.watchbill/` but commits nothing, so `wb status` still ends with 2 after Initialise wb (the owner, #59, choice 3 of the `[target]` comment). The target changes only: after Initialise wb, the welcome stays, and its text says that `wb init` wrote `.watchbill/` and that it is to be committed before `wb` can read it, with a ↻ in the view's title bar to read again; the welcome stays until `wb status` reads. The first state's text no longer says that the jobs panel follows at once. Whether `wb init` should commit is a question of `wb`'s. Redrawn in `welcome`, with both states.

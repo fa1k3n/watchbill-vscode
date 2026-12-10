@@ -1,8 +1,10 @@
 import * as vscode from "vscode";
-import { checkWhere, reportFailure, setCommandLog, Where } from "./wb/run";
+import { checkWhere, Io, reportFailure, setCommandLog, Where } from "./wb/run";
 import { makeTask, TASK_SOURCE, taskEnded } from "./wb/task";
 import { versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
+import { WELCOME_ID } from "./panel/load";
+import { initialise } from "./panel/commands";
 import { Terminals } from "./wb/terminals";
 import {
   EditorsSeen,
@@ -106,6 +108,12 @@ export function activate(context: vscode.ExtensionContext): void {
       ended: () => void panel.refresh(),
     },
   };
+  // Initialise wb (#59): as Accept, but its progress is a notification, since the welcome has no list to show it on.
+  const initIo: Io = {
+    ...panel.runtime.io,
+    progress: (task) =>
+      Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Initialising wb" }, task)),
+  };
   follow();
   void panel.refresh();
 
@@ -120,6 +128,20 @@ export function activate(context: vscode.ExtensionContext): void {
     { dispose: () => setCommandLog(undefined) },
     panel,
     vscode.window.registerWebviewViewProvider(VIEW_ID, panel),
+    // The welcome (#59): a tree view with no items, so that VS Code draws its welcome content (`viewsWelcome`). VS Code
+    // shows it in place of the jobs panel by the context key the panel sets from what it read.
+    vscode.window.createTreeView(WELCOME_ID, { treeDataProvider: { getChildren: () => [], getTreeItem: (item: never) => item } }),
+    vscode.commands.registerCommand("watchbill.init", async () => {
+      try {
+        await initialise(
+          where(),
+          { welcome: () => panel.welcome, confirm: (m, options, ...buttons) => vscode.window.showWarningMessage(m, options, ...buttons) },
+          initIo,
+        );
+      } catch (err) {
+        say(err);
+      }
+    }),
     vscode.commands.registerCommand("watchbill.refresh", () => panel.refresh()),
     // The gear's menu of a row, and its right click (#61): VS Code gives the row's data-vscode-context.
     vscode.commands.registerCommand("watchbill.jobStatus", (context?: { job?: unknown }) => panel.jobStatus(context?.job)),

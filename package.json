@@ -79,6 +79,11 @@
         "category": "Watchbill"
       },
       {
+        "command": "watchbill.init",
+        "title": "Initialise wb",
+        "category": "Watchbill"
+      },
+      {
         "command": "watchbill.refresh",
         "title": "Read wb status again",
         "category": "Watchbill",
@@ -102,6 +107,11 @@
         {
           "command": "watchbill.refresh",
           "when": "view == watchbill.panel",
+          "group": "navigation"
+        },
+        {
+          "command": "watchbill.refresh",
+          "when": "view == watchbill.welcome && watchbill.written",
           "group": "navigation"
         },
         {
@@ -161,6 +171,10 @@
           "when": "watchbill.hasRepository"
         },
         {
+          "command": "watchbill.init",
+          "when": "watchbill.hasRepository && watchbill.notSetUp && !watchbill.written"
+        },
+        {
           "command": "watchbill.jobStatus",
           "when": "false"
         },
@@ -204,11 +218,28 @@
         {
           "id": "watchbill.panel",
           "name": "Jobs",
-          "when": "watchbill.hasRepository",
+          "when": "watchbill.hasRepository && !watchbill.notSetUp",
           "type": "webview"
+        },
+        {
+          "id": "watchbill.welcome",
+          "name": "Watchbill",
+          "when": "watchbill.hasRepository && watchbill.notSetUp"
         }
       ]
     },
+    "viewsWelcome": [
+      {
+        "view": "watchbill.welcome",
+        "contents": "wb is not set up in this repository. Initialise wb, then commit .watchbill/, and the jobs panel takes this view's place.\n[Initialise wb](command:watchbill.init)\nIt asks first, then runs wb init --yes.",
+        "when": "!watchbill.written"
+      },
+      {
+        "view": "watchbill.welcome",
+        "contents": "wb init wrote .watchbill/. wb reads it only once it is committed.\nCommit .watchbill/ in Source Control, then read wb again with ↻ above. The jobs panel then takes this view's place.",
+        "when": "watchbill.written"
+      }
+    ],
     "configuration": {
       "title": "Watchbill",
       "properties": {

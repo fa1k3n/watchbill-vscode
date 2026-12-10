@@ -5,7 +5,9 @@ import { Where, WbRefusal } from "../wb/run";
 import { doAction, Runtime, typeStatus } from "./commands";
 import { makeNonce, panelHtml } from "./html";
 import { FOLDER_KEY, fromKept, KEY, keptFor, Showing } from "./last";
-import { Loaded, loadPanel, statusBarOf } from "./load";
+import { existsSync } from "node:fs";
+import { Loaded, loadPanel, readingView, statusBarOf } from "./load";
+import { WelcomeKeys } from "./welcome";
 import { Action, buildPanel, Count, filterRows, hashOf, Panel, shouldNotify, statusCounts, statusItemName, StripItem } from "./model";
 import { Moves, Reader, spinning } from "./reading";
 import { Status } from "../wb/status";
@@ -53,6 +55,9 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   /** True where no folder holds a git repository: the status bar's items are hidden (#81). */
   private hiddenBar: boolean;
 
+  /** The welcome's context keys, from what is shown (#59): VS Code shows the welcome in place of the jobs panel by them. */
+  private readonly keys = new WelcomeKeys((key, value) => void vscode.commands.executeCommand("setContext", key, value), existsSync);
+
   /** The view's title: it names the repository shown where more than one is found (#88). */
   private title = "Jobs";
 
@@ -80,7 +85,8 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     this.pinned.name = "Watchbill pinned revision";
     this.pinned.command = "workbench.view.extension.watchbill";
     this.reader = new Reader(
-      (task) => Promise.resolve(vscode.window.withProgress({ location: { viewId: VIEW_ID } }, task)),
+      // On the view that is shown: the welcome while wb is not set up, else the jobs panel (#48, #59).
+      (task) => Promise.resolve(vscode.window.withProgress({ location: { viewId: readingView(this.loaded) } }, task)),
       () => this.read(),
       (busy) => {
         this.busy = busy;
@@ -206,6 +212,8 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
       return;
     }
     this.loaded = undefined;
+    // Nothing is shown: no welcome either, so that one repository's is never shown for another (#59, PR #100, f1).
+    this.keys.show(undefined, this.where().folder);
     this.showCounts(null, "wb");
     this.pinned.hide();
     if (this.view) {
@@ -221,8 +229,11 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   /** Shows what is read: the panel, the status bar's counts, the pinned revision and the view's badge. */
   private display(now: Seen): void {
     this.loaded = now;
+    // The welcome takes the jobs panel's place where wb reports the repository not set up, in its second state after
+    // wb init wrote .watchbill/ and before it is committed; VS Code switches them (#59).
+    this.keys.show(now, this.where().folder);
     const bar = statusBarOf(now);
-    // No git repository: nothing of Watchbill shows in the status bar (#81).
+    // No git repository, or wb not set up: nothing of Watchbill shows in the status bar (#81, #59).
     this.hiddenBar = bar.hidden === true;
     if (this.hiddenBar) {
       this.counts.forEach((item) => item.hide());
@@ -246,6 +257,11 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
       this.view.badge = count > 0 ? { value: count, tooltip: bar.reasons.join(", ") } : undefined;
     }
     this.post();
+  }
+
+  /** The repository whose welcome is shown, or `undefined` where none is: Initialise wb acts only there (#59). */
+  get welcome(): string | undefined {
+    return this.keys.welcome;
   }
 
   /** A read ended. The one notification: the state turned from nothing needing the person to something that does. */

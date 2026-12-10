@@ -193,3 +193,11 @@ table.t2 td{padding:11px 18px;border-top:1px solid #2d2d2d;color:#e6e6e6;vertica
 /* #67, the owner, 2026-12-03, later on PR #68: VS Code's codicon copy right after each job's hash, 14 px, in descriptionForeground, always shown; it is the button that copies the hash. */
 .fold .cp{display:inline-flex;vertical-align:-2px;margin-left:3px;color:#9d9d9d}
 .xr.sel .fold:not(.over) .cp{color:inherit}
+/* Added by #59: a view's welcome content, as VS Code draws `viewsWelcome`: the text, and a link on a line of its own as the full-width primary button. */
+.wv{padding:4px 20px 0}
+.wv p{line-height:1.4em;margin:13px 0;color:#cccccc}
+.wvb{background:#0078d4;color:#ffffff;text-align:center;border-radius:2px;padding:4px;line-height:18px;margin:13px auto;max-width:300px}
+/* #59, the owner, 2026-12-10: the welcome's second state, drawn beside the first as a copy of the sidebar's view. */
+.wcap{position:absolute;left:40px;top:40px;color:#9d9d9d;font-size:12px}
+.wside{position:absolute;left:40px;top:68px;width:362px;height:300px;background:#181818;border:1px solid #2b2b2b}
+.wside h1{font-size:11px;letter-spacing:.06em;color:#cccccc;padding:12px 20px 8px;display:flex;justify-content:space-between}
