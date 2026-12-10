@@ -2,6 +2,7 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { doAction, Runtime } from "../panel/commands";
 import { WbRefusal } from "../wb/run";
+import { JobTerminalLike, JobTerminals } from "../wb/jobterminals";
 import { TerminalLike, Terminals } from "../wb/terminals";
 import { planOf } from "./golden";
 
@@ -24,7 +25,15 @@ const setup = () => {
     return t;
   });
   const io = { log: () => {}, fail: () => {}, progress: <T>(task: () => Promise<T>) => task() };
-  const rt: Runtime = { terminals, task: () => assert.fail("no Task"), io };
+  // #85: Start types into the job's terminal; Answer never does.
+  const jobs = new JobTerminals({
+    create: (): JobTerminalLike => assert.fail("no job's terminal"),
+    location: "editor",
+    folder: () => undefined,
+    now: () => new Date(),
+    log: () => {},
+  });
+  const rt: Runtime = { terminals, jobs, io };
   return { made, terminals, rt };
 };
 const trusted = { trusted: true, flatpak: false };
