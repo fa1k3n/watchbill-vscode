@@ -6,7 +6,8 @@ import { doAction, Runtime, typeStatus } from "./commands";
 import { makeNonce, panelHtml } from "./html";
 import { FOLDER_KEY, fromKept, KEY, keptFor, Showing } from "./last";
 import { existsSync } from "node:fs";
-import { isNotSetUp, isWritten, Loaded, loadPanel, NOT_SET_UP_KEY, readingView, statusBarOf, WRITTEN_KEY } from "./load";
+import { Loaded, loadPanel, readingView, statusBarOf } from "./load";
+import { WelcomeKeys } from "./welcome";
 import { Action, buildPanel, Count, filterRows, hashOf, Panel, shouldNotify, statusCounts, statusItemName, StripItem } from "./model";
 import { Moves, Reader, spinning } from "./reading";
 import { Status } from "../wb/status";
@@ -54,11 +55,8 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   /** True where no folder holds a git repository: the status bar's items are hidden (#81). */
   private hiddenBar: boolean;
 
-  /** The welcome's context key as last set (#59). */
-  private notSetUp = false;
-
-  /** The context key of the welcome's second state as last set (#59). */
-  private written = false;
+  /** The welcome's context keys, from what is shown (#59): VS Code shows the welcome in place of the jobs panel by them. */
+  private readonly keys = new WelcomeKeys((key, value) => void vscode.commands.executeCommand("setContext", key, value), existsSync);
 
   /** The view's title: it names the repository shown where more than one is found (#88). */
   private title = "Jobs";
@@ -214,6 +212,8 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
       return;
     }
     this.loaded = undefined;
+    // Nothing is shown: no welcome either, so that one repository's is never shown for another (#59, PR #100, f1).
+    this.keys.show(undefined, this.where().folder);
     this.showCounts(null, "wb");
     this.pinned.hide();
     if (this.view) {
@@ -229,10 +229,9 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   /** Shows what is read: the panel, the status bar's counts, the pinned revision and the view's badge. */
   private display(now: Seen): void {
     this.loaded = now;
-    // The welcome takes the jobs panel's place where wb reports the repository not set up; VS Code switches them (#59).
-    this.setNotSetUp(isNotSetUp(now));
-    // Its second state, after wb init wrote .watchbill/ and before it is committed (#59).
-    this.setWritten(isWritten(now, this.where().folder, existsSync));
+    // The welcome takes the jobs panel's place where wb reports the repository not set up, in its second state after
+    // wb init wrote .watchbill/ and before it is committed; VS Code switches them (#59).
+    this.keys.show(now, this.where().folder);
     const bar = statusBarOf(now);
     // No git repository, or wb not set up: nothing of Watchbill shows in the status bar (#81, #59).
     this.hiddenBar = bar.hidden === true;
@@ -260,22 +259,9 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     this.post();
   }
 
-  /** Sets the welcome's context key where it changes. Unset, before the first read, it is false. */
-  private setNotSetUp(value: boolean): void {
-    if (value === this.notSetUp) {
-      return;
-    }
-    this.notSetUp = value;
-    void vscode.commands.executeCommand("setContext", NOT_SET_UP_KEY, value);
-  }
-
-  /** Sets the context key of the welcome's second state where it changes. Unset, it is false. */
-  private setWritten(value: boolean): void {
-    if (value === this.written) {
-      return;
-    }
-    this.written = value;
-    void vscode.commands.executeCommand("setContext", WRITTEN_KEY, value);
+  /** The repository whose welcome is shown, or `undefined` where none is: Initialise wb acts only there (#59). */
+  get welcome(): string | undefined {
+    return this.keys.welcome;
   }
 
   /** A read ended. The one notification: the state turned from nothing needing the person to something that does. */

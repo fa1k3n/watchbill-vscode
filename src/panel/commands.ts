@@ -60,6 +60,8 @@ export function typeStatus(terminals: Terminals, where: Where, job: string): voi
 
 /** The modal dialog of Initialise wb: VS Code's `showWarningMessage` with `modal`, as Git's before an action (#59). */
 export interface InitUi {
+  /** The repository whose welcome is shown, or `undefined` where none is (the review of PR #100, f1). */
+  welcome(): string | undefined;
   confirm(message: string, options: { modal?: boolean; detail?: string }, ...buttons: string[]): PromiseLike<string | undefined>;
 }
 
@@ -69,10 +71,15 @@ export const INITIALISE = "Initialise wb";
 /**
  * Initialise wb, the welcome's button and the command palette's (#59). Refuses, and asks nothing, where no `wb` runs.
  * Otherwise asks in a modal dialog, then runs `wb init --yes` as a process, with progress, its command line and what
- * `wb` wrote in the Output channel, and a failure said with "Show Output". Closing the dialog runs nothing.
+ * `wb` wrote in the Output channel, and a failure said with "Show Output". Closing the dialog runs nothing. Where the
+ * welcome shown is not the repository's of `where`, or none is, it asks nothing and runs nothing.
  */
 export async function initialise(where: Where, ui: InitUi, io: Io): Promise<void> {
   checkWhere(where);
+  // Never on a repository other than the one whose welcome is shown: the editor may have moved since (#88).
+  if (where.folder === undefined || ui.welcome() !== where.folder) {
+    return;
+  }
   const answer = await ui.confirm(
     "Initialise wb in this repository?",
     { modal: true, detail: "This runs wb init --yes: wb writes its files in .watchbill/, taking each answer it proposes." },

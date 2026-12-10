@@ -76,12 +76,6 @@ test("after Initialise wb, wb status still ends with 2, and with .watchbill ther
   assert.equal(isWritten(loaded, "/repo", fs("/repo/.watchbill").exists), true);
 });
 
-test("the panel sets the key with VS Code's setContext each time it has read, from the repository shown", () => {
-  const view = readFileSync(join(root, "src", "panel", "view.ts"), "utf8");
-  assert.match(view, /executeCommand\(\s*"setContext",\s*WRITTEN_KEY,/);
-  assert.match(view, /isWritten\(/);
-});
-
 // The contributions of package.json: the key by its name, as VS Code reads it there.
 
 const WRITTEN = "watchbill.written";

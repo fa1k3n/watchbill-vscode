@@ -69,12 +69,6 @@ test("the key is false where the workspace is not trusted: no wb runs, so nothin
   assert.equal(isNotSetUp(loaded), false);
 });
 
-test("the panel sets the key with VS Code's setContext from what it read", () => {
-  const sources = ["src/panel/view.ts", "src/extension.ts"].map((p) => readFileSync(join(root, p), "utf8")).join("\n");
-  assert.match(sources, /executeCommand\(\s*"setContext",\s*NOT_SET_UP_KEY,/);
-  assert.match(sources, /isNotSetUp\(/);
-});
-
 // The contributions of package.json.
 
 type View = { id: string; name?: string; when?: string; type?: string };

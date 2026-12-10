@@ -133,7 +133,11 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.createTreeView(WELCOME_ID, { treeDataProvider: { getChildren: () => [], getTreeItem: (item: never) => item } }),
     vscode.commands.registerCommand("watchbill.init", async () => {
       try {
-        await initialise(where(), { confirm: (m, options, ...buttons) => vscode.window.showWarningMessage(m, options, ...buttons) }, initIo);
+        await initialise(
+          where(),
+          { welcome: () => panel.welcome, confirm: (m, options, ...buttons) => vscode.window.showWarningMessage(m, options, ...buttons) },
+          initIo,
+        );
       } catch (err) {
         say(err);
       }
