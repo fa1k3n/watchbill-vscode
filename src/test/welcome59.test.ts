@@ -151,6 +151,8 @@ function setup(answer: string | undefined, outcome: { code: number; stdout?: str
     return { code: outcome.code, stdout: outcome.stdout ?? "", stderr: outcome.stderr ?? "" };
   };
   const ui: InitUi = {
+    // The welcome shown is the repository's of `trusted` (the review of PR #100, f1).
+    welcome: () => "/repo",
     confirm: async (message: string, options: { modal?: boolean; detail?: string }, ...buttons: string[]) => {
       order.push("confirm");
       asked.push({ message, options, buttons });
