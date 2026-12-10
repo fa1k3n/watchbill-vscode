@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { LOWEST, showVersion } from "../version";
-import { commandLine, quote } from "./quote";
+import { commandLine } from "./quote";
 
 /**
  * The one module that runs `wb` (#19). Reading runs `wb` as a program with an argument list, never through a shell.
@@ -239,26 +239,6 @@ export async function runVisible(args: string[], where: Where, io: Io): Promise<
   } finally {
     io.ended?.();
   }
-}
-
-/** A VS Code Task, as plain data: `wb` and its arguments, run as a process with no shell (`src/wb/task.ts`). */
-export interface TaskSpec {
-  command: "wb";
-  /** Each value is one argument, unchanged: no shell sees it. */
-  args: string[];
-  cwd?: string;
-  /** What makes a Start of this role and job one task: VS Code keys a task by its definition. */
-  definition: { type: "watchbill"; role: string; job: string };
-}
-
-/** The Task that runs `wb` with `args` for `role` and `job`. Throws on a value with a control character, as a typed one is refused. */
-export function taskSpec(args: string[], where: Where, of: { role: string; job: string }): TaskSpec {
-  args.forEach((a) => quote(a));
-  // VS Code replaces `${...}` in a task's arguments, a process task's too, before the program starts.
-  if (args.some((a) => a.includes("${"))) {
-    throw new Error("a value with ${ cannot be run in a Task: VS Code would replace it before wb starts");
-  }
-  return { command: "wb", args, cwd: where.folder, definition: { type: "watchbill", role: of.role, job: of.job } };
 }
 
 /** What a failure notification needs of VS Code. */

@@ -18,7 +18,7 @@ model {
     description 'Shows what wb prints: it runs wb as a process, reads its JSON forms and decides nothing'
 
     activation = component 'Activation and commands' {
-      description 'Starts in a trusted git repository, registers the commands, the view and the one Output channel, makes the VS Code Task of a Start and the terminals of a session, and lets a person start, accept and open one'
+      description 'Starts in a trusted git repository, registers the commands, the view and the one Output channel, makes the terminal of each job in the editor area, where its stages run, and the other terminals of the extension, and lets a person start, accept and open one'
       metadata {
         paths ['src/extension.ts']
       }
@@ -32,9 +32,9 @@ model {
     }
 
     runner = component 'wb process' {
-      description 'The one module that runs wb (#19): the handshake on version and format, the JSON forms of status, the specs of tasks and terminals, quoting, the limit on refreshing, and where it runs (the folder, Flatpak, the options of a terminal)'
+      description 'The one module that runs wb (#19): the handshake on version and format, the JSON forms of status, the terminals and the terminal of each job (#85), quoting, the limit on refreshing, and where it runs (the folder, Flatpak, the options of a terminal)'
       metadata {
-        paths ['src/version.ts', 'src/wb/handshake.ts', 'src/wb/quote.ts', 'src/wb/run.ts', 'src/wb/status.ts', 'src/wb/task.ts', 'src/wb/terminals.ts', 'src/wb/throttle.ts', 'src/wb/where.ts']
+        paths ['src/version.ts', 'src/wb/handshake.ts', 'src/wb/jobterminals.ts', 'src/wb/quote.ts', 'src/wb/run.ts', 'src/wb/status.ts', 'src/wb/terminals.ts', 'src/wb/throttle.ts', 'src/wb/where.ts']
       }
     }
 

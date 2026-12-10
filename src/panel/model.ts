@@ -47,6 +47,8 @@ export interface Row {
   tone: "needs" | "unread" | null;
   /** What the row's fold-out shows (#61). */
   foldOut: FoldOut;
+  /** Whether `wb status` names a session of the plan under `running` (#85). */
+  runs: boolean;
 }
 
 export type Icon = "question" | "accept" | "person" | "look" | "running" | "next" | "waits" | "unread" | "other";
@@ -236,6 +238,7 @@ function rowOf(plan: Plan, now: number): Row {
     waitSeconds: since === null ? null : Math.max(0, now - since),
     reason: null as string | null,
     action: null as Action | null,
+    runs: (plan.running ?? []).length > 0,
   };
   const row = (
     category: Category,
@@ -427,6 +430,14 @@ export function hashOf(panel: Panel, number: unknown, index: unknown, shown: unk
   const row = panel.groups.flatMap((g) => g.rows).find((r) => r.number === number);
   const hash = row?.foldOut.jobs[index]?.hash;
   return hash !== undefined && hash.startsWith(shown) ? hash : null;
+}
+
+/** Whether `wb` says a session of `job` runs: its row names one under `running` (#85). */
+export function sessionRuns(panel: Panel, job: unknown): boolean {
+  if (typeof job !== "string") {
+    return false;
+  }
+  return panel.groups.flatMap((g) => g.rows).find((r) => r.number === job)?.runs === true;
 }
 
 /** The rows of one kind of the summary strip, in the order shown. */

@@ -32,16 +32,6 @@
     }
   },
   "contributes": {
-    "taskDefinitions": [
-      {
-        "type": "watchbill",
-        "required": ["role", "job"],
-        "properties": {
-          "role": { "type": "string", "description": "The role that wb start runs." },
-          "job": { "type": "string", "description": "The plan wb start runs it for." }
-        }
-      }
-    ],
     "commands": [
       {
         "command": "watchbill.showVersion",
@@ -71,6 +61,11 @@
       {
         "command": "watchbill.accept",
         "title": "Accept",
+        "category": "Watchbill"
+      },
+      {
+        "command": "watchbill.showSession",
+        "title": "Show session",
         "category": "Watchbill"
       },
       {
@@ -145,6 +140,11 @@
           "command": "watchbill.accept",
           "when": "webviewId == 'watchbill.panel' && webviewSection == 'job' && action == 'accept'",
           "group": "1_wb@4"
+        },
+        {
+          "command": "watchbill.showSession",
+          "when": "webviewId == 'watchbill.panel' && webviewSection == 'job'",
+          "group": "1_wb@5"
         }
       ],
       "commandPalette": [
@@ -174,6 +174,10 @@
         },
         {
           "command": "watchbill.accept",
+          "when": "false"
+        },
+        {
+          "command": "watchbill.showSession",
           "when": "false"
         },
         {

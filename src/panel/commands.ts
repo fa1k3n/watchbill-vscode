@@ -1,5 +1,5 @@
-import { checkWhere, Io, runVisible, TaskSpec, taskSpec, Where } from "../wb/run";
-import { commandLine } from "../wb/quote";
+import { checkWhere, Io, runVisible, Where } from "../wb/run";
+import { JobTerminals } from "../wb/jobterminals";
 import { Terminals } from "../wb/terminals";
 import { Action } from "./model";
 
@@ -16,30 +16,27 @@ export function argsOf(job: string, action: Action): string[] {
   }
 }
 
-/** What an action needs to run: VS Code's Task, its terminals, and the parts of a process (#79). */
+/** What an action needs to run: the terminals of the extension's own, the jobs' terminals, and the parts of a process (#79, #85). */
 export interface Runtime {
   terminals: Terminals;
-  /** Runs `spec` as a VS Code Task. */
-  task(spec: TaskSpec): void;
+  /** The job's terminal, in the editor area, where each stage of the job runs (#85). */
+  jobs: JobTerminals;
   io: Io;
 }
 
 /**
- * Runs `action` as #58 decided (#79). Start is a VS Code Task, a terminal of its own where the session runs in its view,
- * with its command line in the Output channel. Accept is a process with progress on the view. Answer is typed into a
- * terminal until the answer panel of #5. Refuses, and runs nothing, in a workspace that is not trusted, in a Flatpak
- * VS Code, and for a value with a control character.
+ * Runs `action` as #58 decided (#79). Start types its stage into the job's terminal in the editor area, where the session
+ * runs in its view, with its command line in the Output channel (#85). Accept is a process with progress on the view.
+ * Answer is typed into a terminal until the answer panel of #5. Refuses, and runs nothing, in a workspace that is not
+ * trusted, in a Flatpak VS Code, and for a value that cannot be typed safely.
  */
 export async function doAction(rt: Runtime, where: Where, job: string, action: Action): Promise<void> {
   checkWhere(where);
   const args = argsOf(job, action);
   switch (action.kind) {
-    case "start": {
-      const spec = taskSpec(args, where, { role: action.role, job });
-      rt.io.log(commandLine(args));
-      rt.task(spec);
+    case "start":
+      rt.jobs.start(action.role, job);
       return;
-    }
     case "accept":
       await runVisible(args, where, rt.io);
       return;
