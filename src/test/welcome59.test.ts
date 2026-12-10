@@ -12,7 +12,8 @@ import { example } from "./golden";
 // and an Initialise wb button, as Source Control's "Initialize Repository", in place of the jobs panel. VS Code switches
 // the views by a context key the extension sets from what wb reports. Initialise wb asks in a modal dialog, then runs
 // `wb init --yes` as a process through the one module that runs wb. Nothing of wb is in the status bar there, as Git
-// shows nothing with no repository (the owner, 2026-12-09). The target is docs/target/welcome.png.
+// shows nothing with no repository (provisional, for the owner to agree in the review of #59). The target is
+// docs/target/welcome.png.
 
 const pkg = JSON.parse(readFileSync(join(__dirname, "..", "..", "package.json"), "utf8"));
 const root = join(__dirname, "..", "..");

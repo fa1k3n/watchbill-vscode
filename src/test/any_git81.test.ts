@@ -142,7 +142,8 @@ test("only a folder on the file system is watched, one watcher each", () => {
 
 // Finding 3: with no repository nothing of Watchbill shows, the status bar included.
 
-// Changed by #59: where wb is not set up the status bar shows nothing either, as Git with no repository (the owner, 2026-12-09).
+// Changed by #59: where wb is not set up the status bar shows nothing either, as Git with no repository (provisional,
+// for the owner to agree in the review of #59).
 test("the status bar is hidden where no folder holds a repository, and where wb is not set up", async () => {
   const exec: Exec = async () => ({ code: 2, stdout: "", stderr: "x\n" });
   const none = statusBarOf(await loadPanel({ trusted: true, flatpak: false, noRepository: true }, exec, 0));
