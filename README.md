@@ -4,7 +4,7 @@
 
 A VS Code extension for `wb` (Watchbill). It shows where each job stands, what waits for you, and why, and it starts roles in VS Code's terminal.
 
-It meets `wb` as a process only. It reads what `wb` prints in its JSON forms, and it runs each `wb` command as VS Code's Git extension runs `git`: every command line it runs is in the Watchbill Output channel, and a session opens in a terminal of its own, where you watch it. It decides nothing itself: `wb` checks every rule, and the extension shows what `wb` says.
+It meets `wb` as a process only. It reads what `wb` prints in its JSON forms, and it runs each `wb` command as VS Code's Git extension runs `git`: every command line it runs is in the Watchbill Output channel, and a session opens in its job's terminal, a tab in the editor area that every stage of the job shares, where you watch it. It decides nothing itself: `wb` checks every rule, and the extension shows what `wb` says.
 
 Nothing is built yet. The pictures below are the target, agreed on 2026-11-28 ([docs/target](docs/target/README.md)).
 
