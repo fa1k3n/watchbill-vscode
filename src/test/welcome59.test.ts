@@ -98,23 +98,28 @@ test("the jobs panel is hidden where the welcome is shown: VS Code switches the 
 
 type Welcome = { view: string; contents: string; when?: string };
 
+// Changed by the owner's choice 3 (2026-12-10): the welcome has a second state, after Initialise wb, and the first no
+// longer says that the jobs panel follows at once (welcome59_written.test.ts).
 test("the welcome's contents: the text, then [Initialise wb](command:watchbill.init) on a line of its own, as welcome.png", () => {
-  const entries: Welcome[] = (pkg.contributes.viewsWelcome ?? []).filter((w: Welcome) => w.view === "watchbill.welcome");
+  const entries: Welcome[] = (pkg.contributes.viewsWelcome ?? []).filter(
+    (w: Welcome) => w.view === "watchbill.welcome" && w.when === "!watchbill.written",
+  );
   assert.equal(entries.length, 1);
   assert.deepEqual(entries[0].contents.split("\n"), [
-    "wb is not set up in this repository. Initialise wb to set it up, and the jobs panel takes this view's place.",
+    "wb is not set up in this repository. Initialise wb, then commit .watchbill/, and the jobs panel takes this view's place.",
     "[Initialise wb](command:watchbill.init)",
     "It asks first, then runs wb init --yes.",
   ]);
 });
 
-test("Initialise wb is a command, in the palette where the welcome is", () => {
+// Changed by the owner's choice 3 (2026-12-10): not where .watchbill/ is written, since wb init refuses there.
+test("Initialise wb is a command, in the palette where the welcome is, before Initialise wb", () => {
   const command = pkg.contributes.commands.find((c: { command: string }) => c.command === "watchbill.init");
   assert.equal(command?.title, "Initialise wb");
   assert.equal(command?.category, "Watchbill");
   const palette = pkg.contributes.menus.commandPalette.find((m: { command: string }) => m.command === "watchbill.init");
   assert.ok(palette, "watchbill.init has no entry in the palette");
-  assert.deepEqual(conjuncts(palette.when).sort(), [NOT_SET_UP_KEY, REPOSITORY_KEY].sort());
+  assert.deepEqual(conjuncts(palette.when).sort(), [NOT_SET_UP_KEY, REPOSITORY_KEY, "!watchbill.written"].sort());
 });
 
 test("it starts in any git repository, as well as where .watchbill is", () => {
