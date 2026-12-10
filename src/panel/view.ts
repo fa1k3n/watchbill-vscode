@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import { Throttle } from "../wb/throttle";
 import { Terminals } from "../wb/terminals";
 import { Where, WbRefusal } from "../wb/run";
-import { doAction, Runtime, typeStatus } from "./commands";
+import { activeJob, actOn, revealJob, Runtime, typeStatus } from "./commands";
 import { makeNonce, panelHtml } from "./html";
 import { FOLDER_KEY, fromKept, KEY, keptFor, Showing } from "./last";
 import { existsSync } from "node:fs";
@@ -47,7 +47,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   private readonly reader: Reader;
   /** The moves of the repository shown: a read of the one before is dropped (#88). */
   private readonly moves = new Moves();
-  /** How Start (a Task) and Accept (a process) run (#79); set by the extension, which owns VS Code's parts of it. */
+  /** How Start (the job's terminal, #85) and Accept (a process) run (#79); set by the extension, which owns VS Code's parts of it. */
   runtime: Omit<Runtime, "terminals"> | undefined;
   /** Many paths change at once; one reading follows. */
   private readonly throttle = new Throttle(1000, () => void this.refresh());
@@ -120,6 +120,8 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
         this.act(m.number);
       } else if (m.type === "copy") {
         this.copy(m.number, m.job, m.shown);
+      } else if (m.type === "select") {
+        this.select(m.number);
       }
     });
     view.onDidChangeVisibility(() => {
@@ -344,8 +346,8 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   }
 
   /**
-   * Runs the action of the row the webview names: Start as a Task, Accept as a process, Answer typed (#79). What runs comes
-   * from the reading shown, never from the webview.
+   * Runs the action of the row the webview names: Start in the job's terminal (#85), Accept as a process, Answer typed
+   * (#79). What runs comes from the reading shown, never from the webview. A Start selects the job's row (#85).
    * It acts at once, also while a read runs, and `wb` refuses what no longer holds (the owner, 2026-12-04, #64).
    */
   private act(number: string): void {
@@ -360,9 +362,51 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     if (!runtime) {
       return;
     }
-    doAction({ ...runtime, terminals: this.terminals }, this.where(), row.number, row.action).catch((err: unknown) =>
-      this.say(err instanceof WbRefusal || err instanceof Error ? err : new Error(String(err))),
+    actOn({ ...runtime, terminals: this.terminals }, this.where(), row.number, row.action, (job) => this.selectRow(job)).catch(
+      (err: unknown) => this.say(err instanceof WbRefusal || err instanceof Error ? err : new Error(String(err))),
     );
+  }
+
+  /** The reading shown, where one is. */
+  private shownPanel(): Panel | undefined {
+    return this.loaded?.state === "shown" ? this.loaded.panel : undefined;
+  }
+
+  /** Selects the job's row on the page, the focus left where it is (#85): after a Start, or as its tab comes forward. */
+  selectRow(job: string): void {
+    if (this.view) {
+      void this.view.webview.postMessage({ type: "select", number: job });
+    }
+  }
+
+  /**
+   * A job's row was selected (#85): its terminal comes forward and the focus stays in the list, as the Explorer brings a
+   * file's editor forward. It runs nothing of `wb`.
+   */
+  private select(job: unknown): void {
+    if (this.runtime) {
+      revealJob(this.runtime.jobs, this.shownPanel(), job, "list");
+    }
+  }
+
+  /** "Show session", the gear's menu of a row (#85): as selecting the row, with the focus in the tab; says where there is none. */
+  showSession(job: unknown): void {
+    if (!this.runtime) {
+      return;
+    }
+    try {
+      revealJob(this.runtime.jobs, this.shownPanel(), job, "tab");
+    } catch (err) {
+      this.say(err);
+    }
+  }
+
+  /** A terminal became the active one: where it is a job's tab, the job's row is selected, as the Explorer does (#85, f5). */
+  activeTerminal(terminal: vscode.Terminal | undefined): void {
+    const job = this.runtime ? activeJob(this.runtime.jobs, this.shownPanel(), terminal) : undefined;
+    if (job !== undefined) {
+      this.selectRow(job);
+    }
   }
 
   /**

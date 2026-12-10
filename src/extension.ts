@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { checkWhere, Io, reportFailure, setCommandLog, Where } from "./wb/run";
-import { makeTask, TASK_SOURCE, taskEnded } from "./wb/task";
+import { JobTerminals, typeWhenReady } from "./wb/jobterminals";
 import { versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
 import { WELCOME_ID } from "./panel/load";
@@ -89,14 +89,29 @@ export function activate(context: vscode.ExtensionContext): void {
     (line) => output.appendLine(line),
     () => where().folder,
   );
+  // Each job's terminal, in the editor area, where every stage of the job runs (#85): a Task cannot go there.
+  const jobs = new JobTerminals({
+    create: (options) => vscode.window.createTerminal(options),
+    location: vscode.TerminalLocation.Editor,
+    folder: () => where().folder,
+    now: () => new Date(),
+    log: (line) => output.appendLine(line),
+    // A terminal just made is typed into once its shell reads, so that the line is drawn once (#85).
+    type: (terminal, line) =>
+      typeWhenReady(terminal, line, {
+        active: (t) => t.shellIntegration !== undefined,
+        onActive: (listener) => vscode.window.onDidChangeTerminalShellIntegration((e) => listener(e.terminal)),
+        after: (ms, f) => void setTimeout(f, ms),
+      }),
+  });
   // Every command line `wb` is run with, reads included, is written to the one Output channel, as the Git extension's (#58).
   setCommandLog((line) => output.appendLine(line));
 
   const panel = new PanelView(where, terminals, say, context.workspaceState);
   panel.log = (line) => output.appendLine(line);
-  // Start runs as a VS Code Task and Accept as a process (#79); each command line is in the Output channel (#58).
+  // Start runs in the job's terminal (#85) and Accept as a process (#79); each command line is in the Output channel (#58).
   panel.runtime = {
-    task: (spec) => void vscode.tasks.executeTask(makeTask(vscodeKit, spec)),
+    jobs,
     io: {
       log: (line) => output.appendLine(line),
       fail: (message) =>
@@ -149,29 +164,34 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("watchbill.answer", (context?: { job?: unknown }) => panel.answer(context?.job)),
     vscode.commands.registerCommand("watchbill.start", (context?: { job?: unknown }) => panel.start(context?.job)),
     vscode.commands.registerCommand("watchbill.accept", (context?: { job?: unknown }) => panel.accept(context?.job)),
+    // The gear's menu of a row: the job's terminal, with the focus (#85).
+    vscode.commands.registerCommand("watchbill.showSession", (context?: { job?: unknown }) => panel.showSession(context?.job)),
     // A count of the status bar filters the panel, as the strip's pill did (#61).
     vscode.commands.registerCommand("watchbill.filter", (kind?: unknown) => panel.filter(kind)),
     vscode.commands.registerCommand("watchbill.collapseAll", () => panel.fold("collapse")),
     vscode.commands.registerCommand("watchbill.expandAll", () => panel.fold("expand")),
+    // A command started in a job's terminal: it is busy until the command ends (#85).
+    vscode.window.onDidStartTerminalShellExecution((e) => jobs.started(e.terminal)),
+    // A job's tab brought forward selects its row, as the Explorer selects the active editor's file (#85).
+    vscode.window.onDidChangeActiveTerminal((t) => panel.activeTerminal(t)),
     // A command typed by a button ended: what it did shows at once, without waiting for the file watcher.
     vscode.window.onDidEndTerminalShellExecution((e) => {
       // Only a command the extension typed: each other command of the person is seen by the file watcher.
       if (terminals.ended(e.terminal)) {
         void panel.refresh();
+        return;
       }
-    }),
-    // A Task of Start ended: what it did shows at once (#79), and a failure is said as Accept's is (#83).
-    vscode.tasks.onDidEndTaskProcess((e) => {
+      // A stage of a job ended: what it did shows at once, and a failure is said as Accept's is (#83, #85).
       if (panel.runtime) {
-        taskEnded(e.execution.task, e.exitCode, panel.runtime.io);
-      }
-      if (e.execution.task.source === TASK_SOURCE) {
-        void panel.refresh();
+        jobs.ended(e.terminal, e.exitCode, panel.runtime.io);
       }
     }),
     // Trust granted after the panel opened: read wb at once.
     vscode.workspace.onDidGrantWorkspaceTrust(() => void panel.refresh()),
-    vscode.window.onDidCloseTerminal((t) => terminals.closed(t)),
+    vscode.window.onDidCloseTerminal((t) => {
+      terminals.closed(t);
+      jobs.closed(t);
+    }),
     // Only reads, so it answers in a notification, as VS Code answers a short read (#56).
     vscode.commands.registerCommand("watchbill.showVersion", async () => {
       try {
@@ -224,14 +244,5 @@ function openFiles(): string[] {
   const active = activeFile();
   return active === undefined ? tabs : [active, ...tabs.filter((t) => t !== active)];
 }
-
-/** VS Code's parts of a Task: a process execution, so that no shell reads a value (#79). */
-const vscodeKit = {
-  process: (command: string, args: string[], options: { cwd?: string }) => new vscode.ProcessExecution(command, args, options),
-  task: (definition: vscode.TaskDefinition, name: string, source: string, execution: vscode.ProcessExecution) =>
-    new vscode.Task(definition, vscode.TaskScope.Workspace, name, source, execution),
-  reveal: vscode.TaskRevealKind.Always,
-  panel: vscode.TaskPanelKind.New,
-};
 
 export function deactivate(): void {}

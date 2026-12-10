@@ -1,7 +1,7 @@
-import { checkWhere, Io, runVisible, TaskSpec, taskSpec, Where } from "../wb/run";
-import { commandLine } from "../wb/quote";
+import { checkWhere, Io, runVisible, Where } from "../wb/run";
+import { JobTerminalLike, JobTerminals } from "../wb/jobterminals";
 import { Terminals } from "../wb/terminals";
-import { Action } from "./model";
+import { Action, Panel, sessionRuns } from "./model";
 
 /** The arguments of `wb` that an action runs. Each value is quoted as one word of the shell. */
 export function argsOf(job: string, action: Action): string[] {
@@ -16,30 +16,27 @@ export function argsOf(job: string, action: Action): string[] {
   }
 }
 
-/** What an action needs to run: VS Code's Task, its terminals, and the parts of a process (#79). */
+/** What an action needs to run: the terminals of the extension's own, the jobs' terminals, and the parts of a process (#79, #85). */
 export interface Runtime {
   terminals: Terminals;
-  /** Runs `spec` as a VS Code Task. */
-  task(spec: TaskSpec): void;
+  /** The job's terminal, in the editor area, where each stage of the job runs (#85). */
+  jobs: JobTerminals;
   io: Io;
 }
 
 /**
- * Runs `action` as #58 decided (#79). Start is a VS Code Task, a terminal of its own where the session runs in its view,
- * with its command line in the Output channel. Accept is a process with progress on the view. Answer is typed into a
- * terminal until the answer panel of #5. Refuses, and runs nothing, in a workspace that is not trusted, in a Flatpak
- * VS Code, and for a value with a control character.
+ * Runs `action` as #58 decided (#79). Start types its stage into the job's terminal in the editor area, where the session
+ * runs in its view, with its command line in the Output channel (#85). Accept is a process with progress on the view.
+ * Answer is typed into a terminal until the answer panel of #5. Refuses, and runs nothing, in a workspace that is not
+ * trusted, in a Flatpak VS Code, and for a value that cannot be typed safely.
  */
 export async function doAction(rt: Runtime, where: Where, job: string, action: Action): Promise<void> {
   checkWhere(where);
   const args = argsOf(job, action);
   switch (action.kind) {
-    case "start": {
-      const spec = taskSpec(args, where, { role: action.role, job });
-      rt.io.log(commandLine(args));
-      rt.task(spec);
+    case "start":
+      rt.jobs.start(action.role, job);
       return;
-    }
     case "accept":
       await runVisible(args, where, rt.io);
       return;
@@ -89,4 +86,43 @@ export async function initialise(where: Where, ui: InitUi, io: Io): Promise<void
     return;
   }
   await runVisible(["init", "--yes"], where, io);
+}
+
+/** Runs `action` as `doAction` does; a Start whose stage is typed then selects its job's row (#85). */
+export async function actOn(rt: Runtime, where: Where, job: string, action: Action, select: (job: string) => void): Promise<void> {
+  await doAction(rt, where, job, action);
+  if (action.kind === "start") {
+    select(job);
+  }
+}
+
+/** The job named, where the reading shown has its row: never the webview's word alone. */
+function jobIn(panel: Panel | undefined, job: unknown): string | undefined {
+  if (!panel || typeof job !== "string") {
+    return undefined;
+  }
+  return panel.groups.some((g) => g.rows.some((r) => r.number === job)) ? job : undefined;
+}
+
+/**
+ * A job's row was selected (`focus` "list"), or "Show session" was chosen on its gear's menu ("tab") (#85): its terminal
+ * comes forward, made again only as `JobTerminals` says, with `wb`'s word on whether a session runs from the reading
+ * shown. Nothing where the reading has no such row. "Show session" throws where there is nothing to show.
+ */
+export function revealJob<T extends JobTerminalLike>(jobs: JobTerminals<T>, panel: Panel | undefined, job: unknown, focus: "list" | "tab"): void {
+  const named = jobIn(panel, job);
+  if (!panel || named === undefined) {
+    return;
+  }
+  const runs = sessionRuns(panel, named);
+  if (focus === "list") {
+    jobs.select(named, runs);
+  } else {
+    jobs.showSession(named, runs);
+  }
+}
+
+/** The job whose row a terminal made active selects, as the Explorer selects the active editor's file (#85, f5). */
+export function activeJob<T extends JobTerminalLike>(jobs: JobTerminals<T>, panel: Panel | undefined, terminal: T | undefined): string | undefined {
+  return jobIn(panel, jobs.jobOf(terminal));
 }

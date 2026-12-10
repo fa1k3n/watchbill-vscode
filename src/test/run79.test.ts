@@ -1,11 +1,12 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { doAction, Runtime } from "../panel/commands";
-import { Exec, Io, reportFailure, runWb, setCommandLog, execProgram, TaskSpec, WbRefusal } from "../wb/run";
+import { Exec, Io, reportFailure, runWb, setCommandLog, execProgram, WbRefusal } from "../wb/run";
+import { JobTerminalLike, JobTerminals } from "../wb/jobterminals";
 import { TerminalLike, Terminals } from "../wb/terminals";
 import { planOf } from "./golden";
 
-// #79: Start runs as a VS Code Task, Accept as a process through the one module with the view's progress, every command
+// #79: Start runs in the job's terminal (#85, in place of a VS Code Task), Accept as a process through the one module with the view's progress, every command
 // line goes to the Output channel, a failure is an error notification with "Show Output", and the panel reads again.
 
 class Fake implements TerminalLike {
@@ -15,6 +16,17 @@ class Fake implements TerminalLike {
   }
   show(): void {}
 }
+
+/** The job's terminal of #85: what is typed into it. */
+class JobFake implements JobTerminalLike {
+  sent: string[] = [];
+  sendText(text: string): void {
+    this.sent.push(text);
+  }
+  show(): void {}
+}
+
+const PRINTF = String.raw`printf '\033[1;34m%s\033[0m\n'`;
 
 const trusted = { trusted: true, flatpak: false, folder: "/repo" };
 
@@ -29,7 +41,7 @@ function setup(outcome: { code: number; stdout?: string; stderr?: string } | Err
   });
   const log: string[] = [];
   const failed: string[] = [];
-  const specs: TaskSpec[] = [];
+  const jobsMade: JobFake[] = [];
   const calls: { program: string; args: string[]; cwd?: string }[] = [];
   const order: string[] = [];
   const exec: Exec = async (program, args, cwd) => {
@@ -56,34 +68,58 @@ function setup(outcome: { code: number; stdout?: string; stderr?: string } | Err
   };
   // Every command line `runWb` runs goes to the one sink, which is the Output channel.
   setCommandLog((line) => log.push(line));
-  const rt: Runtime = { terminals, task: (spec) => specs.push(spec), io };
-  return { made, rt, log, failed, specs, calls, order };
+  const jobs = new JobTerminals({
+    create: () => {
+      const t = new JobFake();
+      jobsMade.push(t);
+      return t;
+    },
+    location: "editor",
+    folder: () => "/repo",
+    now: () => new Date(2026, 11, 10, 17, 20),
+    log: (line) => log.push(line),
+  });
+  const rt: Runtime = { terminals, jobs, io };
+  return { made, rt, log, failed, jobsMade, calls, order };
 }
 
-test("Start makes a Task: wb start <role> <job>, each value one word, in a terminal of its own, shown and focused", async () => {
-  const { made, rt, specs } = setup();
+test("Start types wb start <role> <job> into the job's terminal after its separator, each value one word (#85)", async () => {
+  const { made, rt, jobsMade } = setup();
   const plan = planOf("in_the_flow");
   await doAction(rt, trusted, plan.number, { kind: "start", role: plan.waits_for.role });
-  assert.equal(specs.length, 1);
-  assert.equal(specs[0].command, "wb");
-  assert.deepEqual(specs[0].args, ["start", plan.waits_for.role, plan.number]);
-  assert.deepEqual(specs[0].definition, { type: "watchbill", role: plan.waits_for.role, job: plan.number });
-  assert.equal(specs[0].cwd, "/repo");
-  assert.deepEqual(made, [], "no terminal of the extension's own is used");
+  assert.equal(jobsMade.length, 1);
+  assert.deepEqual(jobsMade[0].sent, [
+    `${PRINTF} '── ${plan.waits_for.role} · 17:20 ──'; wb 'start' '${plan.waits_for.role}' '${plan.number}'`,
+  ]);
+  assert.deepEqual(made, [], "no other terminal of the extension's own is used");
 });
 
-test("Start's value with a quote, a space or a shell word reaches the Task unchanged, as one argument", async () => {
-  const { rt, specs } = setup();
+test("Start's value with a quote, a space or a shell word is typed as one word, never run (#85)", async () => {
+  const { rt, jobsMade } = setup();
   await doAction(rt, trusted, "it's $(rm -rf ~); `x`", { kind: "start", role: "coder" });
-  assert.deepEqual(specs[0].args, ["start", "coder", "it's $(rm -rf ~); `x`"]);
+  assert.deepEqual(jobsMade[0].sent, [`${PRINTF} '── coder · 17:20 ──'; wb 'start' 'coder' 'it'\\''s $(rm -rf ~); \`x\`'`]);
 });
 
-test("Start refuses a value with a line break, and makes no Task and writes no line", async () => {
-  const { rt, specs, log } = setup();
-  await assert.rejects(doAction(rt, trusted, "a\nrm -rf ~", { kind: "start", role: "coder" }));
+test("Start refuses a value with a line break, ${, a C1 control character or a backslash, and types nothing and writes no line (#85)", async () => {
+  const { rt, jobsMade, log } = setup();
+  for (const bad of ["a\nrm -rf ~", "${env:HOME}", "a\u009bb", "a\\b"]) {
+    await assert.rejects(doAction(rt, trusted, bad, { kind: "start", role: "coder" }));
+    await assert.rejects(doAction(rt, trusted, "a", { kind: "start", role: bad }));
+  }
   await assert.rejects(doAction(rt, trusted, "a", { kind: "start", role: "coder\r" }));
-  assert.deepEqual(specs, []);
+  assert.deepEqual(jobsMade, []);
   assert.deepEqual(log, []);
+});
+
+test("Start while the job's terminal is busy types nothing, makes no second one, and says so (#85)", async () => {
+  const { rt, jobsMade, log } = setup();
+  await doAction(rt, trusted, "183", { kind: "start", role: "tester" });
+  await assert.rejects(doAction(rt, trusted, "183", { kind: "start", role: "coder" }), {
+    message: "183: a session runs in its terminal already.",
+  });
+  assert.equal(jobsMade.length, 1);
+  assert.equal(jobsMade[0].sent.length, 1);
+  assert.deepEqual(log, ["wb 'start' 'tester' '183'"]);
 });
 
 test("Start writes its command line to the Output channel", async () => {
@@ -92,8 +128,8 @@ test("Start writes its command line to the Output channel", async () => {
   assert.deepEqual(log, ["wb 'start' 'coder' '183'"]);
 });
 
-test("Start in a workspace that is not trusted, or a Flatpak VS Code, makes no Task and writes no line", async () => {
-  const { rt, specs, log } = setup();
+test("Start in a workspace that is not trusted, or a Flatpak VS Code, types nothing and writes no line", async () => {
+  const { rt, jobsMade, log } = setup();
   await assert.rejects(
     doAction(rt, { trusted: false, flatpak: false }, "183", { kind: "start", role: "coder" }),
     (err: WbRefusal) => err.kind === "untrusted",
@@ -102,17 +138,17 @@ test("Start in a workspace that is not trusted, or a Flatpak VS Code, makes no T
     doAction(rt, { trusted: true, flatpak: true }, "183", { kind: "start", role: "coder" }),
     (err: WbRefusal) => err.kind === "flatpak",
   );
-  assert.deepEqual(specs, []);
+  assert.deepEqual(jobsMade, []);
   assert.deepEqual(log, []);
 });
 
-test("Accept runs wb accept <job> as a process in the folder of the repository, with no terminal and no Task", async () => {
-  const { made, rt, calls, specs } = setup();
+test("Accept runs wb accept <job> as a process in the folder of the repository, with no terminal", async () => {
+  const { made, rt, calls, jobsMade } = setup();
   const plan = planOf("plan_to_accept");
   await doAction(rt, trusted, plan.number, { kind: "accept" });
   assert.deepEqual(calls, [{ program: "wb", args: ["accept", plan.number], cwd: "/repo" }]);
   assert.deepEqual(made, []);
-  assert.deepEqual(specs, []);
+  assert.deepEqual(jobsMade, []);
 });
 
 test("Accept runs inside the view's progress, and the panel reads again after it ends", async () => {
@@ -164,7 +200,14 @@ test("a failed Accept's output is logged before the notification is raised", asy
     progress: (t) => t(),
     exec: async () => ({ code: 1, stdout: "", stderr: "why\n" }),
   };
-  await doAction({ terminals: new Terminals(() => new Fake()), task: () => {}, io }, trusted, "183", { kind: "accept" });
+  const jobs = new JobTerminals({
+    create: () => new JobFake(),
+    location: "editor",
+    folder: () => "/repo",
+    now: () => new Date(),
+    log: () => {},
+  });
+  await doAction({ terminals: new Terminals(() => new Fake()), jobs, io }, trusted, "183", { kind: "accept" });
   assert.deepEqual(order, ["log why", "fail"]);
 });
 
@@ -207,11 +250,11 @@ test("Accept in a workspace that is not trusted runs nothing, writes no line and
 });
 
 test("Answer is still typed into a terminal as wb answer <job> --show", async () => {
-  const { made, rt, calls, specs } = setup();
+  const { made, rt, calls, jobsMade } = setup();
   await doAction(rt, trusted, "183", { kind: "answer" });
   assert.deepEqual(made.flatMap((t) => t.sent), [`wb 'answer' '183' '--show'`]);
   assert.deepEqual(calls, []);
-  assert.deepEqual(specs, []);
+  assert.deepEqual(jobsMade, []);
 });
 
 test("a failure is an error notification with a Show Output button, which shows the Output channel", async () => {

@@ -574,7 +574,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
         row.setAttribute("aria-label", [r.title + ", " + r.foldOut.letters, r.said, r.stage, r.subtitle].filter((x) => x).join(", "));
         row.setAttribute("aria-expanded", String(isOpen));
         // A click selects this row alone, drawn solid; opening it in the editor is the job's page (#2).
-        row.onclick = () => { selected = r.number; render(); list.focus(); };
+        // The extension brings the job's terminal forward, as the Explorer brings a file's editor forward (#85).
+        row.onclick = () => { selected = r.number; render(); list.focus(); vscode.postMessage({ type: "select", number: r.number }); };
         row.onmouseenter = () => {
           clearTimeout(hoverTimer);
           if (open.has(r.number)) return;
@@ -670,6 +671,11 @@ export function panelHtml(nonce: string, cspSource: string): string {
     if (e.data && e.data.type === "filter") {
       kind = kind === e.data.kind ? null : e.data.kind;
       render();
+      return;
+    }
+    // A Start selects its job's row (#85): the focus stays where it is, and it is no reading.
+    if (e.data && e.data.type === "select") {
+      if (typeof e.data.number === "string") { selected = e.data.number; render(); }
       return;
     }
     data = e.data;
