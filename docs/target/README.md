@@ -33,6 +33,7 @@ The folder `built/` holds the panel as built, from the made-up data (brake-contr
 - `top-room-71.png`: the room at the panel's top, as built at 15e3371, #71 (PR #72). The owner looked at it on the NUC on 2026-12-04 and said it looks good.
 - `icon-93.png`: a job's state icon centred on the row's two lines of text, light and dark, with a row open and a count badge, #93.
 - `reason-91.png`: a row that waits for a reason the extension does not know ("Needs you: tests_fail", a word for the picture only), among the brake-controller rows, rendered headless, #91.
+- `welcome-59.png`, `written-59.png`, `initialise-59.png`: the welcome before and after Initialise wb, and its dialog, #59 (PR #100); `not-set-up-59-before.png`, the owner's picture before. `beside-scm-59.png`: Source Control's welcome in a folder with no git repository, beside the Watchbill welcome in a repository where `wb` is not set up, each from VS Code 1.150's web workbench in headless Chromium, cut to the activity bar and the sidebar.
 
 ## The elements
 
