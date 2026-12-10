@@ -2,11 +2,11 @@ import * as vscode from "vscode";
 import { Throttle } from "../wb/throttle";
 import { Terminals } from "../wb/terminals";
 import { Where, WbRefusal } from "../wb/run";
-import { doAction, Runtime, typeStatus } from "./commands";
+import { activeJob, actOn, revealJob, Runtime, typeStatus } from "./commands";
 import { makeNonce, panelHtml } from "./html";
 import { FOLDER_KEY, fromKept, KEY, keptFor, Showing } from "./last";
 import { Loaded, loadPanel, statusBarOf } from "./load";
-import { Action, buildPanel, Count, filterRows, hashOf, Panel, Row, sessionRuns, shouldNotify, statusCounts, statusItemName, StripItem } from "./model";
+import { Action, buildPanel, Count, filterRows, hashOf, Panel, shouldNotify, statusCounts, statusItemName, StripItem } from "./model";
 import { Moves, Reader, spinning } from "./reading";
 import { Status } from "../wb/status";
 
@@ -346,48 +346,50 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     if (!runtime) {
       return;
     }
-    const action = row.action;
-    doAction({ ...runtime, terminals: this.terminals }, this.where(), row.number, action).then(
-      () => {
-        if (action.kind === "start" && this.view) {
-          void this.view.webview.postMessage({ type: "select", number: row.number });
-        }
-      },
+    actOn({ ...runtime, terminals: this.terminals }, this.where(), row.number, row.action, (job) => this.selectRow(job)).catch(
       (err: unknown) => this.say(err instanceof WbRefusal || err instanceof Error ? err : new Error(String(err))),
     );
   }
 
-  /** The row of `job` in the last reading, never the webview's word. */
-  private rowOf(job: unknown): Row | undefined {
-    if (this.loaded?.state !== "shown" || typeof job !== "string") {
-      return undefined;
+  /** The reading shown, where one is. */
+  private shownPanel(): Panel | undefined {
+    return this.loaded?.state === "shown" ? this.loaded.panel : undefined;
+  }
+
+  /** Selects the job's row on the page, the focus left where it is (#85): after a Start, or as its tab comes forward. */
+  selectRow(job: string): void {
+    if (this.view) {
+      void this.view.webview.postMessage({ type: "select", number: job });
     }
-    return this.loaded.panel.groups.flatMap((g) => g.rows).find((r) => r.number === job);
   }
 
   /**
    * A job's row was selected (#85): its terminal comes forward and the focus stays in the list, as the Explorer brings a
-   * file's editor forward. A closed one is made again, empty, only where `wb` says a session of the job runs. It runs
-   * nothing of `wb`.
+   * file's editor forward. It runs nothing of `wb`.
    */
   private select(job: unknown): void {
-    const row = this.rowOf(job);
-    if (!row || !this.runtime || this.loaded?.state !== "shown") {
-      return;
+    if (this.runtime) {
+      revealJob(this.runtime.jobs, this.shownPanel(), job, "list");
     }
-    this.runtime.jobs.select(row.number, sessionRuns(this.loaded.panel, row.number));
   }
 
   /** "Show session", the gear's menu of a row (#85): as selecting the row, with the focus in the tab; says where there is none. */
   showSession(job: unknown): void {
-    const row = this.rowOf(job);
-    if (!row || !this.runtime || this.loaded?.state !== "shown") {
+    if (!this.runtime) {
       return;
     }
     try {
-      this.runtime.jobs.showSession(row.number, sessionRuns(this.loaded.panel, row.number));
+      revealJob(this.runtime.jobs, this.shownPanel(), job, "tab");
     } catch (err) {
       this.say(err);
+    }
+  }
+
+  /** A terminal became the active one: where it is a job's tab, the job's row is selected, as the Explorer does (#85, f5). */
+  activeTerminal(terminal: vscode.Terminal | undefined): void {
+    const job = this.runtime ? activeJob(this.runtime.jobs, this.shownPanel(), terminal) : undefined;
+    if (job !== undefined) {
+      this.selectRow(job);
     }
   }
 

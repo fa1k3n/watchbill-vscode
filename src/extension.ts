@@ -150,6 +150,8 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("watchbill.expandAll", () => panel.fold("expand")),
     // A command started in a job's terminal: it is busy until the command ends (#85).
     vscode.window.onDidStartTerminalShellExecution((e) => jobs.started(e.terminal)),
+    // A job's tab brought forward selects its row, as the Explorer selects the active editor's file (#85).
+    vscode.window.onDidChangeActiveTerminal((t) => panel.activeTerminal(t)),
     // A command typed by a button ended: what it did shows at once, without waiting for the file watcher.
     vscode.window.onDidEndTerminalShellExecution((e) => {
       // Only a command the extension typed: each other command of the person is seen by the file watcher.

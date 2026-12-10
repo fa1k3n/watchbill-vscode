@@ -119,6 +119,11 @@ export type StageIo = Pick<Io, "log" | "fail"> & { ended?(): void };
  */
 export class JobTerminals<T extends JobTerminalLike = JobTerminalLike, L = unknown> {
   private readonly entries = new Map<T, Entry<T>>();
+  /**
+   * The jobs, by folder, whose terminal this window made and the person closed: only these are made again on select. A
+   * cache: after a reload it is empty, and no tab is made.
+   */
+  private readonly closedHere = new Set<string>();
 
   constructor(
     private readonly kit: {
@@ -135,6 +140,10 @@ export class JobTerminals<T extends JobTerminalLike = JobTerminalLike, L = unkno
       type?(terminal: T, line: string): void;
     },
   ) {}
+
+  private static key(job: string, folder: string | undefined): string {
+    return JSON.stringify([job, folder ?? null]);
+  }
 
   private find(job: string, folder: string | undefined): Entry<T> | undefined {
     return [...this.entries.values()].find((e) => e.job === job && e.folder === folder);
@@ -205,13 +214,27 @@ export class JobTerminals<T extends JobTerminalLike = JobTerminalLike, L = unkno
 
   /** The person closed `terminal`, which ends its shell and the session in it. */
   closed(terminal: T): void {
-    this.entries.delete(terminal);
+    const entry = this.entries.get(terminal);
+    if (entry) {
+      this.entries.delete(terminal);
+      this.closedHere.add(JobTerminals.key(entry.job, entry.folder));
+    }
   }
 
-  /** The job's terminal, brought forward; made again, empty, where it was closed and `runs` (`wb` says a session runs). */
+  /** The job of `terminal`, where it is a job's terminal of the repository shown; else undefined (#85, f5). */
+  jobOf(terminal: T | undefined): string | undefined {
+    const entry = terminal === undefined ? undefined : this.entries.get(terminal);
+    return entry && entry.folder === this.kit.folder() ? entry.job : undefined;
+  }
+
+  /**
+   * The job's terminal, brought forward; made again, empty, only where this window made it and the person closed it, and
+   * `runs` (`wb` says a session runs). A session started elsewhere (a queue, a shell, ssh) gets no tab here.
+   */
   private reveal(job: string, runs: boolean, preserveFocus: boolean): T | undefined {
     const folder = this.kit.folder();
-    const entry = this.find(job, folder) ?? (runs ? this.make(job, folder) : undefined);
+    const again = runs && this.closedHere.has(JobTerminals.key(job, folder));
+    const entry = this.find(job, folder) ?? (again ? this.make(job, folder) : undefined);
     if (!entry) {
       return undefined;
     }
@@ -227,6 +250,9 @@ export class JobTerminals<T extends JobTerminalLike = JobTerminalLike, L = unkno
   /** "Show session": as `select`, with the focus in the tab. Throws where there is nothing to show. */
   showSession(job: string, runs: boolean): T {
     const terminal = this.reveal(job, runs, false);
+    if (!terminal && runs) {
+      throw new Error(`${job}: its session runs outside this window, and this window has no terminal of it to show.`);
+    }
     if (!terminal) {
       throw new Error(`${job}: no session runs, and it has no terminal to show.`);
     }

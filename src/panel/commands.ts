@@ -1,7 +1,7 @@
 import { checkWhere, Io, runVisible, Where } from "../wb/run";
-import { JobTerminals } from "../wb/jobterminals";
+import { JobTerminalLike, JobTerminals } from "../wb/jobterminals";
 import { Terminals } from "../wb/terminals";
-import { Action } from "./model";
+import { Action, Panel, sessionRuns } from "./model";
 
 /** The arguments of `wb` that an action runs. Each value is quoted as one word of the shell. */
 export function argsOf(job: string, action: Action): string[] {
@@ -53,4 +53,43 @@ export async function doAction(rt: Runtime, where: Where, job: string, action: A
 export function typeStatus(terminals: Terminals, where: Where, job: string): void {
   checkWhere(where);
   terminals.type(["status", job]);
+}
+
+/** Runs `action` as `doAction` does; a Start whose stage is typed then selects its job's row (#85). */
+export async function actOn(rt: Runtime, where: Where, job: string, action: Action, select: (job: string) => void): Promise<void> {
+  await doAction(rt, where, job, action);
+  if (action.kind === "start") {
+    select(job);
+  }
+}
+
+/** The job named, where the reading shown has its row: never the webview's word alone. */
+function jobIn(panel: Panel | undefined, job: unknown): string | undefined {
+  if (!panel || typeof job !== "string") {
+    return undefined;
+  }
+  return panel.groups.some((g) => g.rows.some((r) => r.number === job)) ? job : undefined;
+}
+
+/**
+ * A job's row was selected (`focus` "list"), or "Show session" was chosen on its gear's menu ("tab") (#85): its terminal
+ * comes forward, made again only as `JobTerminals` says, with `wb`'s word on whether a session runs from the reading
+ * shown. Nothing where the reading has no such row. "Show session" throws where there is nothing to show.
+ */
+export function revealJob<T extends JobTerminalLike>(jobs: JobTerminals<T>, panel: Panel | undefined, job: unknown, focus: "list" | "tab"): void {
+  const named = jobIn(panel, job);
+  if (!panel || named === undefined) {
+    return;
+  }
+  const runs = sessionRuns(panel, named);
+  if (focus === "list") {
+    jobs.select(named, runs);
+  } else {
+    jobs.showSession(named, runs);
+  }
+}
+
+/** The job whose row a terminal made active selects, as the Explorer selects the active editor's file (#85, f5). */
+export function activeJob<T extends JobTerminalLike>(jobs: JobTerminals<T>, panel: Panel | undefined, terminal: T | undefined): string | undefined {
+  return jobIn(panel, jobs.jobOf(terminal));
 }
