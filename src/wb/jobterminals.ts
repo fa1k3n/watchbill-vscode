@@ -57,6 +57,47 @@ export function stageLine(role: string, job: string, at: Date): string {
   return `${PRINTF} ${quote(separator(role, at))}; ${commandLine(["start", role, job])}`;
 }
 
+/** How long a line waits for a shell whose integration never becomes active. */
+const READY_WAIT_MS = 3000;
+
+/**
+ * Types `line` into `terminal` once its shell reads: where VS Code says its shell integration is active, at once; else
+ * when it says so, or after a few seconds for a shell without it; and only once. A line typed into a terminal just
+ * made, before its shell reads, is echoed and then drawn again by the shell, with the separator at the end of the echo.
+ */
+export function typeWhenReady<T extends JobTerminalLike>(
+  terminal: T,
+  line: string,
+  shell: {
+    /** `terminal.shellIntegration !== undefined`. */
+    active(terminal: T): boolean;
+    /** `window.onDidChangeTerminalShellIntegration`. */
+    onActive(listener: (terminal: T) => void): { dispose(): void };
+    /** `setTimeout`. */
+    after(ms: number, f: () => void): void;
+  },
+): void {
+  if (shell.active(terminal)) {
+    terminal.sendText(line);
+    return;
+  }
+  let typed = false;
+  const type = () => {
+    if (typed) {
+      return;
+    }
+    typed = true;
+    listening.dispose();
+    terminal.sendText(line);
+  };
+  const listening = shell.onActive((t) => {
+    if (t === terminal) {
+      type();
+    }
+  });
+  shell.after(READY_WAIT_MS, type);
+}
+
 /** A job's terminal, and what the extension knows of it. */
 interface Entry<T> {
   terminal: T;
@@ -90,6 +131,8 @@ export class JobTerminals<T extends JobTerminalLike = JobTerminalLike, L = unkno
       now(): Date;
       /** The Output channel (#58). */
       log(line: string): void;
+      /** Types a stage's line into the terminal: `typeWhenReady`, in VS Code; `sendText` where none is given. */
+      type?(terminal: T, line: string): void;
     },
   ) {}
 
@@ -122,7 +165,11 @@ export class JobTerminals<T extends JobTerminalLike = JobTerminalLike, L = unkno
     entry.stage = { role, job };
     this.kit.log(commandLine(["start", role, job]));
     entry.terminal.show();
-    entry.terminal.sendText(line);
+    if (this.kit.type) {
+      this.kit.type(entry.terminal, line);
+    } else {
+      entry.terminal.sendText(line);
+    }
     return entry.terminal;
   }
 

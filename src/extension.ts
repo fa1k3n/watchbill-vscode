@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { checkWhere, reportFailure, setCommandLog, Where } from "./wb/run";
-import { JobTerminals } from "./wb/jobterminals";
+import { JobTerminals, typeWhenReady } from "./wb/jobterminals";
 import { versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
 import { Terminals } from "./wb/terminals";
@@ -94,6 +94,13 @@ export function activate(context: vscode.ExtensionContext): void {
     folder: () => where().folder,
     now: () => new Date(),
     log: (line) => output.appendLine(line),
+    // A terminal just made is typed into once its shell reads, so that the line is drawn once (#85).
+    type: (terminal, line) =>
+      typeWhenReady(terminal, line, {
+        active: (t) => t.shellIntegration !== undefined,
+        onActive: (listener) => vscode.window.onDidChangeTerminalShellIntegration((e) => listener(e.terminal)),
+        after: (ms, f) => void setTimeout(f, ms),
+      }),
   });
   // Every command line `wb` is run with, reads included, is written to the one Output channel, as the Git extension's (#58).
   setCommandLog((line) => output.appendLine(line));
