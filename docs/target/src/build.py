@@ -285,11 +285,17 @@ st+='<div class="cardw" style="flex:1"><h3>CHECK IT WITHOUT WB</h3><div class="n
 # 6. A repository not set up (welcome.png, #59): the view's welcome content, as Source Control's "Initialize Repository"
 # in a folder with no git repository: VS Code's `viewsWelcome`, the text, then a link on a line of its own, which VS Code
 # draws as the full-width primary button. Nothing of wb in the status bar, as Git shows nothing there with no repository.
-b='<div class="side"><h1><span>WATCHBILL</span></h1><div class="wv">'
-b+='<p>wb is not set up in this repository. Initialise wb to set it up, and the jobs panel takes this view\'s place.</p>'
-b+='<div class="wvb">Initialise wb</div>'
-b+='<p>It asks first, then runs wb init --yes.</p>'
-b+='</div></div><div class="main"><div class="wm">Show All Commands <span class="mono">Ctrl+Shift+P</span></div></div>'
+# Two states (the owner, 2026-12-10, #59, choice 3): before Initialise wb, in the sidebar; and after it, laid beside it
+# in the editor's place, while .watchbill/ is written but not committed: its own text, no button, and a refresh (the
+# codicon `refresh`) in the view's title bar, as the jobs panel has, since the watchers do not see a commit.
+BEFORE=('<p>wb is not set up in this repository. Initialise wb, then commit .watchbill/, and the jobs panel takes this view\'s place.</p>'
+        '<div class="wvb">Initialise wb</div>'
+        '<p>It asks first, then runs wb init --yes.</p>')
+AFTER=('<p>wb init wrote .watchbill/. wb reads it only once it is committed.</p>'
+       '<p>Commit .watchbill/ in Source Control, then read wb again with \u21bb above. The jobs panel then takes this view\'s place.</p>')
+b='<div class="side"><h1><span>WATCHBILL</span></h1><div class="wv">'+BEFORE+'</div></div>'
+b+='<div class="main"><div class="wcap">Before Initialise wb: the sidebar. After it, until .watchbill/ is committed:</div>'
+b+='<div class="wside"><h1><span>WATCHBILL</span><span>&#8635;</span></h1><div class="wv">'+AFTER+'</div></div></div>'
 (H/'welcome.html').write_text(page(b,wb="",right=""))
 
 print("written")
