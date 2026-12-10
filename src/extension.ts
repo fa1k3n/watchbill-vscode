@@ -3,6 +3,7 @@ import { checkWhere, Io, reportFailure, setCommandLog, Where } from "./wb/run";
 import { makeTask, TASK_SOURCE, taskEnded } from "./wb/task";
 import { versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
+import { WELCOME_ID } from "./panel/load";
 import { initialise } from "./panel/commands";
 import { Terminals } from "./wb/terminals";
 import {
@@ -193,9 +194,6 @@ export function activate(context: vscode.ExtensionContext): void {
     void vscode.window.showWarningMessage(line);
   }
 }
-
-/** The view of the welcome, where wb is not set up (#59). */
-const WELCOME_ID = "watchbill.welcome";
 
 /** The names in a folder, or none where it cannot be read. */
 function listFolder(dir: string): string[] {

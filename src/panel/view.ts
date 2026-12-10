@@ -5,7 +5,8 @@ import { Where, WbRefusal } from "../wb/run";
 import { doAction, Runtime, typeStatus } from "./commands";
 import { makeNonce, panelHtml } from "./html";
 import { FOLDER_KEY, fromKept, KEY, keptFor, Showing } from "./last";
-import { isNotSetUp, Loaded, loadPanel, NOT_SET_UP_KEY, statusBarOf } from "./load";
+import { existsSync } from "node:fs";
+import { isNotSetUp, isWritten, Loaded, loadPanel, NOT_SET_UP_KEY, readingView, statusBarOf, WRITTEN_KEY } from "./load";
 import { Action, buildPanel, Count, filterRows, hashOf, Panel, shouldNotify, statusCounts, statusItemName, StripItem } from "./model";
 import { Moves, Reader, spinning } from "./reading";
 import { Status } from "../wb/status";
@@ -56,6 +57,9 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   /** The welcome's context key as last set (#59). */
   private notSetUp = false;
 
+  /** The context key of the welcome's second state as last set (#59). */
+  private written = false;
+
   /** The view's title: it names the repository shown where more than one is found (#88). */
   private title = "Jobs";
 
@@ -83,7 +87,8 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     this.pinned.name = "Watchbill pinned revision";
     this.pinned.command = "workbench.view.extension.watchbill";
     this.reader = new Reader(
-      (task) => Promise.resolve(vscode.window.withProgress({ location: { viewId: VIEW_ID } }, task)),
+      // On the view that is shown: the welcome while wb is not set up, else the jobs panel (#48, #59).
+      (task) => Promise.resolve(vscode.window.withProgress({ location: { viewId: readingView(this.loaded) } }, task)),
       () => this.read(),
       (busy) => {
         this.busy = busy;
@@ -226,6 +231,8 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     this.loaded = now;
     // The welcome takes the jobs panel's place where wb reports the repository not set up; VS Code switches them (#59).
     this.setNotSetUp(isNotSetUp(now));
+    // Its second state, after wb init wrote .watchbill/ and before it is committed (#59).
+    this.setWritten(isWritten(now, this.where().folder, existsSync));
     const bar = statusBarOf(now);
     // No git repository, or wb not set up: nothing of Watchbill shows in the status bar (#81, #59).
     this.hiddenBar = bar.hidden === true;
@@ -260,6 +267,15 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     }
     this.notSetUp = value;
     void vscode.commands.executeCommand("setContext", NOT_SET_UP_KEY, value);
+  }
+
+  /** Sets the context key of the welcome's second state where it changes. Unset, it is false. */
+  private setWritten(value: boolean): void {
+    if (value === this.written) {
+      return;
+    }
+    this.written = value;
+    void vscode.commands.executeCommand("setContext", WRITTEN_KEY, value);
   }
 
   /** A read ended. The one notification: the state turned from nothing needing the person to something that does. */

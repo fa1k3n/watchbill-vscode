@@ -110,6 +110,11 @@
           "group": "navigation"
         },
         {
+          "command": "watchbill.refresh",
+          "when": "view == watchbill.welcome && watchbill.written",
+          "group": "navigation"
+        },
+        {
           "command": "watchbill.status",
           "when": "view == watchbill.panel",
           "group": "1_wb@1"
@@ -167,7 +172,7 @@
         },
         {
           "command": "watchbill.init",
-          "when": "watchbill.hasRepository && watchbill.notSetUp"
+          "when": "watchbill.hasRepository && watchbill.notSetUp && !watchbill.written"
         },
         {
           "command": "watchbill.jobStatus",
@@ -226,7 +231,13 @@
     "viewsWelcome": [
       {
         "view": "watchbill.welcome",
-        "contents": "wb is not set up in this repository. Initialise wb to set it up, and the jobs panel takes this view's place.\n[Initialise wb](command:watchbill.init)\nIt asks first, then runs wb init --yes."
+        "contents": "wb is not set up in this repository. Initialise wb, then commit .watchbill/, and the jobs panel takes this view's place.\n[Initialise wb](command:watchbill.init)\nIt asks first, then runs wb init --yes.",
+        "when": "!watchbill.written"
+      },
+      {
+        "view": "watchbill.welcome",
+        "contents": "wb init wrote .watchbill/. wb reads it only once it is committed.\nCommit .watchbill/ in Source Control, then read wb again with ↻ above. The jobs panel then takes this view's place.",
+        "when": "watchbill.written"
       }
     ],
     "configuration": {
