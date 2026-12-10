@@ -1,7 +1,6 @@
 import * as vscode from "vscode";
 import { checkWhere, Io, reportFailure, setCommandLog, Where } from "./wb/run";
 import { JobTerminals, typeWhenReady } from "./wb/jobterminals";
-import { makeTask, TASK_SOURCE, taskEnded } from "./wb/task";
 import { versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
 import { WELCOME_ID } from "./panel/load";
