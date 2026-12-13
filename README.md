@@ -10,7 +10,7 @@ The unit is the plan. A job is a text a plan carries, and lives only inside a pl
 
 ## What is built
 
-- **The panel.** One row to a plan, from `wb status --format json`: its name, what it waits for, its stage and branch, and an icon for its state. A row folds out to its rounds, its jobs and the next step. The rows come as `wb` prints them, and the last reading shows at once.
+- **The panel.** One row to a plan, from `wb status --format json`: its name, what it waits for, its stage and branch, and an icon for its state, under Waiting for you, Planned, Ready to start, Running or Not read (#108). A row folds out to its rounds, its jobs and the next step. The rows come as `wb` prints them, and the last reading shows at once.
 - **The actions.** Start a role, in the plan's terminal; Accept, as a process. Each is an icon by the row's gear, and in the gear's menu.
 - **The status bar.** The counts of what needs you, what runs, what is not started and what was not read.
 - **The welcome.** Where `wb` is not set up, a welcome with Initialise wb, as Source Control's Initialize Repository.
@@ -20,7 +20,7 @@ The unit is the plan. A job is a text a plan carries, and lives only inside a pl
 
 The pictures below are the target ([docs/target](docs/target/README.md)). Each element has a row there, with the `wb` issue it comes from and the version of `wb` that brings it.
 
-The groups of the panel are to be Waiting for you, Ready to start, Running and Not read (#108, fa1k3n/watchbill#787).
+The panel's groups are Waiting for you, Planned, Ready to start, Running and Not read (#108, fa1k3n/watchbill#787).
 
 **The main view.** The plans, what blocks first, a plan's stages, each opening to its rounds and stamps. Its history needs `wb log --format json`, planned for `wb` 0.15.0.
 

@@ -174,8 +174,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
   // Whatever comes first has the panel's room above it, under VS Code's progress bar, and none of its own (#71).
   const top = el("div", "top");
   const input = el("input");
-  input.placeholder = "Filter jobs by name, branch or what they wait for";
-  input.setAttribute("aria-label", "Filter jobs by name, branch or what they wait for");
+  input.placeholder = "Filter plans by name, branch or what they wait for";
+  input.setAttribute("aria-label", "Filter plans by name, branch or what they wait for");
   input.oninput = () => { text = input.value; render(); };
   // An icon drawn as a line, in the colour of its text, as VS Code's codicons are; never read aloud. A codicon of
   // several paths is a list; an entry {d, evenodd} is filled by the even-odd rule, as the codicon is.
@@ -429,7 +429,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   // A tree, as VS Code's Explorer: the group headers are its items of level 1 and the rows of level 2, and a row's item
   // says whether it is folded out. The focus stays on the tree, which names the selected row as its active one (#61).
   list.setAttribute("role", "tree");
-  list.setAttribute("aria-label", "Jobs");
+  list.setAttribute("aria-label", "Plans");
   // The arrow keys move the selection, as in VS Code's own lists; Right or Enter folds the selected row out, Left folds
   // it in, as VS Code's trees (#61).
   list.onkeydown = (e) => {

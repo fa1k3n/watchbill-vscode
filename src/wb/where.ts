@@ -208,7 +208,7 @@ export class EditorsSeen {
 
 /** The view's title (#88): it names the folder of the repository shown where more than one repository is found. */
 export function viewTitle(repositories: string[], shown: string | undefined): string {
-  return repositories.length > 1 && shown !== undefined ? `Jobs · ${basename(shown)}` : "Jobs";
+  return repositories.length > 1 && shown !== undefined ? `Plans · ${basename(shown)}` : "Plans";
 }
 
 /**

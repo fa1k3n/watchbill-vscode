@@ -7,7 +7,7 @@ import { argsOf } from "./commands";
  */
 
 export type Category = "needs_you" | "running" | "not_started" | "not_read" | "other";
-export type GroupKey = "your_move" | "agents_move" | "not_read";
+export type GroupKey = "waiting" | "planned" | "ready" | "running" | "not_read";
 
 /** What a button types: `wb start <role> <job>`, `wb accept <job>`, `wb answer <job> --show`. */
 export type Action = { kind: "start"; role: string } | { kind: "accept" } | { kind: "answer" };
@@ -322,20 +322,41 @@ function rowOf(plan: Plan, now: number): Row {
   return row("other", "Look at it", false, "Look at it", "other");
 }
 
+/** The groups, named for what holds, as `wb status` names them (fa1k3n/watchbill#787, #108), in their order. */
 const GROUPS: { key: GroupKey; title: string }[] = [
-  { key: "your_move", title: "Your move" },
-  { key: "agents_move", title: "Agents' move" },
+  { key: "waiting", title: "Waiting for you" },
+  { key: "planned", title: "Planned" },
+  { key: "ready", title: "Ready to start" },
+  { key: "running", title: "Running" },
   { key: "not_read", title: "Not read" },
 ];
 
 /** The keys of the groups, which Collapse All folds (#54). */
 export const GROUP_KEYS: GroupKey[] = GROUPS.map((g) => g.key);
 
+/**
+ * The group of a plan, from the fields `wb status --format json` gives today, with no new field (the owner, 2026-12-13,
+ * #108): what `wb` could not read; then a question, a session that needs a person, or a reason of waiting the
+ * extension does not know (#91), which wait for the person whatever the stage; then a session that runs; then a plan
+ * not yet accepted, its stage `planned`, or no stage while it is open (no file yet); then the person's move; then the
+ * agents' move, which no session runs yet.
+ */
 function groupOf(plan: Plan, row: Row): GroupKey {
   if (row.category === "not_read") {
     return "not_read";
   }
-  return plan.move === "agent" ? "agents_move" : "your_move";
+  const reason = plan.waits_for?.reason;
+  const unknown = plan.move === "person" && typeof reason === "string" && reason !== "" && !KNOWN_REASONS.has(reason);
+  if (plan.person_move === "question" || plan.person_move === "needs_person" || unknown) {
+    return "waiting";
+  }
+  if ((plan.running ?? []).length > 0) {
+    return "running";
+  }
+  if (plan.stage === "planned" || plan.stage === null || plan.stage === undefined) {
+    return "planned";
+  }
+  return plan.move === "agent" ? "ready" : "waiting";
 }
 
 /** The jobs that block first, then the longest wait; a plan with no known wait comes last of its kind. */

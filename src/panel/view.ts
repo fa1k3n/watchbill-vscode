@@ -59,7 +59,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   private readonly keys = new WelcomeKeys((key, value) => void vscode.commands.executeCommand("setContext", key, value), existsSync);
 
   /** The view's title: it names the repository shown where more than one is found (#88). */
-  private title = "Jobs";
+  private title = "Plans";
 
   /** Where `wb`'s own words of a refusal go: the Output channel (#87). */
   log?: (line: string) => void;
