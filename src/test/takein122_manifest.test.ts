@@ -2,12 +2,13 @@ import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { FORGES, TRACKERS } from "../wb/forges";
 
 // #122: what VS Code is given, from package.json, and that each command is registered. The ＋ is in the view's title bar
 // as Source Control's; Add a job… is on a plan's card, as the card's other items; Plan with wb and Add to plan… hang on
-// the rows of GitHub's Issues view (GitHub.vscode-pull-request-github, view `issues:github`) by `view/item/context`,
-// with the context value that extension's own "Copy Issue Number" uses, so with that extension not installed nothing
-// shows; Start a plan and Add to a plan… are on a selection in the editor.
+// the issue rows of the forge's extension (an entry of src/wb/forges.ts: its issue view and its row context) by
+// `view/item/context`, with the context value that extension's own "Copy Issue Number" uses, so with that extension not
+// installed nothing shows; Start a plan and Add to a plan… are on a selection in the editor.
 
 const root = join(__dirname, "..", "..");
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
@@ -30,8 +31,12 @@ const menus: Record<string, MenuItem[]> = pkg.contributes.menus;
 const menu = (name: string): MenuItem[] => menus[name] ?? [];
 const commandOf = (id: string) => commands.find((c) => c.command === id);
 
-/** The `when` the rows of issues of GitHub's Issues view carry, as its own Copy Issue Number. */
-const ISSUE_ROW = "view == issues:github && viewItem =~ /^(link)?(current|continue)?issue/";
+/** The forges' extensions of the table (#122, deviation 5). */
+const extensions = FORGES.flatMap((f) => (f.extension ? [f.extension] : []));
+
+/** The `when` of an item on the issue rows of an extension of the table, built from its entry: its view and row context. */
+const issueRowWhen = (e: { issueView: string; rowContext: string }) =>
+  `view == ${e.issueView} && viewItem =~ ${e.rowContext} && watchbill.hasRepository && !watchbill.notSetUp`;
 
 test("#122: New plan… is a ＋ in the panel's title bar, as Source Control's, beside the ↻", () => {
   assert.equal(commandOf("watchbill.newPlan")?.title, "New plan…");
@@ -49,22 +54,49 @@ test("#122: Add a job… is on a plan's card, in the card's menu", () => {
   assert.equal(item.when, "webviewId == 'watchbill.panel' && webviewSection == 'job'");
 });
 
-test("#122: Plan with wb and Add to plan… are on the issue rows of GitHub's Issues view", () => {
+test("#122: Plan with wb and Add to plan… are on the issue rows of each forge's extension of the table", () => {
   assert.equal(commandOf("watchbill.planWithWb")?.title, "Plan with wb");
   assert.equal(commandOf("watchbill.addToPlan")?.title, "Add to plan…");
-  for (const id of ["watchbill.planWithWb", "watchbill.addToPlan"]) {
-    const item = menu("view/item/context").find((m) => m.command === id);
-    assert.ok(item, `${id} is in view/item/context`);
-    // Only where the panel shows a repository that is set up, as Send to wb (#124, f2).
-    assert.equal(item.when, `${ISSUE_ROW} && watchbill.hasRepository && !watchbill.notSetUp`, id);
+  assert.ok(extensions.length > 0);
+  for (const e of extensions) {
+    for (const id of ["watchbill.planWithWb", "watchbill.addToPlan"]) {
+      // Only where the panel shows a repository that is set up, as Send to wb (#124, f2).
+      const item = menu("view/item/context").find((m) => m.command === id && m.when === issueRowWhen(e));
+      assert.ok(item, `${id} is in view/item/context with the when of ${e.issueView}`);
+    }
   }
 });
 
-test("#122: the extension needs no GitHub extension: none is a dependency, and nothing is contributed to its views but the two items", () => {
-  const deps: string[] = [...(pkg.extensionDependencies ?? []), ...(pkg.extensionPack ?? [])];
-  assert.ok(!deps.some((d) => d.toLowerCase().includes("pull-request-github")), JSON.stringify(deps));
-  const onIssues = menu("view/item/context").filter((m) => (m.when ?? "").includes("issues:github"));
-  assert.deepEqual(onIssues.map((m) => m.command).sort(), ["watchbill.addToPlan", "watchbill.planWithWb"]);
+test("#122: each item of view/item/context has a when built from an entry of the table, and no other (deviation 5)", () => {
+  const items = menu("view/item/context");
+  assert.ok(items.length > 0);
+  for (const item of items) {
+    assert.ok(
+      extensions.some((e) => item.when === issueRowWhen(e)),
+      `${item.command}: ${item.when}`,
+    );
+  }
+});
+
+test("#122: the extension needs no forge's extension: none is a dependency, and nothing is contributed to its views but the two items", () => {
+  const deps: string[] = [...(pkg.extensionDependencies ?? []), ...(pkg.extensionPack ?? [])].map((d) => d.toLowerCase());
+  for (const e of extensions) {
+    assert.ok(!deps.includes(e.id.toLowerCase()), JSON.stringify(deps));
+    const onIssues = menu("view/item/context").filter((m) => (m.when ?? "").includes(`view == ${e.issueView} `));
+    assert.deepEqual(onIssues.map((m) => m.command).sort(), ["watchbill.addToPlan", "watchbill.planWithWb"]);
+  }
+});
+
+test("#122: the setting watchbill.tracker has no default, and its description names no forge (deviation 6)", () => {
+  const setting = pkg.contributes.configuration.properties["watchbill.tracker"];
+  assert.ok(setting, "watchbill.tracker is a setting");
+  assert.equal(setting.type, "string");
+  assert.ok(!("default" in setting), JSON.stringify(setting));
+  const said = String(setting.description ?? setting.markdownDescription ?? "").toLowerCase();
+  assert.ok(said.length > 0);
+  for (const word of TRACKERS) {
+    assert.ok(!said.includes(word.toLowerCase()), said);
+  }
 });
 
 /** The commands of the editor's context menu, a submenu's items included, each with the `when`s on its way. */
