@@ -375,7 +375,7 @@ test("the rows folded out and the folded groups are kept in the state, each time
   p.click(chevron(p, ACCEPT));
   assert.deepEqual(p.states.at(-1), { folded: [], open: [ACCEPT] });
   p.click(p.$$(".fold")[1]!);
-  assert.deepEqual(p.states.at(-1), { folded: ["agents_move"], open: [ACCEPT] });
+  assert.deepEqual(p.states.at(-1), { folded: ["running"], open: [ACCEPT] });
   const again = shown(["plan_to_accept", "running"], p.states.at(-1));
   assert.ok(has(again.row(ACCEPT), "open"));
   assert.equal(again.$$(".row").length, 1, "the folded group's rows are not drawn");
@@ -389,7 +389,7 @@ test("all groups start open and all rows folded, where nothing is kept", () => {
 });
 
 test("a group's header is a button with a chevron, its title and its count of rows", () => {
-  const p = shown(["plan_to_accept", "running", "waiting_on_a_person"]);
+  const p = shown(["waiting_on_a_person", "needs_a_person", "running"]);
   const [head] = p.$$(".fold");
   assert.equal(head!.tag, "button");
   assert.equal(head!.querySelector(".chev")!.textContent, "⌄");
@@ -419,16 +419,16 @@ test("a row folded out and then no longer printed by wb is dropped from what the
 });
 
 test("a row kept folded out from before is dropped on the first reading that does not print it", () => {
-  const p = page({ folded: ["agents_move"], open: ["gone-long-ago"] });
+  const p = page({ folded: ["running"], open: ["gone-long-ago"] });
   p.post(reading(["running"]));
-  assert.deepEqual(p.states.at(-1), { folded: ["agents_move"], open: [] });
+  assert.deepEqual(p.states.at(-1), { folded: ["running"], open: [] });
 });
 
 test("Collapse All and Expand All, as the extension posts them, fold or open every group, and keep that", () => {
   const p = shown(["plan_to_accept", "running"]);
   p.post({ type: "fold", all: "collapse" });
   assert.equal(p.$$(".row").length, 0);
-  assert.deepEqual(p.states.at(-1)?.folded.sort(), ["agents_move", "not_read", "your_move"]);
+  assert.deepEqual(p.states.at(-1)?.folded.sort(), ["not_read", "planned", "ready", "running", "waiting"]);
   p.post({ type: "fold", all: "expand" });
   assert.equal(p.$$(".row").length, 2);
   assert.deepEqual(p.states.at(-1)?.folded, []);

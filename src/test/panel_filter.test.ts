@@ -11,7 +11,7 @@ const rule = (selector: string): string => {
 };
 
 test("the box says what is searched", () => {
-  assert.match(html, /input\.placeholder = "Filter jobs by name, branch or what they wait for";/);
+  assert.match(html, /input\.placeholder = "Filter plans by name, branch or what they wait for";/);
 });
 
 test("the box and its two icons sit in one frame, the icons inside it on the right", () => {

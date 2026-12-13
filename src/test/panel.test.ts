@@ -43,27 +43,31 @@ test("the strip counts what needs the person (a question, a session that needs a
   assert.deepEqual(counts, { needs_you: 3, running: 1, not_started: 1, not_read: 1 });
 });
 
-test("the groups are the person's move, then the agents', then what is not read", () => {
+test("the groups are Waiting for you, Planned, Ready to start, Running, then what is not read (#108)", () => {
   const panel = panelOf(together(allPlans()));
   assert.deepEqual(
     panel.groups.map((g) => [g.key, g.title]),
     [
-      ["your_move", "Your move"],
-      ["agents_move", "Agents' move"],
+      ["waiting", "Waiting for you"],
+      ["planned", "Planned"],
+      ["ready", "Ready to start"],
+      ["running", "Running"],
       ["not_read", "Not read"],
     ],
   );
   const numbers = (key: string) => panel.groups.find((g) => g.key === key)!.rows.map((r) => r.number).sort();
-  assert.deepEqual(numbers("your_move"), ["176", "184", "54", "56"]);
-  assert.deepEqual(numbers("agents_move"), ["183", "3"]);
-  // A plan wb could not read is never in a move, though its line says the person's.
+  assert.deepEqual(numbers("waiting"), ["176", "54", "56"]);
+  assert.deepEqual(numbers("planned"), ["184"]);
+  assert.deepEqual(numbers("ready"), ["183"]);
+  assert.deepEqual(numbers("running"), ["3"]);
+  // A plan wb could not read is in no other group, though its line says the person's move.
   assert.equal(planOf("not_read").move, "person");
   assert.deepEqual(numbers("not_read"), ["7"]);
 });
 
 test("a group with no plan is left out", () => {
   const panel = panelOf(together([planOf("running")]));
-  assert.deepEqual(panel.groups.map((g) => g.key), ["agents_move"]);
+  assert.deepEqual(panel.groups.map((g) => g.key), ["running"]);
 });
 
 test("each strip count is a filter: the rows of that kind, in the order shown", () => {
@@ -118,7 +122,7 @@ test("a plan that waits for an answer is the person's move but does not block, a
   assert.equal(r.category, "other");
   assert.equal(r.action, null);
   assert.equal(panel.strip.find((s) => s.key === "needs_you")!.count, 0);
-  assert.equal(panel.groups[0].key, "your_move");
+  assert.equal(panel.groups[0].key, "waiting");
 });
 
 test("a plan the person is to look at does not block, and is counted in Needs you (#46)", () => {
@@ -208,13 +212,14 @@ test("in a group the jobs that block come first, then the longest wait; a plan w
   });
   const question = at(planOf("waiting_on_a_person"), 600); // 176, 10 minutes
   const needs = at(planOf("needs_a_person"), 3 * 3600); // 54, 3 hours
-  const accept = planOf("plan_to_accept"); // 184, no wait known
+  // A plan to accept stands under Planned since #108: a session that needs a person, with no round, has no wait known.
+  const accept = { ...planOf("needs_a_person"), number: "55", rounds: [] }; // 55, no wait known
   const waits = { ...at(planOf("in_the_flow"), 0), number: "56", move: "person", person_move: "waits", waits_for: planOf("waits").waits_for };
   const later = at(planOf("waiting_on_a_person"), 0); // 176 again, as a second question
   const panel = panelOf(together([waits, accept, question, needs, { ...later, number: "177" }]), now);
   assert.deepEqual(
     panel.groups[0].rows.map((r) => r.number),
-    ["54", "176", "177", "184", "56"],
+    ["54", "176", "177", "55", "56"],
   );
 });
 

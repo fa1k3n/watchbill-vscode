@@ -110,10 +110,10 @@ test("#88: the panel follows the repositories found when they change", () => {
 });
 
 test("#88: the view's title names the repository shown where more than one is found", () => {
-  assert.equal(viewTitle(["/w/watchbill-trial", "/w/other"], "/w/watchbill-trial"), "Jobs · watchbill-trial");
-  assert.equal(viewTitle(["/w/watchbill-trial", "/w/other"], "/w/other"), "Jobs · other");
-  assert.equal(viewTitle(["/w/watchbill-trial"], "/w/watchbill-trial"), "Jobs");
-  assert.equal(viewTitle([], undefined), "Jobs");
+  assert.equal(viewTitle(["/w/watchbill-trial", "/w/other"], "/w/watchbill-trial"), "Plans · watchbill-trial");
+  assert.equal(viewTitle(["/w/watchbill-trial", "/w/other"], "/w/other"), "Plans · other");
+  assert.equal(viewTitle(["/w/watchbill-trial"], "/w/watchbill-trial"), "Plans");
+  assert.equal(viewTitle([], undefined), "Plans");
 });
 
 test("#88: the watchers follow the same places: the top and one level down of each folder, and each repository deeper", () => {
