@@ -1,5 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
+import { panelHtml } from "../panel/html";
 import { buildPanel, Panel } from "../panel/model";
 import { parseStatus } from "../wb/status";
 import { Line, planOf, together } from "./golden";
@@ -108,15 +109,100 @@ test("#114: the menu lists the items in the order the extension gives, each by i
   assert.ok(items.slice(1).every((i) => !i.classes().includes("next")));
 });
 
-test("#114: a role wb refuses is greyed, cannot be picked, and has wb's words as its hover", () => {
+test("#114: a role wb refuses is greyed and cannot be picked, yet stays in the menu's keys, with wb's words as its hover and its description", () => {
   const p = opened();
   const coder = menuItems(p)[2];
-  assert.equal(coder.disabled, true);
+  // As VS Code's menus: a greyed item is still reached and read, so it is not `disabled`, which would take it out.
+  assert.equal(coder.disabled, false);
   assert.equal(coder.attrs["aria-disabled"], "true");
+  assert.ok(coder.classes().includes("refused"));
   assert.equal(coder.title, KEPT);
+  const why = coder.attrs["aria-describedby"];
+  assert.ok(why, "the item names its description");
+  const described = p.$$("*").find((e) => e.id === why);
+  assert.ok(described, `nothing on the page has the id ${why}`);
+  assert.equal(described.textContent, KEPT);
   p.click(coder);
   assert.deepEqual(p.sent.filter((m) => m.type === "start"), []);
-  for (const i of [0, 1, 3]) assert.equal(menuItems(p)[i].disabled, false);
+  assert.equal(p.$$(".rolemenu").filter((m) => !m.hidden).length, 1, "a click on a greyed item leaves the menu open");
+  for (const i of [0, 1, 3]) {
+    assert.equal(menuItems(p)[i].attrs["aria-disabled"], undefined);
+    assert.equal(menuItems(p)[i].attrs["aria-describedby"], undefined);
+  }
+});
+
+const focused = (p: Page): El => p.doc.activeElement;
+const roleOf = (e: El): string | undefined => e.dataset.role;
+
+test("#114: the menu opens with its first item focused, and the arrows move over every item, a greyed one too, round the ends", () => {
+  const p = opened();
+  assert.equal(roleOf(focused(p)), "fixer");
+  p.key(focused(p), "ArrowDown");
+  p.key(focused(p), "ArrowDown");
+  assert.equal(roleOf(focused(p)), "coder", "the greyed coder is reached");
+  p.key(focused(p), "ArrowDown");
+  p.key(focused(p), "ArrowDown");
+  assert.equal(roleOf(focused(p)), "fixer", "down from the last is the first");
+  p.key(focused(p), "ArrowUp");
+  assert.equal(roleOf(focused(p)), "reviewer", "up from the first is the last");
+});
+
+test("#114: Home and End move to the first and the last item, as in VS Code's menus", () => {
+  const p = opened();
+  p.key(focused(p), "End");
+  assert.equal(roleOf(focused(p)), "reviewer");
+  p.key(focused(p), "Home");
+  assert.equal(roleOf(focused(p)), "fixer");
+});
+
+test("#114: Enter on a greyed item does nothing and leaves the menu open; Enter on another picks it", () => {
+  const p = opened();
+  p.key(focused(p), "End");
+  p.key(focused(p), "ArrowUp");
+  assert.equal(roleOf(focused(p)), "coder");
+  p.key(focused(p), "Enter");
+  assert.deepEqual(p.sent.filter((m) => m.type === "start"), []);
+  assert.equal(p.$$(".rolemenu").filter((m) => !m.hidden).length, 1);
+  p.key(focused(p), "ArrowDown");
+  p.key(focused(p), "Enter");
+  assert.deepEqual(p.sent.filter((m) => m.type === "start"), [{ type: "start", number: PLAN, role: "reviewer" }]);
+});
+
+test("#114: where wb refuses every role, the menu is still reached by the keys, and Escape closes it back to the ▾", () => {
+  const p = opened(ITEMS.map((i) => ({ ...i, refused: KEPT })));
+  assert.equal(roleOf(focused(p)), "fixer");
+  p.key(focused(p), "ArrowDown");
+  assert.equal(roleOf(focused(p)), "planner");
+  p.key(focused(p), "Escape");
+  assert.equal(p.$$(".rolemenu").filter((m) => !m.hidden).length, 0);
+  assert.equal(focused(p), split(p, PLAN));
+});
+
+test("#114: Escape on the ▾ while wb is asked closes it: its answer then draws nothing, and the focus stays on the ▾", () => {
+  const p = shown();
+  p.click(split(p, PLAN));
+  split(p, PLAN).focus();
+  assert.equal(split(p, PLAN).attrs["aria-expanded"], "false", "nothing is drawn while wb is asked");
+  p.key(split(p, PLAN), "Escape");
+  p.post({ type: "roles", number: PLAN, items: ITEMS });
+  assert.equal(p.$$(".rolemenu").filter((m) => !m.hidden).length, 0);
+  assert.equal(focused(p), split(p, PLAN));
+});
+
+test("#114: a reading that comes while the menu is open keeps it open, with the focus on the item it was on", () => {
+  const p = opened();
+  p.key(focused(p), "ArrowDown");
+  p.key(focused(p), "ArrowDown");
+  assert.equal(roleOf(focused(p)), "coder");
+  p.post(reading([reviewed(), planOf("running")]));
+  assert.equal(p.$$(".rolemenu").filter((m) => !m.hidden).length, 1);
+  assert.equal(roleOf(focused(p)), "coder");
+  assert.ok(p.$(".rolemenu").contains(focused(p)));
+});
+
+test("#114: the ▶ and the ▾ are parted by a line, as VS Code's split buttons", () => {
+  const html = panelHtml("n", "x:");
+  assert.match(html, /\.roles::before \{[^}]*width: 1px;[^}]*background: var\(--vscode-button-separator/);
 });
 
 test("#114: picking a role asks the extension to start it on that plan, and closes the menu", () => {

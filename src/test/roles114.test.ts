@@ -2,10 +2,10 @@ import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { actOn, Runtime, startRole } from "../panel/commands";
+import { actOn, askRoles, Runtime, startRole } from "../panel/commands";
 import { loadPanel } from "../panel/load";
 import { buildPanel, Panel } from "../panel/model";
-import { roleMenu } from "../panel/roles";
+import { RoleItem, roleMenu } from "../panel/roles";
 import { JobTerminalLike, JobTerminals } from "../wb/jobterminals";
 import { Exec, Io, setCommandLog, WbRefusal } from "../wb/run";
 import { parseStarts, readStarts, StartLine } from "../wb/start";
@@ -26,6 +26,12 @@ import { Line, planOf, together } from "./golden";
 // at the commit test/golden/WATCHBILL names), with the plan's name, scrubbed to <plan>, put back as brake-controller.
 // whole_plan.json is the dry run of a plan just accepted: planner, tester, coder and reviewer would start; the fixer and
 // the officer are refused. The plan after a review is made up from its lines, as no example holds one.
+//
+// wb's status/review_findings_open.json is not that plan: it is a reviewer session that needs a person (needs_person,
+// reviewer round 1, waits_for.role "person"), a card under Waiting for you where wb names no role to start, so it has no
+// ▶ and no ▾. The Done when's plan is the one after the review has ended, whose next role wb names is the fixer (move
+// agent, waits_for fixer); no example file of wb holds it, so it is built here in wb's shape. Whether a card waiting for
+// you also offers the ▾ is a new element, for the owner (the review of PR #116, f4).
 
 const PLAN = "brake-controller";
 const trusted = { trusted: true, flatpak: false, folder: "/work/brake" };
@@ -118,6 +124,58 @@ test("#114: a dry run that ends with 2 is a refusal, said in one line, and no ro
     readStarts(PLAN, trusted, async () => ({ code: 2, stdout: "", stderr: "wb start: no plan brake-controller\n" })),
     (err: WbRefusal) => err instanceof WbRefusal && err.kind === "not-set-up",
   );
+});
+
+test("#114: a dry run that ends with 1 and gives no line of a role is a refusal with wb's own words, and no role is listed", async () => {
+  const said = "wb: plan brake-controller: the organisation's file cannot be read";
+  await assert.rejects(
+    readStarts(PLAN, trusted, async () => ({ code: 1, stdout: "", stderr: `${said}\nmore\n` })),
+    (err: WbRefusal) => err instanceof WbRefusal && err.message.includes(said) && err.outcome?.code === 1,
+  );
+});
+
+/** What the ▾ asks of the parts of a process: what is logged, the failures said, and whether progress was shown. */
+function askIo(outcome: { code: number; stdout: string; stderr: string }) {
+  const log: string[] = [];
+  const failed: string[] = [];
+  let progress = 0;
+  const io: Io = {
+    log: (line) => log.push(line),
+    fail: (message) => failed.push(message),
+    progress: (task) => {
+      progress += 1;
+      return task();
+    },
+    exec: async () => outcome,
+  };
+  return { io, log, failed, progress: () => progress };
+}
+
+test("#114: the ▾ asks wb with progress on the view and gives its items, saying nothing where wb gives its roles", async () => {
+  const { io, failed, progress } = askIo({ code: 1, stdout: golden("whole_plan"), stderr: "" });
+  const items = await askRoles(PLAN, "tester", trusted, io);
+  assert.deepEqual(items.map((i) => i.role), ["tester", "planner", "coder", "reviewer", "fixer", "officer"]);
+  assert.equal(progress(), 1);
+  assert.deepEqual(failed, []);
+});
+
+test("#114: a dry run wb refuses with no line of a role is said as any failure of wb: its words in the Output channel and an error with them, and no item", async () => {
+  const said = "wb: plan brake-controller: the organisation's file cannot be read";
+  const { io, log, failed } = askIo({ code: 1, stdout: "", stderr: `${said}\n` });
+  const items = await askRoles(PLAN, "tester", trusted, io);
+  assert.deepEqual(items, []);
+  assert.ok(log.includes(said), JSON.stringify(log));
+  assert.equal(failed.length, 1);
+  assert.ok(failed[0].includes(said), failed[0]);
+});
+
+test("#114: a dry run that ends with 2 is said as any failure of wb, and gives no item", async () => {
+  const { io, log, failed } = askIo({ code: 2, stdout: "", stderr: "wb start: no plan brake-controller\n" });
+  const items = await askRoles(PLAN, "tester", trusted, io);
+  assert.deepEqual(items, []);
+  assert.ok(log.includes("wb start: no plan brake-controller"), JSON.stringify(log));
+  assert.equal(failed.length, 1);
+  assert.ok(failed[0].includes("exit status 2"), failed[0]);
 });
 
 test("#114: a line of a format the extension does not know is said, and no role is listed", () => {
@@ -319,10 +377,13 @@ const reviewed = (): Panel =>
     0,
   );
 
+/** The items of the last dry run of brake-controller after the review, as the view keeps them for the plan. */
+const LISTED: RoleItem[] = roleMenu(PLAN, "fixer", afterReview(), null);
+
 test("#114 done when: picking a role types wb start <role> <plan> in the job's terminal, and selects its row", async () => {
   const { rt, made, others, execs } = setup();
   const selected: string[] = [];
-  await startRole(rt, trusted, reviewed(), PLAN, "reviewer", (job) => selected.push(job));
+  await startRole(rt, trusted, reviewed(), PLAN, "reviewer", LISTED, (job) => selected.push(job));
   assert.equal(made.length, 1);
   assert.deepEqual(made[0].sent, [`${PRINTF} '── reviewer · 10:05 ──'; wb 'start' 'reviewer' '${PLAN}'`]);
   assert.deepEqual(others, [], "no other terminal is used");
@@ -332,7 +393,7 @@ test("#114 done when: picking a role types wb start <role> <plan> in the job's t
 
 test("#114: picking the next role types what the card's ▶ types for it", async () => {
   const picked = setup();
-  await startRole(picked.rt, trusted, reviewed(), PLAN, "fixer", () => {});
+  await startRole(picked.rt, trusted, reviewed(), PLAN, "fixer", LISTED, () => {});
   const played = setup();
   await actOn(played.rt, trusted, PLAN, { kind: "start", role: "fixer" }, () => {});
   assert.deepEqual(picked.made[0].sent, played.made[0].sent);
@@ -340,23 +401,33 @@ test("#114: picking the next role types what the card's ▶ types for it", async
 
 test("#114: picking a role of a plan the reading shown does not hold types nothing", async () => {
   const { rt, made, log } = setup();
-  await startRole(rt, trusted, reviewed(), "not-a-plan-shown", "coder", () => {});
-  await startRole(rt, trusted, reviewed(), 7, "coder", () => {});
+  await startRole(rt, trusted, reviewed(), "not-a-plan-shown", "coder", LISTED, () => {});
+  await startRole(rt, trusted, reviewed(), 7, "coder", LISTED, () => {});
   assert.deepEqual(made, []);
   assert.deepEqual(log, []);
 });
 
-test("#114: picking a role whose word cannot be typed safely, or that is no word, types nothing", async () => {
+test("#114: only a role the last dry run listed as one wb would start is typed: a refused one, one not listed, a flag or no word types nothing", async () => {
   const { rt, made } = setup();
-  await assert.rejects(startRole(rt, trusted, reviewed(), PLAN, "coder\nrm -rf ~", () => {}));
-  await startRole(rt, trusted, reviewed(), PLAN, 3, () => {});
+  await startRole(rt, trusted, reviewed(), PLAN, "coder", LISTED, () => {});
+  await startRole(rt, trusted, reviewed(), PLAN, "officer", LISTED, () => {});
+  await startRole(rt, trusted, reviewed(), PLAN, "--take-back", LISTED, () => {});
+  await startRole(rt, trusted, reviewed(), PLAN, "coder\nrm -rf ~", LISTED, () => {});
+  await startRole(rt, trusted, reviewed(), PLAN, 3, LISTED, () => {});
+  assert.deepEqual(made, []);
+});
+
+test("#114: with no dry run kept for the plan, a pick types nothing", async () => {
+  const { rt, made } = setup();
+  await startRole(rt, trusted, reviewed(), PLAN, "reviewer", undefined, () => {});
+  await startRole(rt, trusted, reviewed(), PLAN, "reviewer", roleMenu("other-plan", "fixer", afterReview(), null), () => {});
   assert.deepEqual(made, []);
 });
 
 test("#114: picking a role in a workspace that is not trusted types nothing", async () => {
   const { rt, made } = setup();
   await assert.rejects(
-    startRole(rt, { trusted: false, flatpak: false }, reviewed(), PLAN, "coder", () => {}),
+    startRole(rt, { trusted: false, flatpak: false }, reviewed(), PLAN, "coder", LISTED, () => {}),
     (err: WbRefusal) => err.kind === "untrusted",
   );
   assert.deepEqual(made, []);

@@ -27,7 +27,9 @@ test("line 2 says what the job waits for, in plain words", () => {
   assert.equal(rowOf(planOf("in_the_flow")).says, "Next: coder, not started");
   assert.equal(rowOf(planOf("waits")).says, "Waits for answer 56.coder.q3");
   assert.equal(rowOf(planOf("named_by_its_job")).says, "Needs you: look at it");
-  assert.equal(rowOf({ ...planOf("in_the_flow"), waits_for: null }).says, "Agents' move");
+  // #108: the words of move go (the owner, fa1k3n/watchbill#787): a card with no next role and no session says what holds.
+  assert.equal(rowOf({ ...planOf("in_the_flow"), waits_for: null }).says, "No next role");
+  assert.equal(rowOf({ ...planOf("in_the_flow"), waits_for: null }).chip.text, "No next role");
 });
 
 test("line 2 of a plan not read is Not read, then wb's own words", () => {
@@ -122,7 +124,10 @@ test("the fold-out: the stage, and what the letters of wb status -s say, as wb's
   assert.equal(says(planOf("plan_to_accept")), "planned, waits for your acceptance");
   assert.equal(says(planOf("needs_person_no_question")), "built, a session needs a person");
   assert.equal(says(planOf("named_by_its_job")), "a person must look at it");
-  assert.equal(says(planOf("in_the_flow")), "tested, the agents' move");
+  // #108: the words of move go: a role next is ready to start, a session runs, or no role is next.
+  assert.equal(says(planOf("in_the_flow")), "tested, ready to start");
+  assert.equal(says({ ...planOf("in_the_flow"), waits_for: null }), "tested, no next role");
+  assert.equal(says(planOf("running")), "built, running");
   assert.equal(says(planOf("waits")), "accepted, an answer waits for a person");
   assert.equal(says(planOf("not_read")), "not read");
   assert.equal(rowOf(planOf("running")).foldOut.stage, "built");
