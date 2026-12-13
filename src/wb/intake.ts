@@ -1,25 +1,34 @@
 /**
  * The words of an intake, `wb plan -b <plan>` with a text (#122, fa1k3n/watchbill#520, #655), and what is read for it:
- * the numbers a person types, the source of a selection, the name proposed, and the issue number of GitHub's Issues view.
- * Pure functions: nothing here runs `wb`, and each value is one word of the argument list, never split or quoted for a
- * shell. The extension decides nothing: the name is a proposal the person edits, and `wb` refuses what it refuses.
+ * the numbers a person types, the source of a selection, a requirement's row, the name proposed, the issue number of a
+ * row of a forge's issue view, and the repository a remote or a row names. Pure functions: nothing here runs `wb`, and
+ * each value is one word of the argument list, never split or quoted for a shell. The extension decides nothing: the
+ * name is a proposal the person edits, and `wb` refuses what it refuses. No forge is named here: the forges are in
+ * `forges.ts` (#122).
  */
 
-/** Where the job's text comes from: an issue of a tracker, words (`-m`, each a word), or a file (`-F`). */
+/**
+ * Where the job's text comes from: an issue of a tracker (its word given only before `wb` 0.15.0), words (`-m`, each a
+ * word; `label` names the job where it is not taken in, as a requirement's ID), or a file (`-F`).
+ */
 export type Intake =
-  | { kind: "issue"; adapter: string; number: string }
-  | { kind: "text"; messages: string[]; source?: string }
+  | { kind: "issue"; tracker?: string; number: string }
+  | { kind: "text"; messages: string[]; source?: string; label?: string }
   | { kind: "file"; path: string };
 
 /**
- * The arguments of `wb plan -b <plan>` for one intake: `--from <adapter> <number>`, `-m <text>` once for each text with
- * `--source` where there is one, or `-F <file>`; `--level` only where the person names one, else the repository's.
+ * The arguments of `wb plan -b <plan>` for one intake: `--from [<tracker>] <number>`, `-m <text>` once for each text
+ * with `--source` where there is one, or `-F <file>`; `--level` only where the person names one, else the repository's.
  */
 export function planArgs(plan: string, intake: Intake, level?: string): string[] {
   const args = ["plan", "-b", plan];
   switch (intake.kind) {
     case "issue":
-      args.push("--from", intake.adapter, intake.number);
+      args.push("--from");
+      if (intake.tracker !== undefined) {
+        args.push(intake.tracker);
+      }
+      args.push(intake.number);
       break;
     case "text":
       for (const message of intake.messages) {
@@ -111,7 +120,7 @@ export function proposeName(title?: string, number?: string): string {
 }
 
 /** A property of an object the extension does not own, read so that nothing it does throws. */
-function field(value: unknown, key: string): unknown {
+export function field(value: unknown, key: string): unknown {
   if (value === null || typeof value !== "object") {
     return undefined;
   }
@@ -131,14 +140,14 @@ function numberWord(value: unknown): string | undefined {
 }
 
 /**
- * The issue number of a row of GitHub's Issues view (GitHub.vscode-pull-request-github), read defensively from that
- * extension's object: its `number`, or the `number` of the issue inside it. Nothing where it cannot be read.
+ * The issue number of a row of a forge's issue view, read defensively from that extension's object: its `number`, or the
+ * `number` of the issue inside it. Nothing where it cannot be read.
  */
 export function issueNumberOf(arg: unknown): string | undefined {
   return numberWord(field(arg, "number")) ?? numberWord(field(field(arg, "issue"), "number"));
 }
 
-/** The title of a row of GitHub's Issues view, where it is text: its `title`, or that of the issue inside it. */
+/** The title of a row of a forge's issue view, where it is text: its `title`, or that of the issue inside it. */
 export function issueTitleOf(arg: unknown): string | undefined {
   const own = field(arg, "title");
   if (typeof own === "string") {
@@ -149,9 +158,9 @@ export function issueTitleOf(arg: unknown): string | undefined {
 }
 
 /**
- * The folder a row of GitHub's Issues view was read for: its `uri` (that extension's `IssueItem.uri`, the root of the
- * folder's repository), or that of the issue inside it, where it is a `file` URI with a path. Nothing where it cannot be
- * read (#124, f1).
+ * The folder a row of a forge's issue view was read for: its `uri` (a `vscode.Uri`, the root of the folder's
+ * repository), or that of the issue inside it, where it is a `file` URI with a path. Nothing where it cannot be read
+ * (#124, f1).
  */
 export function issueFolderOf(arg: unknown): string | undefined {
   for (const uri of [field(arg, "uri"), field(field(arg, "issue"), "uri")]) {
@@ -161,4 +170,125 @@ export function issueFolderOf(arg: unknown): string | undefined {
     }
   }
   return undefined;
+}
+
+/**
+ * A repository on a host, as a remote or a row of a forge's view names it: the host where it is said, and the path
+ * (owner and repository, or the groups and the project), each in small letters, as a forge compares them (#124, f8).
+ */
+export interface Repository {
+  host?: string;
+  path: string;
+}
+
+/** The path of a repository in small letters, without `/` at either end or `.git`; none where it has fewer than two parts. */
+export function repositoryPath(path: string): string | undefined {
+  const parts = path
+    .replace(/\/+$/, "")
+    .replace(/\.git$/i, "")
+    .split("/")
+    .filter((p) => p !== "");
+  if (parts.length < 2 || parts.some((p) => p === "." || p === "..")) {
+    return undefined;
+  }
+  return parts.join("/").toLowerCase();
+}
+
+/**
+ * The repository a remote of git names, in each form git writes it: `<scheme>://[<user>@]<host>[:<port>]/<path>`
+ * (`https`, `ssh`, `git`) and `[<user>@]<host>:<path>`. None for a path on this machine, a `file` URL, or what names no
+ * repository on a host (#124, f8).
+ */
+export function remoteRepository(url: string): Repository | undefined {
+  const written = url.trim();
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(written)) {
+    let parsed: URL;
+    try {
+      parsed = new URL(written);
+    } catch {
+      return undefined;
+    }
+    const path = repositoryPath(parsed.pathname);
+    if (parsed.protocol === "file:" || parsed.hostname === "" || path === undefined) {
+      return undefined;
+    }
+    return { host: parsed.hostname.toLowerCase(), path };
+  }
+  const scp = /^(?:[^@/\s]+@)?([^:/\s]+):(.+)$/.exec(written);
+  const path = scp ? repositoryPath(scp[2]) : undefined;
+  return scp && path !== undefined ? { host: scp[1].toLowerCase(), path } : undefined;
+}
+
+/**
+ * The one repository a row names, where every way it was read agrees on it; none where none was read, or two differ.
+ * A host is taken from the ways that say one.
+ */
+export function oneRepository(found: readonly Repository[]): Repository | undefined {
+  if (found.length === 0) {
+    return undefined;
+  }
+  const path = found[0].path;
+  const hosts = [...new Set(found.flatMap((r) => (r.host === undefined ? [] : [r.host])))];
+  if (!found.every((r) => r.path === path) || hosts.length > 1) {
+    return undefined;
+  }
+  return hosts.length === 1 ? { host: hosts[0], path } : { path };
+}
+
+/** Whether a row's repository is a remote's: the same path, case aside, and the same host where the row says one (#124, f8). */
+export function sameRepository(row: Repository, remote: Repository): boolean {
+  if (row.path.toLowerCase() !== remote.path.toLowerCase()) {
+    return false;
+  }
+  return row.host === undefined || row.host.toLowerCase() === remote.host?.toLowerCase();
+}
+
+/**
+ * Whether a word is a requirement's ID: words of capitals and digits, each starting with a capital, joined by `-`, then a
+ * number, as `WB-BUILD-252` (#122, deviation 8).
+ */
+export function isRequirementId(word: string): boolean {
+  return /^[A-Z][A-Z0-9]*(-[A-Z][A-Z0-9]*)*-[0-9]+$/.test(word);
+}
+
+/** Whether a file is Markdown: its language, as VS Code names it, or its path's ending. */
+export function isMarkdown(path: string, language?: string): boolean {
+  return language === "markdown" || path.toLowerCase().endsWith(".md");
+}
+
+/** A requirement's row of a selection: its ID, its text, the line as written (trimmed), and its line counted from 1. */
+export interface RequirementRow {
+  id: string;
+  text: string;
+  row: string;
+  line: number;
+}
+
+/**
+ * The requirements' rows of the lines of a selection, the first counted as `first`: each line of a Markdown table (it
+ * starts with `|`) whose first cell is a requirement's ID. Its text is the cell after the ID, a `\|` in it read as `|`;
+ * the cells after it, in a requirements table its verification and its status, are left to the row's line (#122,
+ * deviation 8).
+ */
+export function requirementRows(lines: readonly string[], first: number): RequirementRow[] {
+  const found: RequirementRow[] = [];
+  lines.forEach((line, i) => {
+    const row = line.trim();
+    if (!row.startsWith("|")) {
+      return;
+    }
+    const cells = row
+      .slice(1)
+      .split(/(?<!\\)\|/)
+      .map((c) => c.replace(/\\\|/g, "|").trim());
+    if (cells.length > 1 && cells[cells.length - 1] === "") {
+      cells.pop();
+    }
+    const [id, ...rest] = cells;
+    if (id === undefined || !isRequirementId(id)) {
+      return;
+    }
+    found.push({ id, text: rest[0] ?? "", row, line: first + i });
+  });
+  return found;
 }
