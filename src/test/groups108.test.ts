@@ -13,8 +13,9 @@ import { page } from "./page";
 // Ready to start, Running, then Not read. "Your move" and "Agents' move" go. Each is worked out from the fields the JSON
 // gives today, with no new field (the owner, 2026-12-13): not_read first; a question, a needs_person, or a reason of
 // waiting the extension does not know is Waiting for you; a session of the plan that runs is Running; the stage
-// `planned` is Planned; any other move of the person is Waiting for you; the agents' move, no session running, is Ready
-// to start. The words of the panel change with it: "Plans" for "Jobs" (the owner's comment on #108).
+// `planned`, or no stage while the plan is open (no file yet), is Planned; any other move of the person is Waiting for
+// you; the agents' move, no session running, is Ready to start. The words of the panel change with it: "Plans" for
+// "Jobs" (the owner's comment on #108).
 
 const panelOf = (plans: Line[]): Panel => buildPanel(parseStatus(together(plans)), 0);
 const groupOfRow = (panel: Panel, number: string) => panel.groups.find((g) => g.rows.some((r) => r.number === number))?.key;
@@ -95,11 +96,29 @@ test("#108: an answer that waits for a person is Waiting for you", () => {
   assert.equal(groupOfPlan(planOf("waits")), "waiting");
 });
 
-test("#108: a plan to look at, with no stage, is Waiting for you", () => {
+// The owner, 2026-12-13 (the [session] Deviation on #108): a plan with no plan's file yet, its stage null while it is
+// open, stands under Planned, as `wb status` puts "no file yet" there (fa1k3n/watchbill#787). Its card keeps what the
+// fields give today: "Look at it".
+test("#108: a plan with no file yet, to look at with no stage, is Planned, and its card still says look at it", () => {
   const plan = planOf("named_by_its_job");
   assert.equal(plan.person_move, "look");
   assert.equal(plan.stage, null);
-  assert.equal(groupOfPlan(plan), "waiting");
+  const panel = panelOf([plan]);
+  assert.equal(groupOfRow(panel, plan.number), "planned");
+  assert.equal(panel.groups[0].rows[0].says, "Needs you: look at it");
+});
+
+test("#108: an open plan with no stage and no next role is Planned", () => {
+  const plan = planOf("no_next_role");
+  assert.equal(plan.stage, null);
+  assert.equal(plan.move, "agent");
+  assert.equal(plan.waits_for, null);
+  assert.equal(groupOfPlan(plan), "planned");
+});
+
+// A guard: it passes before the change, and keeps a plan that is done (no move) out of Planned, though its stage is null.
+test("#108: a plan that is done, with no stage, is in no group", () => {
+  assert.deepEqual(panelOf([planOf("done")]).groups, []);
 });
 
 test("#108: a plan whose stage is planned, to accept, is Planned, with its Accept", () => {
