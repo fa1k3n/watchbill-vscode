@@ -165,7 +165,8 @@ test("#122: an argument whose number cannot be read gives none, and never throws
     { issue: { number: {} } },
     getterThrows,
   ]) {
-    assert.equal(issueNumberOf(arg), undefined, String(JSON.stringify(arg)));
+    // The message is not JSON.stringify of the getter that throws, which would throw before the assertion.
+    assert.equal(issueNumberOf(arg), undefined, arg === getterThrows ? "a getter that throws" : String(JSON.stringify(arg)));
   }
   assert.equal(issueTitleOf({ number: 796, title: 7 }), undefined);
   assert.equal(issueTitleOf(undefined), undefined);

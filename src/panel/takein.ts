@@ -1,5 +1,5 @@
 import { basename, extname } from "node:path";
-import { Intake, planArgs, proposeName, readNumbers, sourceOf } from "../wb/intake";
+import { Intake, issueNumberOf, issueTitleOf, planArgs, proposeName, readNumbers, sourceOf } from "../wb/intake";
 import { checkWhere, Io, runVisible, Where } from "../wb/run";
 import { Panel } from "./model";
 
@@ -55,6 +55,9 @@ export interface TakeUi {
   /** What should be done with a selection: Implement, Fix, Refactor, or one's own words. */
   askWhat(): Promise<string | undefined>;
 }
+
+/** The adapter of GitHub's Issues view: its rows are GitHub's issues. */
+const GITHUB = "github";
 
 /**
  * Runs `wb plan -b <plan>` for each intake, in order, and stops at the first that does not end with 0: that failure is
@@ -182,4 +185,52 @@ export async function addJob(ui: TakeUi, where: Where, io: Io, panel: Panel | un
     return;
   }
   await takeIn(named, taken.intakes, level ?? undefined, where, io);
+}
+
+/** The issue numbers of a row of GitHub's Issues view; where its object gives none, asked of the person. */
+async function numbersOf(arg: unknown, ui: TakeUi): Promise<string[] | undefined> {
+  const read = issueNumberOf(arg);
+  if (read !== undefined) {
+    return [read];
+  }
+  return readNumbers((await ui.askNumbers()) ?? "");
+}
+
+/**
+ * Plan with wb, on a row of GitHub's Issues view (#122): a new plan of that issue, its name proposed from the row's
+ * title, `wb plan -b <name> --from github <n>`. Where the row's number cannot be read, it is asked for. This extension
+ * never talks to GitHub: `wb` reads the issue.
+ */
+export async function planIssue(arg: unknown, ui: TakeUi, where: Where, io: Io): Promise<void> {
+  checkWhere(where);
+  const numbers = await numbersOf(arg, ui);
+  if (!numbers) {
+    return;
+  }
+  const title = issueNumberOf(arg) !== undefined ? issueTitleOf(arg) : undefined;
+  const name = await nameOf(ui, proposeName(title, numbers[0]));
+  if (!name) {
+    return;
+  }
+  await takeIn(name, numbers.map((number) => ({ kind: "issue", adapter: GITHUB, number })), undefined, where, io);
+}
+
+/** One of `plans`, picked by the person; none where the pick is closed or names no plan offered. */
+async function planOf(plans: readonly string[], ui: TakeUi): Promise<string | undefined> {
+  const plan = await ui.pickPlan(plans);
+  return plan !== undefined && plans.includes(plan) ? plan : undefined;
+}
+
+/** Add to plan…, on a row of GitHub's Issues view (#122): the issue is one more job of the open plan picked. */
+export async function addIssueToPlan(arg: unknown, plans: readonly string[], ui: TakeUi, where: Where, io: Io): Promise<void> {
+  checkWhere(where);
+  const numbers = await numbersOf(arg, ui);
+  if (!numbers) {
+    return;
+  }
+  const plan = await planOf(plans, ui);
+  if (!plan) {
+    return;
+  }
+  await takeIn(plan, numbers.map((number) => ({ kind: "issue", adapter: GITHUB, number })), undefined, where, io);
 }

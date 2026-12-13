@@ -106,6 +106,16 @@
         "command": "watchbill.addJob",
         "title": "Add a job…",
         "category": "Watchbill"
+      },
+      {
+        "command": "watchbill.planWithWb",
+        "title": "Plan with wb",
+        "category": "Watchbill"
+      },
+      {
+        "command": "watchbill.addToPlan",
+        "title": "Add to plan…",
+        "category": "Watchbill"
       }
     ],
     "menus": {
@@ -178,6 +188,18 @@
           "group": "2_plan@1"
         }
       ],
+      "view/item/context": [
+        {
+          "command": "watchbill.planWithWb",
+          "when": "view == issues:github && viewItem =~ /^(link)?(current|continue)?issue/",
+          "group": "watchbill@1"
+        },
+        {
+          "command": "watchbill.addToPlan",
+          "when": "view == issues:github && viewItem =~ /^(link)?(current|continue)?issue/",
+          "group": "watchbill@2"
+        }
+      ],
       "commandPalette": [
         {
           "command": "watchbill.showVersion",
@@ -233,6 +255,14 @@
         },
         {
           "command": "watchbill.addJob",
+          "when": "false"
+        },
+        {
+          "command": "watchbill.planWithWb",
+          "when": "false"
+        },
+        {
+          "command": "watchbill.addToPlan",
           "when": "false"
         }
       ]

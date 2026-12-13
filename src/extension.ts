@@ -5,7 +5,7 @@ import { versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
 import { WELCOME_ID } from "./panel/load";
 import { initialise } from "./panel/commands";
-import { addJob, newPlan } from "./panel/takein";
+import { addIssueToPlan, addJob, newPlan, openPlans, planIssue } from "./panel/takein";
 import { readSelection, takeUi } from "./panel/takeui";
 import { Terminals } from "./wb/terminals";
 import {
@@ -192,6 +192,13 @@ export function activate(context: vscode.ExtensionContext): void {
         const ui = takeUi(`Add a job to ${plan}`, where().folder, await readSelection(where().folder));
         await addJob(ui, where(), takeIo, panel.shownPanel(), context?.job, tracker());
       }),
+    ),
+    // GitHub's Issues view, where that extension is installed (#122): its row's own object is given.
+    vscode.commands.registerCommand("watchbill.planWithWb", (row?: unknown) =>
+      taking(() => planIssue(row, takeUi("Plan with wb", where().folder, undefined), where(), takeIo)),
+    ),
+    vscode.commands.registerCommand("watchbill.addToPlan", (row?: unknown) =>
+      taking(() => addIssueToPlan(row, openPlans(panel.shownPanel()), takeUi("Add to plan", where().folder, undefined), where(), takeIo)),
     ),
     vscode.commands.registerCommand("watchbill.collapseAll", () => panel.fold("collapse")),
     vscode.commands.registerCommand("watchbill.expandAll", () => panel.fold("expand")),

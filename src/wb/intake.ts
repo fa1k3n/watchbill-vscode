@@ -1,6 +1,6 @@
 /**
  * The words of an intake, `wb plan -b <plan>` with a text (#122, fa1k3n/watchbill#520, #655), and what is read for it:
- * the numbers a person types, the source of a selection and the name proposed.
+ * the numbers a person types, the source of a selection, the name proposed, and the issue number of GitHub's Issues view.
  * Pure functions: nothing here runs `wb`, and each value is one word of the argument list, never split or quoted for a
  * shell. The extension decides nothing: the name is a proposal the person edits, and `wb` refuses what it refuses.
  */
@@ -99,4 +99,42 @@ export function proposeName(title?: string, number?: string): string {
     return fallback;
   }
   return name;
+}
+
+/** A property of an object the extension does not own, read so that nothing it does throws. */
+function field(value: unknown, key: string): unknown {
+  if (value === null || typeof value !== "object") {
+    return undefined;
+  }
+  try {
+    return (value as Record<string, unknown>)[key];
+  } catch {
+    return undefined;
+  }
+}
+
+/** A number of an issue, as digits, where `value` is one: a whole number, 1 or more. */
+function numberWord(value: unknown): string | undefined {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) {
+    return String(value);
+  }
+  return undefined;
+}
+
+/**
+ * The issue number of a row of GitHub's Issues view (GitHub.vscode-pull-request-github), read defensively from that
+ * extension's object: its `number`, or the `number` of the issue inside it. Nothing where it cannot be read.
+ */
+export function issueNumberOf(arg: unknown): string | undefined {
+  return numberWord(field(arg, "number")) ?? numberWord(field(field(arg, "issue"), "number"));
+}
+
+/** The title of a row of GitHub's Issues view, where it is text: its `title`, or that of the issue inside it. */
+export function issueTitleOf(arg: unknown): string | undefined {
+  const own = field(arg, "title");
+  if (typeof own === "string") {
+    return own;
+  }
+  const inner = field(field(arg, "issue"), "title");
+  return typeof inner === "string" ? inner : undefined;
 }
