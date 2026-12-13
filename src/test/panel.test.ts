@@ -15,7 +15,7 @@ const row = (panel: ReturnType<typeof buildPanel>, number: string): Row => {
   return found;
 };
 
-const all = ["in_the_flow", "needs_a_person", "not_read", "plan_to_accept", "running", "waiting_on_a_person", "waits"];
+const all = ["in_the_flow", "needs_person_no_question", "not_read", "plan_to_accept", "running", "waiting_on_a_person", "waits"];
 const allPlans = () => all.map(planOf);
 
 test("the summary strip names four kinds, in order, and none for a resource: no field of wb holds one", () => {
@@ -43,27 +43,31 @@ test("the strip counts what needs the person (a question, a session that needs a
   assert.deepEqual(counts, { needs_you: 3, running: 1, not_started: 1, not_read: 1 });
 });
 
-test("the groups are the person's move, then the agents', then what is not read", () => {
+test("the groups are Waiting for you, Planned, Ready to start, Running, then what is not read (#108)", () => {
   const panel = panelOf(together(allPlans()));
   assert.deepEqual(
     panel.groups.map((g) => [g.key, g.title]),
     [
-      ["your_move", "Your move"],
-      ["agents_move", "Agents' move"],
+      ["waiting", "Waiting for you"],
+      ["planned", "Planned"],
+      ["ready", "Ready to start"],
+      ["running", "Running"],
       ["not_read", "Not read"],
     ],
   );
   const numbers = (key: string) => panel.groups.find((g) => g.key === key)!.rows.map((r) => r.number).sort();
-  assert.deepEqual(numbers("your_move"), ["176", "184", "54", "56"]);
-  assert.deepEqual(numbers("agents_move"), ["183", "3"]);
-  // A plan wb could not read is never in a move, though its line says the person's.
+  assert.deepEqual(numbers("waiting"), ["176", "54", "56"]);
+  assert.deepEqual(numbers("planned"), ["184"]);
+  assert.deepEqual(numbers("ready"), ["183"]);
+  assert.deepEqual(numbers("running"), ["3"]);
+  // A plan wb could not read is in no other group, though its line says the person's move.
   assert.equal(planOf("not_read").move, "person");
   assert.deepEqual(numbers("not_read"), ["7"]);
 });
 
 test("a group with no plan is left out", () => {
   const panel = panelOf(together([planOf("running")]));
-  assert.deepEqual(panel.groups.map((g) => g.key), ["agents_move"]);
+  assert.deepEqual(panel.groups.map((g) => g.key), ["running"]);
 });
 
 test("each strip count is a filter: the rows of that kind, in the order shown", () => {
@@ -99,7 +103,7 @@ test("a plan to accept: the chip says Accept the plan, and Accept is its action"
 });
 
 test("a session that needs a person: the chip says who and which round, and no action is offered", () => {
-  const plan = planOf("needs_a_person");
+  const plan = planOf("needs_person_no_question");
   assert.deepEqual(plan.needs_person, { role: "coder", round: 1 });
   const r = row(panelOf(together([plan])), plan.number);
   assert.equal(r.chip.text, "Needs you: coder round 1");
@@ -118,7 +122,7 @@ test("a plan that waits for an answer is the person's move but does not block, a
   assert.equal(r.category, "other");
   assert.equal(r.action, null);
   assert.equal(panel.strip.find((s) => s.key === "needs_you")!.count, 0);
-  assert.equal(panel.groups[0].key, "your_move");
+  assert.equal(panel.groups[0].key, "waiting");
 });
 
 test("a plan the person is to look at does not block, and is counted in Needs you (#46)", () => {
@@ -207,14 +211,15 @@ test("in a group the jobs that block come first, then the longest wait; a plan w
     rounds: [{ ...plan.rounds[0], time: new Date((now - secondsAgo) * 1000).toISOString().replace(".000Z", "Z") }],
   });
   const question = at(planOf("waiting_on_a_person"), 600); // 176, 10 minutes
-  const needs = at(planOf("needs_a_person"), 3 * 3600); // 54, 3 hours
-  const accept = planOf("plan_to_accept"); // 184, no wait known
+  const needs = at(planOf("needs_person_no_question"), 3 * 3600); // 54, 3 hours
+  // A plan to accept stands under Planned since #108: a session that needs a person, with no round, has no wait known.
+  const accept = { ...planOf("needs_person_no_question"), number: "55", rounds: [] }; // 55, no wait known
   const waits = { ...at(planOf("in_the_flow"), 0), number: "56", move: "person", person_move: "waits", waits_for: planOf("waits").waits_for };
   const later = at(planOf("waiting_on_a_person"), 0); // 176 again, as a second question
   const panel = panelOf(together([waits, accept, question, needs, { ...later, number: "177" }]), now);
   assert.deepEqual(
     panel.groups[0].rows.map((r) => r.number),
-    ["54", "176", "177", "184", "56"],
+    ["54", "176", "177", "55", "56"],
   );
 });
 
@@ -227,8 +232,9 @@ test("a plan named for itself shows its name, and under it its branch", () => {
 
 test("a plan named by its hash (7 or more hex digits alone) shows its first job's name", () => {
   // The example file scrubs the plan's name to <plan>; the name is put back as a hash, which wb plan refuses as a name.
-  const plan: Line = { ...planOf("named_by_its_job"), number: "568fb5a" };
-  assert.equal(plan.jobs[0].name, "brakes");
+  // Since fa1k3n/watchbill 10b1871 the example's job has no name, so one is given here.
+  const base = planOf("named_by_its_job");
+  const plan: Line = { ...base, number: "568fb5a", jobs: [{ name: "brakes", hash: base.jobs[0].hash }] };
   assert.equal(row(panelOf(together([plan])), plan.number).title, "brakes");
 });
 
@@ -254,8 +260,9 @@ test("the first job's name is the first one in the plan's order, not the first w
   assert.equal(row(panelOf(together([plan])), plan.number).title, "568fb5a");
 });
 
-test("the lines of a job not planned, and of a job's ref wb cannot read, are not rows of this panel", () => {
-  for (const name of ["job_not_planned", "job_ref_not_read"]) {
+test("the line of a job's ref wb cannot read is not a row of this panel", () => {
+  // job_not_planned.json went from wb's example files with wb add (fa1k3n/watchbill#655).
+  for (const name of ["job_ref_not_read"]) {
     const panel = panelOf(example(name));
     assert.deepEqual(panel.groups, [], name);
     assert.deepEqual(
@@ -277,7 +284,7 @@ test("the status bar says how many need the person, with the reasons beside it, 
 });
 
 test("the status bar names the reason of a session that needs a person", () => {
-  const bar = statusBar(panelOf(together([planOf("needs_a_person")])));
+  const bar = statusBar(panelOf(together([planOf("needs_person_no_question")])));
   assert.equal(bar.text, "wb: 1 needs you");
   assert.deepEqual(bar.reasons, ["54 needs you"]);
 });

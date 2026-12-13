@@ -42,7 +42,8 @@ export type RefusalKind =
   | "too-old"
   | "unknown-version"
   | "unknown-format"
-  | "unreadable";
+  | "unreadable"
+  | "refused";
 
 /** Why nothing was run, or nothing can be shown: said to the person in one line. */
 export class WbRefusal extends Error {

@@ -73,7 +73,7 @@ const badgeOf = (plan: Line) => rowsOf(panelOf(together([plan])))[0].badge;
 test("the badge is the stage letter, then the letter of why the person must move", () => {
   assert.equal(badgeOf(planOf("waiting_on_a_person")), "BQ");
   assert.equal(badgeOf(planOf("plan_to_accept")), "PP");
-  assert.equal(badgeOf(planOf("needs_a_person")), "BN");
+  assert.equal(badgeOf(planOf("needs_person_no_question")), "BN");
   assert.equal(badgeOf(planOf("waits")), "AW");
   assert.equal(badgeOf(planOf("in_the_flow")), "T");
   assert.equal(badgeOf(planOf("running")), "B");
@@ -183,11 +183,9 @@ test("the notification is for the turn from none needing the person to some, and
 
 // Notes: No job yet, only where there is no plan at all.
 
-test("No job yet is said only where there is no plan and no job not planned", () => {
+test("No job yet is said where there is no plan", () => {
+  // The half on a job not planned went with job_not_planned.json, which wb's example files no longer hold (fa1k3n/watchbill#655).
   assert.match(panelOf(example("nothing_to_do")).calm![0], /No job yet/);
-  const notPlanned = panelOf(example("job_not_planned"));
-  assert.doesNotMatch(notPlanned.calm![0], /No job yet/);
-  assert.match(notPlanned.calm![1], /not planned/);
 });
 
 test("where plans are there but none is shown (all done), it is quiet, not No job yet", () => {
@@ -203,7 +201,7 @@ test("nothing is said as calm where someone needs the person", () => {
 // Notes: a null round.
 
 test("needs_person with a null round says no round", () => {
-  const plan = patched("needs_a_person", { needs_person: { role: "coder", round: null } });
+  const plan = patched("needs_person_no_question", { needs_person: { role: "coder", round: null } });
   const row = rowsOf(panelOf(together([plan])))[0];
   assert.equal(row.chip.text, "Needs you: coder");
 });
