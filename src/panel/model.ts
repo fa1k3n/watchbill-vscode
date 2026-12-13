@@ -190,8 +190,19 @@ function meaningOf(plan: Plan): string {
   if (plan.not_read !== null && plan.not_read !== undefined) {
     return "not read";
   }
-  const why = WHY_SAYS[plan.person_move ?? ""] ?? (plan.move === "agent" ? "the agents' move" : null);
+  const why = WHY_SAYS[plan.person_move ?? ""] ?? (plan.move === "agent" ? agentSays(plan) : null);
   return [plan.stage, why].filter((x) => x).join(", ");
+}
+
+/**
+ * What holds of a plan no person must move, in place of the words of move, which go (the owner, fa1k3n/watchbill#787,
+ * #108): a session runs, a role is next and ready to start, or no role is next.
+ */
+function agentSays(plan: Plan): string {
+  if ((plan.running ?? []).length > 0) {
+    return "running";
+  }
+  return plan.waits_for?.role ? "ready to start" : "no next role";
 }
 
 /** Each role with its last round, in the order the roles first came. */
@@ -300,7 +311,8 @@ function rowOf(plan: Plan, now: number): Row {
   }
   if (plan.move === "agent") {
     if (!plan.waits_for) {
-      return row("other", "Agents' move", false, "Agents' move", "other");
+      // No role is next and no session runs: the card says what holds, as the words of move go (#108).
+      return row("other", "No next role", false, "No next role", "other");
     }
     const role = plan.waits_for.role;
     return row("not_started", `Next: ${role}`, false, `Next: ${role}, not started`, "next", { action: { kind: "start", role } });
