@@ -2,19 +2,31 @@
 
 [![CI](https://github.com/Fa1k3n/watchbill-vscode/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Fa1k3n/watchbill-vscode/actions/workflows/ci.yml)
 
-A VS Code extension for `wb` (Watchbill). It shows where each job stands, what waits for you, and why, and it starts roles in VS Code's terminal.
+A VS Code extension for `wb` (Watchbill). It shows where each plan stands, what waits for you, and why, and it starts roles in VS Code's terminal.
 
-It meets `wb` as a process only. It reads what `wb` prints in its JSON forms, and it runs each `wb` command as VS Code's Git extension runs `git`: every command line it runs is in the Watchbill Output channel, and a session opens in its job's terminal, a tab in the editor area that every stage of the job shares, where you watch it. It decides nothing itself: `wb` checks every rule, and the extension shows what `wb` says.
+It meets `wb` as a process only. It reads what `wb` prints in its JSON forms, and it runs each `wb` command as VS Code's Git extension runs `git`: every command line it runs is in the Watchbill Output channel, and a session opens in its plan's terminal, a tab in the editor area that every stage of the plan shares, where you watch it. It decides nothing itself: `wb` checks every rule, and the extension shows what `wb` says.
 
-Nothing is built yet. The pictures below are the target, agreed on 2026-11-28 ([docs/target](docs/target/README.md)).
+The unit is the plan. A job is a text a plan carries, and lives only inside a plan (fa1k3n/watchbill#655).
+
+## What is built
+
+- **The panel.** One row to a plan, from `wb status --format json`: its name, what it waits for, its stage and branch, and an icon for its state. A row folds out to its rounds, its jobs and the next step. The rows come as `wb` prints them, and the last reading shows at once.
+- **The actions.** Start a role, in the plan's terminal; Accept, as a process. Each is an icon by the row's gear, and in the gear's menu.
+- **The status bar.** The counts of what needs you, what runs, what is not started and what was not read.
+- **The welcome.** Where `wb` is not set up, a welcome with Initialise wb, as Source Control's Initialize Repository.
+- **The view's menu.** `wb status` in a terminal, and Show wb Version.
 
 ## The target
 
-**The main view.** The jobs, grouped by whose move it is, with what blocks first. A job's stages, each opening to its rounds and stamps.
+The pictures below are the target ([docs/target](docs/target/README.md)). Each element has a row there, with the `wb` issue it comes from and the version of `wb` that brings it.
+
+The groups of the panel are to be Waiting for you, Ready to start, Running and Not read (#108, fa1k3n/watchbill#787).
+
+**The main view.** The plans, what blocks first, a plan's stages, each opening to its rounds and stamps. Its history needs `wb log --format json`, planned for `wb` 0.15.0.
 
 ![The main view](docs/target/main.png)
 
-**Answering a question.** The question, its context, the choices with the suggestion picked, and the command it will run.
+**Answering a question.** The question, its context, the choices with the suggestion picked, and the command it will run. Planned for `wb` 0.16.0 (`wb answer --show --format json`).
 
 ![Answering a question](docs/target/answer.png)
 
@@ -22,27 +34,37 @@ Nothing is built yet. The pictures below are the target, agreed on 2026-11-28 ([
 
 ![Starting the next role](docs/target/start.png)
 
-**Trust.** Every commit on the job's ref, who signed it, and whether it counts.
+**Trust.** Every commit on the plan's ref, who signed it, and whether it counts. Planned for `wb` 0.15.0.
 
 ![Trust](docs/target/trust.png)
 
-**What's blocking progress.** Every job that cannot move, by what it waits for.
+**What's blocking progress.** Every plan that cannot move, by what it waits for.
 
 ![What's blocking progress](docs/target/blocking.png)
 
-**Resources.** Who holds each shared resource, who waits, and how long.
-
-![Resources](docs/target/resources.png)
-
-**Nothing needs you.** What is moving, and when something may need you next.
+**Nothing needs you.** What is running, and what came back since this morning, which is planned for `wb` 0.15.0.
 
 ![Nothing needs you](docs/target/calm.png)
 
-**Settings.** The checks, the runners, and trust: the pinned revision and the signers.
+**A selection starts a plan.** Send to wb takes the selection into a plan, `wb plan -b <name> -m …`, with its source.
+
+![Send to wb](docs/target/send.png)
+
+**A plan before acceptance.** Its jobs, its file, and the check. Its ✕ on a row, the rows added by the planner and the conflicts are planned for `wb` 0.17.0.
+
+![A plan before acceptance](docs/target/plan.png)
+
+**What it used.** A plan's turns, tokens and seconds, by session and by model. Planned for `wb` 0.15.0.
+
+![What it used](docs/target/usage.png)
+
+**Settings.** The checks, the runners, and trust: the pinned revision. The checks are planned for `wb` 0.16.0, the runners for 0.17.0.
 
 ![Settings: checks](docs/target/settings-checks.png)
 ![Settings: runners](docs/target/settings-runners.png)
 ![Settings: trust](docs/target/settings-trust.png)
+
+The machine's resources, who holds them and who waits, are Bosun's (fa1k3n/bosun), not the extension's: `wb` schedules nothing.
 
 ## Installing
 
@@ -53,7 +75,7 @@ sha256sum -c SHA256SUMS
 code --install-extension watchbill-vscode-<version>.vsix
 ```
 
-It needs `wb` 0.13.0 or later on the machine where the repository is: on a remote machine, there (#14). Until 0.1.0, the extension shows nothing: it runs no `wb` command.
+It needs `wb` 0.14.0 or later on the machine where the repository is: on a remote machine, there (#14).
 
 ## On a remote machine
 
