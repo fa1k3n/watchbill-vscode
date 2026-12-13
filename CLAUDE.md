@@ -4,6 +4,7 @@ A VS Code extension for `wb` (fa1k3n/watchbill). What it is for is in [README.md
 
 ## What it is
 
+- Every issue is held to the extension's purpose and its test, in [README.md](README.md#its-purpose-beside-wb-and-bosun): one that fails it goes to `wb` or Bosun, or is closed. Only the owner changes the purpose (#118).
 - It meets `wb` as a process only: it reads the JSON forms (`--format json`) and runs `wb` commands. It reads no git ref and no file of `.watchbill/` itself, and no output of `wb` but the JSON forms: the rest is porcelain, whose words may change.
 - It decides nothing. Every rule is `wb`'s. What adds up over time of a plan, for people to look at (its rounds, its answers, what it used), is added up here, from what `wb` prints. The machine's utilisation and waits are Bosun's (fa1k3n/bosun, 2026-12-09), not the extension's.
 - No state is kept, only data. It keeps nothing a person cannot get back by asking `wb` again; a cache is one whose loss changes nothing that is shown after the next read. The owner decided this on 2026-11-28.
