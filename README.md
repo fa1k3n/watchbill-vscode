@@ -11,7 +11,7 @@ The unit is the plan. A job is a text a plan carries, and lives only inside a pl
 ## What is built
 
 - **The panel.** One row to a plan, from `wb status --format json`: its name, what it waits for, its stage and branch, and an icon for its state, under Waiting for you, Planned, Ready to start, Running or Not read (#108). A row folds out to its rounds, its jobs and the next step. The rows come as `wb` prints them, and the last reading shows at once.
-- **The actions.** Start a role, in the plan's terminal; Accept, as a process. Each is an icon by the row's gear, and in the gear's menu.
+- **The actions.** Start a role, in the plan's terminal; Accept, as a process. Each is an icon by the row's gear, and in the gear's menu. The ▶ of a start has a ▾ beside it that lists every role `wb start <plan> -n` gives, greyed with `wb`'s words where it would not start one (#114).
 - **The status bar.** The counts of what needs you, what runs, what is not started and what was not read.
 - **The welcome.** Where `wb` is not set up, a welcome with Initialise wb, as Source Control's Initialize Repository.
 - **The view's menu.** `wb status` in a terminal, and Show wb Version.

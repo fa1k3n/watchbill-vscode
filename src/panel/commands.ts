@@ -96,6 +96,28 @@ export async function actOn(rt: Runtime, where: Where, job: string, action: Acti
   }
 }
 
+/**
+ * A role picked from a card's ▾ (#114): types `wb start <role> <plan>` in the job's terminal, as the card's ▶ does, and
+ * selects the job's row. The plan is the reading's, never the webview's word alone: nothing where the reading shown has
+ * no such row, or the role is no word. Refuses where no command may run, and a role that cannot be typed safely. `wb`
+ * itself refuses a role it would not start.
+ */
+export async function startRole(
+  rt: Runtime,
+  where: Where,
+  panel: Panel | undefined,
+  job: unknown,
+  role: unknown,
+  select: (job: string) => void,
+): Promise<void> {
+  checkWhere(where);
+  const named = jobIn(panel, job);
+  if (named === undefined || typeof role !== "string" || role === "") {
+    return;
+  }
+  await actOn(rt, where, named, { kind: "start", role }, select);
+}
+
 /** The job named, where the reading shown has its row: never the webview's word alone. */
 function jobIn(panel: Panel | undefined, job: unknown): string | undefined {
   if (!panel || typeof job !== "string") {

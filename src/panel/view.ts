@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import { Throttle } from "../wb/throttle";
 import { Terminals } from "../wb/terminals";
 import { Where, WbRefusal } from "../wb/run";
-import { activeJob, actOn, revealJob, Runtime, typeStatus } from "./commands";
+import { activeJob, actOn, revealJob, Runtime, startRole, typeStatus } from "./commands";
 import { makeNonce, panelHtml } from "./html";
 import { FOLDER_KEY, fromKept, KEY, keptFor, Showing } from "./last";
 import { existsSync } from "node:fs";
@@ -11,6 +11,8 @@ import { WelcomeKeys } from "./welcome";
 import { Action, buildPanel, Count, filterRows, hashOf, Panel, shouldNotify, statusCounts, statusItemName, StripItem } from "./model";
 import { Moves, Reader, spinning } from "./reading";
 import { Status } from "../wb/status";
+import { readStarts } from "../wb/start";
+import { roleMenu } from "./roles";
 
 export const VIEW_ID = "watchbill.panel";
 
@@ -113,7 +115,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     view.webview.options = { enableScripts: true };
     const nonce = makeNonce();
     view.webview.html = panelHtml(nonce, view.webview.cspSource);
-    view.webview.onDidReceiveMessage((m: { type?: string; number?: string; job?: unknown; shown?: unknown }) => {
+    view.webview.onDidReceiveMessage((m: { type?: string; number?: string; job?: unknown; shown?: unknown; role?: unknown }) => {
       if (m.type === "ready") {
         this.post();
       } else if (m.type === "act" && typeof m.number === "string") {
@@ -122,6 +124,10 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
         this.copy(m.number, m.job, m.shown);
       } else if (m.type === "select") {
         this.select(m.number);
+      } else if (m.type === "roles") {
+        this.roles(m.number);
+      } else if (m.type === "start") {
+        this.startPicked(m.number, m.role);
       }
     });
     view.onDidChangeVisibility(() => {
@@ -363,6 +369,48 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
       return;
     }
     actOn({ ...runtime, terminals: this.terminals }, this.where(), row.number, row.action, (job) => this.selectRow(job)).catch(
+      (err: unknown) => this.say(err instanceof WbRefusal || err instanceof Error ? err : new Error(String(err))),
+    );
+  }
+
+  /**
+   * A card's ▾ was opened (#114): `wb start <plan> -n --format json` is run once, through the one module that runs `wb`,
+   * with progress on the view, and its roles are posted to the page. Only then, never on a reading. The plan is the
+   * reading's row whose step is a start, never the webview's word alone. A failure is said, and the page is sent no
+   * items, which closes the ▾.
+   */
+  private roles(number: unknown): void {
+    if (this.loaded?.state !== "shown" || typeof number !== "string") {
+      return;
+    }
+    const row = this.loaded.panel.groups.flatMap((g) => g.rows).find((r) => r.number === number);
+    if (row?.action?.kind !== "start") {
+      return;
+    }
+    const next = row.action.role;
+    const plan = row.number;
+    const post = (items: unknown[]) => {
+      if (this.view) {
+        void this.view.webview.postMessage({ type: "roles", number: plan, items });
+      }
+    };
+    const where = this.where();
+    Promise.resolve(vscode.window.withProgress({ location: { viewId: VIEW_ID } }, () => readStarts(plan, where)))
+      // No launcher is named by anything yet (#112): each item says Start.
+      .then((starts) => post(roleMenu(plan, next, starts, null)))
+      .catch((err: unknown) => {
+        post([]);
+        this.say(err);
+      });
+  }
+
+  /** A role picked from a card's ▾ (#114): typed in the job's terminal, as ▶ does, from the reading shown. */
+  private startPicked(number: unknown, role: unknown): void {
+    const runtime = this.runtime;
+    if (!runtime) {
+      return;
+    }
+    startRole({ ...runtime, terminals: this.terminals }, this.where(), this.shownPanel(), number, role, (job) => this.selectRow(job)).catch(
       (err: unknown) => this.say(err instanceof WbRefusal || err instanceof Error ? err : new Error(String(err))),
     );
   }
