@@ -25,16 +25,16 @@ model {
     }
 
     panel = component 'Panel' {
-      description 'The view of the jobs and plans: its model, rows, filter, last read, one read at a time, and the actions of a row, with the roles of its ▾ (#114)'
+      description 'The view of the jobs and plans: its model, rows, filter, last read, one read at a time, and the actions of a row, with the roles of its ▾ (#114), and the ways a job is taken in: New plan… and Add a job… (#122)'
       metadata {
-        paths ['src/panel/commands.ts', 'src/panel/html.ts', 'src/panel/last.ts', 'src/panel/load.ts', 'src/panel/model.ts', 'src/panel/reading.ts', 'src/panel/roles.ts', 'src/panel/view.ts', 'src/panel/welcome.ts']
+        paths ['src/panel/commands.ts', 'src/panel/html.ts', 'src/panel/last.ts', 'src/panel/load.ts', 'src/panel/model.ts', 'src/panel/reading.ts', 'src/panel/roles.ts', 'src/panel/takein.ts', 'src/panel/takeui.ts', 'src/panel/view.ts', 'src/panel/welcome.ts']
       }
     }
 
     runner = component 'wb process' {
-      description 'The one module that runs wb (#19): the handshake on version and format, the JSON forms of status and of the dry run of start (#114), the terminals and the terminal of each job (#85), quoting, the limit on refreshing, and where it runs (the folder, Flatpak, the options of a terminal)'
+      description 'The one module that runs wb (#19): the handshake on version and format, the JSON forms of status and of the dry run of start (#114), the words of an intake, wb plan -b (#122), the terminals and the terminal of each job (#85), quoting, the limit on refreshing, and where it runs (the folder, Flatpak, the options of a terminal)'
       metadata {
-        paths ['src/version.ts', 'src/wb/handshake.ts', 'src/wb/jobterminals.ts', 'src/wb/quote.ts', 'src/wb/run.ts', 'src/wb/start.ts', 'src/wb/status.ts', 'src/wb/terminals.ts', 'src/wb/throttle.ts', 'src/wb/where.ts']
+        paths ['src/version.ts', 'src/wb/handshake.ts', 'src/wb/intake.ts', 'src/wb/jobterminals.ts', 'src/wb/quote.ts', 'src/wb/run.ts', 'src/wb/start.ts', 'src/wb/status.ts', 'src/wb/terminals.ts', 'src/wb/throttle.ts', 'src/wb/where.ts']
       }
     }
 

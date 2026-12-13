@@ -95,10 +95,26 @@
         "title": "Expand All",
         "category": "Watchbill",
         "icon": "$(expand-all)"
+      },
+      {
+        "command": "watchbill.newPlan",
+        "title": "New plan…",
+        "category": "Watchbill",
+        "icon": "$(add)"
+      },
+      {
+        "command": "watchbill.addJob",
+        "title": "Add a job…",
+        "category": "Watchbill"
       }
     ],
     "menus": {
       "view/title": [
+        {
+          "command": "watchbill.newPlan",
+          "when": "view == watchbill.panel",
+          "group": "navigation@1"
+        },
         {
           "command": "watchbill.refresh",
           "when": "view == watchbill.panel",
@@ -155,6 +171,11 @@
           "command": "watchbill.showSession",
           "when": "webviewId == 'watchbill.panel' && webviewSection == 'job'",
           "group": "1_wb@5"
+        },
+        {
+          "command": "watchbill.addJob",
+          "when": "webviewId == 'watchbill.panel' && webviewSection == 'job'",
+          "group": "2_plan@1"
         }
       ],
       "commandPalette": [
@@ -205,6 +226,14 @@
         {
           "command": "watchbill.expandAll",
           "when": "view.watchbill.panel.visible"
+        },
+        {
+          "command": "watchbill.newPlan",
+          "when": "watchbill.hasRepository && !watchbill.notSetUp"
+        },
+        {
+          "command": "watchbill.addJob",
+          "when": "false"
         }
       ]
     },
@@ -251,6 +280,11 @@
           "type": "boolean",
           "default": true,
           "description": "Show one notification when the state turns from nothing needing you to something that does."
+        },
+        "watchbill.tracker": {
+          "type": "string",
+          "default": "github",
+          "description": "The tracker adapter New plan… reads an issue by: wb plan -b <name> --from <tracker> <number>. wb refuses a name it does not know."
         }
       }
     }

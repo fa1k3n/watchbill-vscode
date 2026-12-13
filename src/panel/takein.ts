@@ -1,0 +1,185 @@
+import { basename, extname } from "node:path";
+import { Intake, planArgs, proposeName, readNumbers, sourceOf } from "../wb/intake";
+import { checkWhere, Io, runVisible, Where } from "../wb/run";
+import { Panel } from "./model";
+
+/**
+ * Taking a job in from VS Code (#122): New plan… (the ＋ of the view's title bar) and Add a job… (a plan's card); Plan
+ * with wb and Add to plan… (GitHub's Issues view); Send to wb (a selection in the editor). Each asks the person through
+ * `TakeUi`, then runs `wb plan -b <plan>` as a process, once for each job, through `runVisible`, as every action: its
+ * command line and what `wb` wrote in the Output channel, a failure as an error with "Show Output", and the panel read
+ * again after. The extension decides nothing: whether the plan is there, stale or refused is what `wb` says.
+ */
+
+/** Where a job comes from, as the ＋'s quick pick offers it. */
+export type Way = "issue" | "selection" | "file" | "words";
+
+/** The items of the ＋'s quick pick, in their order. */
+export const WAYS: readonly { way: Way; label: string }[] = [
+  { way: "issue", label: "From an issue…" },
+  { way: "selection", label: "From the selection" },
+  { way: "file", label: "From a file…" },
+  { way: "words", label: "Write it…" },
+];
+
+/** A selection in the editor: its text, its file from the repository's top, its lines counted from 1, and git's commit. */
+export interface Selected {
+  text: string;
+  path: string;
+  first: number;
+  last: number;
+  /** The commit the file's repository stands at, from VS Code's built-in Git extension; none where git holds no file. */
+  commit?: string;
+}
+
+/**
+ * What the flows ask the person, through VS Code's quick picks and input boxes. `undefined` is a question closed: then
+ * nothing runs.
+ */
+export interface TakeUi {
+  pickWay(): Promise<Way | undefined>;
+  /** The issue numbers, as typed. */
+  askNumbers(): Promise<string | undefined>;
+  /** A few lines of one's own. */
+  askWords(): Promise<string | undefined>;
+  /** A file's path. */
+  pickFile(): Promise<string | undefined>;
+  /** The active editor's selection, where there is one. */
+  selection(): Selected | undefined;
+  /** The plan's name, `proposal` offered and editable. */
+  askName(proposal: string): Promise<string | undefined>;
+  /** A level named by the person; `null` for the repository's. */
+  askLevel(): Promise<string | null | undefined>;
+  /** One of the open plans. */
+  pickPlan(plans: readonly string[]): Promise<string | undefined>;
+  /** What should be done with a selection: Implement, Fix, Refactor, or one's own words. */
+  askWhat(): Promise<string | undefined>;
+}
+
+/**
+ * Runs `wb plan -b <plan>` for each intake, in order, and stops at the first that does not end with 0: that failure is
+ * said as any other, and the jobs after it are not taken in, which the Output channel says.
+ */
+async function takeIn(plan: string, intakes: readonly Intake[], level: string | undefined, where: Where, io: Io): Promise<void> {
+  for (let i = 0; i < intakes.length; i++) {
+    if (!(await runVisible(planArgs(plan, intakes[i], level), where, io))) {
+      const rest = intakes.slice(i + 1).map((t) => (t.kind === "issue" ? `#${t.number}` : "a text"));
+      if (rest.length > 0) {
+        io.log(`Stopped at the first that failed: ${rest.join(", ")} not taken into ${plan}.`);
+      }
+      return;
+    }
+  }
+}
+
+/** The jobs of a way, from the person, and the name proposed for them; `undefined` where a question was closed. */
+async function gather(way: Way, ui: TakeUi, adapter: string): Promise<{ intakes: Intake[]; proposal: string } | undefined> {
+  switch (way) {
+    case "issue": {
+      const numbers = readNumbers((await ui.askNumbers()) ?? "");
+      if (!numbers) {
+        return undefined;
+      }
+      return { intakes: numbers.map((number) => ({ kind: "issue", adapter, number })), proposal: proposeName(undefined, numbers[0]) };
+    }
+    case "selection": {
+      const selected = ui.selection();
+      if (!selected) {
+        return undefined;
+      }
+      return { intakes: [selectionIntake([selected.text], selected)], proposal: "" };
+    }
+    case "file": {
+      const path = await ui.pickFile();
+      if (!path) {
+        return undefined;
+      }
+      return { intakes: [{ kind: "file", path }], proposal: proposeName(basename(path, extname(path))) };
+    }
+    case "words": {
+      const words = await ui.askWords();
+      if (words === undefined || words.trim() === "") {
+        return undefined;
+      }
+      return { intakes: [{ kind: "text", messages: [words] }], proposal: "" };
+    }
+  }
+}
+
+/** A selection taken in: the words given, each one `-m`, and its source `<path>:<lines>@<commit>`. */
+function selectionIntake(messages: string[], selected: Selected): Intake {
+  return { kind: "text", messages, source: sourceOf(selected.path, selected.first, selected.last, selected.commit) };
+}
+
+/** The name the person gave, where it is one; a closed or empty box is none. */
+async function nameOf(ui: TakeUi, proposal: string): Promise<string | undefined> {
+  const name = (await ui.askName(proposal))?.trim();
+  return name ? name : undefined;
+}
+
+/**
+ * New plan…, the ＋ of the view's title bar (#122): where the job comes from, then the plan's name and its level, then
+ * one `wb plan -b <name>` for each job. Refuses, and asks nothing, where no `wb` command runs.
+ */
+export async function newPlan(ui: TakeUi, where: Where, io: Io, adapter: string): Promise<void> {
+  checkWhere(where);
+  const way = await ui.pickWay();
+  if (!way) {
+    return;
+  }
+  const taken = await gather(way, ui, adapter);
+  if (!taken) {
+    return;
+  }
+  const name = await nameOf(ui, taken.proposal);
+  if (!name) {
+    return;
+  }
+  const level = await ui.askLevel();
+  if (level === undefined) {
+    return;
+  }
+  await takeIn(name, taken.intakes, level ?? undefined, where, io);
+}
+
+/** The plans of the reading shown, without one `wb` could not read: those a job may be added to. */
+export function openPlans(panel: Panel | undefined): string[] {
+  if (!panel) {
+    return [];
+  }
+  const names = panel.groups.filter((g) => g.key !== "not_read").flatMap((g) => g.rows.map((r) => r.number));
+  return [...new Set(names)];
+}
+
+/** The plan named, where the reading shown has its row: never the webview's word alone. */
+function planIn(panel: Panel | undefined, plan: unknown): string | undefined {
+  if (!panel || typeof plan !== "string") {
+    return undefined;
+  }
+  return panel.groups.some((g) => g.rows.some((r) => r.number === plan)) ? plan : undefined;
+}
+
+/**
+ * Add a job…, on a plan's card (#122): the ＋'s quick pick, for that plan, and no name asked. Nothing where the reading
+ * shown has no row of that plan.
+ */
+export async function addJob(ui: TakeUi, where: Where, io: Io, panel: Panel | undefined, plan: unknown, adapter: string): Promise<void> {
+  checkWhere(where);
+  const named = planIn(panel, plan);
+  if (named === undefined) {
+    return;
+  }
+  const way = await ui.pickWay();
+  if (!way) {
+    return;
+  }
+  const taken = await gather(way, ui, adapter);
+  if (!taken) {
+    return;
+  }
+  const level = await ui.askLevel();
+  if (level === undefined) {
+    return;
+  }
+  await takeIn(named, taken.intakes, level ?? undefined, where, io);
+}
