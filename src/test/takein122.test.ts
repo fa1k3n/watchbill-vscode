@@ -1,0 +1,521 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { buildPanel, Panel } from "../panel/model";
+import {
+  addIssueToPlan,
+  addJob,
+  addSelectionToPlan,
+  newPlan,
+  openPlans,
+  planIssue,
+  sendSelection,
+  Selected,
+  TakeUi,
+  Way,
+  WAYS,
+} from "../panel/takein";
+import { issueNumberOf, issueTitleOf, planArgs, proposeName, readNumbers, sourceOf } from "../wb/intake";
+import { Exec, Io, setCommandLog, WbRefusal } from "../wb/run";
+import { parseStatus } from "../wb/status";
+import { Line, planOf, together } from "./golden";
+
+// #122: a job is taken in from VS Code, not only at the terminal. Every way runs `wb plan -b <plan>` as a process
+// through the one module that runs wb, as every action: one argv, no shell, its command line in the Output channel.
+// wb needs nothing new: `wb plan -b <plan> (-F <file> | -m <text>... | --from <adapter> <number>) [--source <address>]
+// [--level <level>]` takes one job a run (fa1k3n/watchbill#520, #655), so two issues are two runs, and a plan that is
+// there is one more job of it. The extension decides nothing: the name it proposes is a proposal the person edits, the
+// level is the repository's unless the person names one, and wb refuses what it refuses.
+//
+// The seams: src/wb/intake.ts builds the words and reads the other extension's argument, as pure functions; the flows of
+// src/panel/takein.ts ask the person through `TakeUi` (VS Code's quick pick and input box in the extension) and run each
+// argv through `runVisible`.
+
+const PLAN = "brake-controller";
+const trusted = { trusted: true, flatpak: false, folder: "/work/brake" };
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The words of `wb plan -b`, one argv word each
+
+test("#122: an issue is one run of wb plan -b <plan> --from <adapter> <number>", () => {
+  assert.deepEqual(planArgs(PLAN, { kind: "issue", adapter: "github", number: "796" }), [
+    "plan",
+    "-b",
+    PLAN,
+    "--from",
+    "github",
+    "796",
+  ]);
+});
+
+test("#122: words are -m, each a word of its own, with the source where there is one", () => {
+  assert.deepEqual(planArgs(PLAN, { kind: "text", messages: ["Debounce over 3 samples"] }), [
+    "plan",
+    "-b",
+    PLAN,
+    "-m",
+    "Debounce over 3 samples",
+  ]);
+  assert.deepEqual(
+    planArgs(PLAN, { kind: "text", messages: ["Implement", "| BRK-12 | A reading counts |"], source: "requirements/brake.md:42-43@1a2b3c4" }),
+    ["plan", "-b", PLAN, "-m", "Implement", "-m", "| BRK-12 | A reading counts |", "--source", "requirements/brake.md:42-43@1a2b3c4"],
+  );
+});
+
+test("#122: a file is -F <file>", () => {
+  assert.deepEqual(planArgs(PLAN, { kind: "file", path: "/work/brake/notes/debounce.md" }), [
+    "plan",
+    "-b",
+    PLAN,
+    "-F",
+    "/work/brake/notes/debounce.md",
+  ]);
+});
+
+test("#122: the level is the repository's, so no --level, unless the person names one", () => {
+  const issue = { kind: "issue", adapter: "github", number: "796" } as const;
+  assert.ok(!planArgs(PLAN, issue).includes("--level"));
+  assert.ok(!planArgs(PLAN, issue, undefined).includes("--level"));
+  assert.deepEqual(planArgs(PLAN, issue, "internal"), ["plan", "-b", PLAN, "--from", "github", "796", "--level", "internal"]);
+});
+
+test("#122: text from a tracker or a selection is passed as it is, one word, never split or quoted for a shell", () => {
+  const nasty = "Fix '$(rm -rf ~)'; `reboot` && echo \"done\"\nsecond line";
+  const args = planArgs(PLAN, { kind: "text", messages: [nasty], source: "src/a b.c:3@abc" });
+  assert.deepEqual(args, ["plan", "-b", PLAN, "-m", nasty, "--source", "src/a b.c:3@abc"]);
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The source of a selection, the numbers typed, the name proposed
+
+test("#122: the source of a selection is <path>:<lines>@<commit>, lines counted from 1, one line said once", () => {
+  assert.equal(sourceOf("requirements/brake.md", 42, 43, "1a2b3c4"), "requirements/brake.md:42-43@1a2b3c4");
+  assert.equal(sourceOf("src/brake/sensor.c", 120, 120, "1a2b3c4"), "src/brake/sensor.c:120@1a2b3c4");
+});
+
+test("#122: one number or several, as typed, are read in order", () => {
+  assert.deepEqual(readNumbers("796"), ["796"]);
+  assert.deepEqual(readNumbers("796 799"), ["796", "799"]);
+  assert.deepEqual(readNumbers("  #796,  #799 "), ["796", "799"]);
+});
+
+test("#122: what is not a number of the tracker is not read, and nothing is proposed to run", () => {
+  for (const typed of ["", "   ", "79a", "796 x", "-1", "7.5", "$(reboot)"]) {
+    assert.equal(readNumbers(typed), undefined, JSON.stringify(typed));
+  }
+});
+
+test("#122: the name is proposed from the issue's title, as a plan is named", () => {
+  assert.equal(proposeName("Person wait"), "person-wait");
+  assert.equal(proposeName("  Person   wait! "), "person-wait");
+});
+
+test("#122: a proposed name is one wb takes as a plan's: letters, digits, '.', '_' and '-', at most 64, not starting with '.'", () => {
+  const titles = [
+    "Fix: the brake's ABS timeout (#12)",
+    ".hidden start",
+    "Bremsflüssigkeit prüfen",
+    "x".repeat(200),
+    "a — b — c",
+  ];
+  for (const title of titles) {
+    const name = proposeName(title, "796");
+    assert.match(name, /^[A-Za-z0-9_][A-Za-z0-9._-]{0,63}$/, `${title} -> ${name}`);
+    assert.ok(name.length <= 64, name);
+    assert.ok(!["list", "show", "edit", "remove"].includes(name), name);
+  }
+});
+
+test("#122: with no title to propose from, the number gives the name; with neither, nothing is proposed", () => {
+  assert.equal(proposeName(undefined, "796"), "issue-796");
+  assert.equal(proposeName("!!!", "796"), "issue-796");
+  assert.equal(proposeName(undefined), "");
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The argument of GitHub's Issues view, read defensively
+
+test("#122: the issue number is read from the other extension's object: its number", () => {
+  assert.equal(issueNumberOf({ number: 796, title: "Person wait" }), "796");
+  assert.equal(issueTitleOf({ number: 796, title: "Person wait" }), "Person wait");
+});
+
+test("#122: or from the issue inside it", () => {
+  assert.equal(issueNumberOf({ issue: { number: 799, title: "Escalate after red rounds" } }), "799");
+  assert.equal(issueTitleOf({ issue: { number: 799, title: "Escalate after red rounds" } }), "Escalate after red rounds");
+});
+
+test("#122: an argument whose number cannot be read gives none, and never throws", () => {
+  const getterThrows = {
+    get number(): number {
+      throw new Error("disposed");
+    },
+  };
+  for (const arg of [
+    undefined,
+    null,
+    796,
+    "796",
+    {},
+    { number: "79a" },
+    { number: -1 },
+    { number: 1.5 },
+    { number: Number.NaN },
+    { number: "$(reboot)" },
+    { issue: null },
+    { issue: { number: {} } },
+    getterThrows,
+  ]) {
+    assert.equal(issueNumberOf(arg), undefined, String(JSON.stringify(arg)));
+  }
+  assert.equal(issueTitleOf({ number: 796, title: 7 }), undefined);
+  assert.equal(issueTitleOf(undefined), undefined);
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The flows, with a made-up UI and a made-up wb
+
+interface Answers {
+  way?: Way;
+  numbers?: string;
+  words?: string;
+  file?: string;
+  selection?: Selected;
+  name?: string | ((proposed: string) => string | undefined);
+  level?: string | null;
+  plan?: string;
+  what?: string;
+}
+
+/** A UI that answers as given, and records what it was asked. */
+function fakeUi(answers: Answers) {
+  const asked: string[] = [];
+  const proposed: string[] = [];
+  const offered: (readonly string[])[] = [];
+  const ui: TakeUi = {
+    pickWay: async () => {
+      asked.push("way");
+      return answers.way;
+    },
+    askNumbers: async () => {
+      asked.push("numbers");
+      return answers.numbers;
+    },
+    askWords: async () => {
+      asked.push("words");
+      return answers.words;
+    },
+    pickFile: async () => {
+      asked.push("file");
+      return answers.file;
+    },
+    selection: () => {
+      asked.push("selection");
+      return answers.selection;
+    },
+    askName: async (proposal: string) => {
+      asked.push("name");
+      proposed.push(proposal);
+      return typeof answers.name === "function" ? answers.name(proposal) : answers.name;
+    },
+    askLevel: async () => {
+      asked.push("level");
+      return answers.level === undefined ? null : answers.level;
+    },
+    pickPlan: async (plans: readonly string[]) => {
+      asked.push("plan");
+      offered.push(plans);
+      return answers.plan;
+    },
+    askWhat: async () => {
+      asked.push("what");
+      return answers.what;
+    },
+  };
+  return { ui, asked, proposed, offered };
+}
+
+/** A wb that ends with `code`, and the runs it was given. */
+function fakeIo(code = 0) {
+  const runs: { program: string; args: string[]; cwd?: string }[] = [];
+  const log: string[] = [];
+  const failed: string[] = [];
+  let ended = 0;
+  const exec: Exec = async (program, args, cwd) => {
+    runs.push({ program, args, cwd });
+    return { code, stdout: "", stderr: "" };
+  };
+  const io: Io = {
+    log: (line) => log.push(line),
+    fail: (message) => failed.push(message),
+    progress: (task) => task(),
+    exec,
+    ended: () => {
+      ended += 1;
+    },
+  };
+  return { io, runs, log, failed, ended: () => ended };
+}
+
+const argvs = (runs: { args: string[] }[]) => runs.map((r) => r.args);
+
+const SELECTED: Selected = {
+  text: "| BRK-12 | A reading counts only when 3 samples in a row agree,\n|        | within 2 bar, at every sample rate down to 100 Hz.",
+  path: "requirements/brake.md",
+  first: 42,
+  last: 43,
+  commit: "1a2b3c4",
+};
+
+/** The reading shown: brake-controller in the flow, and plan 7 not read. */
+function panelShown(): Panel {
+  const brake: Line = { ...planOf("in_the_flow"), number: PLAN, branch: `issue-${PLAN}` };
+  return buildPanel(parseStatus(together([brake, planOf("not_read")])), 0);
+}
+
+test("#122: the ＋ offers where the job comes from, in this order and these words", () => {
+  assert.deepEqual(
+    WAYS.map((w) => [w.way, w.label]),
+    [
+      ["issue", "From an issue…"],
+      ["selection", "From the selection"],
+      ["file", "From a file…"],
+      ["words", "Write it…"],
+    ],
+  );
+});
+
+test("#122: New plan… from one issue number runs wb plan -b <name> --from <adapter> <n> once, in the repository's folder", async () => {
+  const { ui, asked } = fakeUi({ way: "issue", numbers: "796", name: "person-wait" });
+  const { io, runs, failed, ended } = fakeIo();
+  await newPlan(ui, trusted, io, "github");
+  assert.deepEqual(runs, [{ program: "wb", args: ["plan", "-b", "person-wait", "--from", "github", "796"], cwd: "/work/brake" }]);
+  assert.deepEqual(failed, []);
+  assert.ok(ended() >= 1, "the panel reads wb again after");
+  assert.ok(asked.indexOf("numbers") < asked.indexOf("name"), asked.join(","));
+});
+
+test("#122: New plan… from two numbers runs wb plan -b once for each issue, in the order typed, into the one plan", async () => {
+  const { ui } = fakeUi({ way: "issue", numbers: "796 799", name: "person-wait" });
+  const { io, runs } = fakeIo();
+  await newPlan(ui, trusted, io, "github");
+  assert.deepEqual(argvs(runs), [
+    ["plan", "-b", "person-wait", "--from", "github", "796"],
+    ["plan", "-b", "person-wait", "--from", "github", "799"],
+  ]);
+});
+
+test("#122: New plan… from numbers that cannot be read runs nothing", async () => {
+  const { ui } = fakeUi({ way: "issue", numbers: "796 x", name: "person-wait" });
+  const { io, runs } = fakeIo();
+  await newPlan(ui, trusted, io, "github");
+  assert.deepEqual(runs, []);
+});
+
+test("#122: New plan… from the selection runs wb plan -b <name> -m <excerpt> --source <path>:<lines>@<commit>", async () => {
+  const { ui } = fakeUi({ way: "selection", selection: SELECTED, name: "debounce" });
+  const { io, runs } = fakeIo();
+  await newPlan(ui, trusted, io, "github");
+  assert.equal(runs.length, 1);
+  const args = runs[0].args;
+  assert.deepEqual(args.slice(0, 3), ["plan", "-b", "debounce"]);
+  assert.ok(!args.includes("--from"));
+  const m = args.indexOf(SELECTED.text);
+  assert.ok(m > 0 && args[m - 1] === "-m", `the excerpt is one -m word: ${JSON.stringify(args)}`);
+  const s = args.indexOf("--source");
+  assert.equal(args[s + 1], "requirements/brake.md:42-43@1a2b3c4");
+});
+
+test("#122: New plan… from words runs wb plan -b <name> -m <words>", async () => {
+  const words = "Debounce the brake sensor over 3 samples.\nSay it in the fault log.";
+  const { ui } = fakeUi({ way: "words", words, name: "debounce" });
+  const { io, runs } = fakeIo();
+  await newPlan(ui, trusted, io, "github");
+  assert.deepEqual(argvs(runs), [["plan", "-b", "debounce", "-m", words]]);
+});
+
+test("#122: New plan… from a file runs wb plan -b <name> -F <file>", async () => {
+  const { ui } = fakeUi({ way: "file", file: "/work/brake/notes/debounce.md", name: "debounce" });
+  const { io, runs } = fakeIo();
+  await newPlan(ui, trusted, io, "github");
+  assert.deepEqual(argvs(runs), [["plan", "-b", "debounce", "-F", "/work/brake/notes/debounce.md"]]);
+});
+
+test("#122: a level the person names is passed as --level; the repository's passes none", async () => {
+  const named = fakeUi({ way: "issue", numbers: "796", name: "person-wait", level: "internal" });
+  const a = fakeIo();
+  await newPlan(named.ui, trusted, a.io, "github");
+  assert.deepEqual(argvs(a.runs), [["plan", "-b", "person-wait", "--from", "github", "796", "--level", "internal"]]);
+  const left = fakeUi({ way: "issue", numbers: "796", name: "person-wait", level: null });
+  const b = fakeIo();
+  await newPlan(left.ui, trusted, b.io, "github");
+  assert.deepEqual(argvs(b.runs), [["plan", "-b", "person-wait", "--from", "github", "796"]]);
+});
+
+test("#122: closing the quick pick, or the name, runs nothing", async () => {
+  for (const answers of [{}, { way: "issue" as const }, { way: "issue" as const, numbers: "796" }, { way: "words" as const }]) {
+    const { ui } = fakeUi(answers);
+    const { io, runs } = fakeIo();
+    await newPlan(ui, trusted, io, "github");
+    assert.deepEqual(runs, [], JSON.stringify(answers));
+  }
+});
+
+test("#122: in a workspace that is not trusted, New plan… asks nothing and runs nothing", async () => {
+  const { ui, asked } = fakeUi({ way: "issue", numbers: "796", name: "person-wait" });
+  const { io, runs } = fakeIo();
+  await assert.rejects(newPlan(ui, { trusted: false, flatpak: false }, io, "github"), (err: WbRefusal) => err.kind === "untrusted");
+  assert.deepEqual(asked, []);
+  assert.deepEqual(runs, []);
+});
+
+test("#122: a refusal of wb is said as any failure: an error with Show Output, and the panel reads again", async () => {
+  const { ui } = fakeUi({ way: "issue", numbers: "796", name: "person-wait" });
+  const { io, failed, ended } = fakeIo(1);
+  await newPlan(ui, trusted, io, "github");
+  assert.equal(failed.length, 1);
+  assert.ok(failed[0].includes("wb plan -b person-wait"), failed[0]);
+  assert.ok(ended() >= 1);
+});
+
+test("#122: Add a job… on a plan's card opens the same quick pick and adds to that plan, asking no name", async () => {
+  const { ui, asked } = fakeUi({ way: "issue", numbers: "801" });
+  const { io, runs } = fakeIo();
+  await addJob(ui, trusted, io, panelShown(), PLAN, "github");
+  assert.deepEqual(argvs(runs), [["plan", "-b", PLAN, "--from", "github", "801"]]);
+  assert.ok(asked.includes("way"));
+  assert.ok(!asked.includes("name"), asked.join(","));
+});
+
+test("#122: Add a job… by words adds -m to that plan", async () => {
+  const { ui } = fakeUi({ way: "words", words: "Also flag a stuck sensor." });
+  const { io, runs } = fakeIo();
+  await addJob(ui, trusted, io, panelShown(), PLAN, "github");
+  assert.deepEqual(argvs(runs), [["plan", "-b", PLAN, "-m", "Also flag a stuck sensor."]]);
+});
+
+test("#122: Add a job… on a plan the reading shown has no row of runs nothing, and asks nothing", async () => {
+  for (const job of ["no-such-plan", undefined, 7, { job: PLAN }]) {
+    const { ui, asked } = fakeUi({ way: "issue", numbers: "801" });
+    const { io, runs } = fakeIo();
+    await addJob(ui, trusted, io, panelShown(), job, "github");
+    assert.deepEqual(runs, [], String(job));
+    assert.deepEqual(asked, [], String(job));
+  }
+});
+
+test("#122: the open plans offered are the reading's, without a plan wb could not read", () => {
+  assert.deepEqual(openPlans(panelShown()), [PLAN]);
+  assert.deepEqual(openPlans(undefined), []);
+});
+
+// GitHub's Issues view
+
+test("#122: Plan with wb on an issue row proposes the name from its title and runs wb plan -b <name> --from github <n>", async () => {
+  const { ui, proposed } = fakeUi({ name: (p) => p });
+  const { io, runs } = fakeIo();
+  await planIssue({ number: 796, title: "Person wait" }, ui, trusted, io);
+  assert.deepEqual(proposed, ["person-wait"]);
+  assert.deepEqual(argvs(runs), [["plan", "-b", "person-wait", "--from", "github", "796"]]);
+});
+
+test("#122: Plan with wb reads the number from the issue inside the row's object", async () => {
+  const { ui } = fakeUi({ name: "escalate" });
+  const { io, runs } = fakeIo();
+  await planIssue({ issue: { number: 799, title: "Escalate after red rounds" } }, ui, trusted, io);
+  assert.deepEqual(argvs(runs), [["plan", "-b", "escalate", "--from", "github", "799"]]);
+});
+
+test("#122: a row whose number cannot be read asks for it instead of failing", async () => {
+  const { ui, asked } = fakeUi({ numbers: "796", name: "person-wait" });
+  const { io, runs, failed } = fakeIo();
+  await planIssue({ something: "else" }, ui, trusted, io);
+  assert.ok(asked.includes("numbers"), asked.join(","));
+  assert.deepEqual(argvs(runs), [["plan", "-b", "person-wait", "--from", "github", "796"]]);
+  assert.deepEqual(failed, []);
+});
+
+test("#122: a row whose number cannot be read, and none given, runs nothing", async () => {
+  const { ui } = fakeUi({ name: "person-wait" });
+  const { io, runs } = fakeIo();
+  await planIssue(undefined, ui, trusted, io);
+  assert.deepEqual(runs, []);
+});
+
+test("#122: Add to plan… on an issue row offers the open plans and adds the issue to the one picked", async () => {
+  const { ui, offered, asked } = fakeUi({ plan: PLAN });
+  const { io, runs } = fakeIo();
+  await addIssueToPlan({ number: 801, title: "Flag a stuck sensor" }, openPlans(panelShown()), ui, trusted, io);
+  assert.deepEqual(offered, [[PLAN]]);
+  assert.ok(!asked.includes("name"));
+  assert.deepEqual(argvs(runs), [["plan", "-b", PLAN, "--from", "github", "801"]]);
+});
+
+test("#122: Add to plan… with no plan picked runs nothing", async () => {
+  const { ui } = fakeUi({});
+  const { io, runs } = fakeIo();
+  await addIssueToPlan({ number: 801 }, [PLAN], ui, trusted, io);
+  assert.deepEqual(runs, []);
+});
+
+test("#122: Add to plan… on a row whose number cannot be read asks for it", async () => {
+  const { ui, asked } = fakeUi({ plan: PLAN, numbers: "801" });
+  const { io, runs } = fakeIo();
+  await addIssueToPlan({}, [PLAN], ui, trusted, io);
+  assert.ok(asked.includes("numbers"));
+  assert.deepEqual(argvs(runs), [["plan", "-b", PLAN, "--from", "github", "801"]]);
+});
+
+// Send to wb, on a selection
+
+test("#122: Send to wb, Start a plan: what should be done, then the excerpt, each one -m, and its source", async () => {
+  const { ui } = fakeUi({ selection: SELECTED, what: "Implement", name: "debounce" });
+  const { io, runs } = fakeIo();
+  await sendSelection(ui, trusted, io);
+  assert.deepEqual(argvs(runs), [
+    ["plan", "-b", "debounce", "-m", "Implement", "-m", SELECTED.text, "--source", "requirements/brake.md:42-43@1a2b3c4"],
+  ]);
+});
+
+test("#122: Send to wb with one's own words passes them as they are, one word", async () => {
+  const own = "Check this against BRK-12's '3 samples' $(and) `nothing` runs";
+  const { ui } = fakeUi({ selection: SELECTED, what: own, name: "debounce" });
+  const { io, runs } = fakeIo();
+  await sendSelection(ui, trusted, io);
+  assert.equal(runs[0].args[4], own);
+  assert.equal(runs[0].program, "wb");
+});
+
+test("#122: Send to wb, Add to a plan…: the selection is one more job of the plan picked", async () => {
+  const { ui, asked } = fakeUi({ selection: SELECTED, what: "Fix", plan: PLAN });
+  const { io, runs } = fakeIo();
+  await addSelectionToPlan([PLAN], ui, trusted, io);
+  assert.ok(!asked.includes("name"));
+  assert.deepEqual(argvs(runs), [["plan", "-b", PLAN, "-m", "Fix", "-m", SELECTED.text, "--source", "requirements/brake.md:42-43@1a2b3c4"]]);
+});
+
+test("#122: Send to wb with no selection, or what should be done left unsaid, runs nothing", async () => {
+  for (const answers of [{ what: "Implement", name: "debounce" }, { selection: SELECTED, name: "debounce" }, { selection: SELECTED, what: "Implement" }]) {
+    const { ui } = fakeUi(answers);
+    const { io, runs } = fakeIo();
+    await sendSelection(ui, trusted, io);
+    assert.deepEqual(runs, [], JSON.stringify(Object.keys(answers)));
+  }
+});
+
+test("#122: an excerpt of several lines runs as one word, and its command line is still written to the Output channel in one line", async () => {
+  const lines: string[] = [];
+  setCommandLog((line) => lines.push(line));
+  try {
+    const { ui } = fakeUi({ selection: SELECTED, what: "Implement", name: "debounce" });
+    const { io, runs, failed } = fakeIo();
+    await sendSelection(ui, trusted, io);
+    assert.deepEqual(failed, []);
+    assert.equal(runs.length, 1);
+    assert.ok(runs[0].args.includes(SELECTED.text));
+  } finally {
+    setCommandLog(undefined);
+  }
+  assert.equal(lines.length, 1);
+  assert.ok(lines[0].startsWith("wb 'plan' '-b' 'debounce'"), lines[0]);
+  assert.ok(!lines[0].includes("\n"), lines[0]);
+});
