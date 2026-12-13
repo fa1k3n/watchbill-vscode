@@ -64,7 +64,7 @@ test("#108: the groups are Waiting for you, Planned, Ready to start, Running and
 });
 
 test("#108: no group is called Your move or Agents' move", () => {
-  const all = ["waiting_on_a_person", "plan_to_accept", "needs_a_person", "waits", "in_the_flow", "running", "named_by_its_job", "not_read"].map(planOf);
+  const all = ["waiting_on_a_person", "plan_to_accept", "needs_person_no_question", "waits", "in_the_flow", "running", "named_by_its_job", "not_read"].map(planOf);
   const titles = panelOf(all).groups.map((g) => g.title);
   assert.ok(!titles.includes("Your move"), titles.join(", "));
   assert.ok(!titles.includes("Agents' move"), titles.join(", "));
@@ -86,8 +86,8 @@ test("#108: a question open is Waiting for you", () => {
 });
 
 test("#108: a session that needs a person is Waiting for you", () => {
-  assert.equal(planOf("needs_a_person").person_move, "needs_person");
-  assert.equal(groupOfPlan(planOf("needs_a_person")), "waiting");
+  assert.equal(planOf("needs_person_no_question").person_move, "needs_person");
+  assert.equal(groupOfPlan(planOf("needs_person_no_question")), "waiting");
 });
 
 test("#108: an answer that waits for a person is Waiting for you", () => {

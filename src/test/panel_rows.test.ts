@@ -21,8 +21,8 @@ test("line 2 says what the job waits for, in plain words", () => {
   assert.equal(rowOf(planOf("waiting_on_a_person")).says, "Needs you");
   assert.equal(rowOf({ ...planOf("waiting_on_a_person"), questions: ["a", "b"] }).says, "Needs you");
   assert.equal(rowOf(planOf("plan_to_accept")).says, "Needs you: accept the plan");
-  assert.equal(rowOf(planOf("needs_a_person")).says, "Needs you: coder, round 1");
-  assert.equal(rowOf({ ...planOf("needs_a_person"), needs_person: { role: "coder", round: null } }).says, "Needs you: coder");
+  assert.equal(rowOf(planOf("needs_person_no_question")).says, "Needs you: coder, round 1");
+  assert.equal(rowOf({ ...planOf("needs_person_no_question"), needs_person: { role: "coder", round: null } }).says, "Needs you: coder");
   assert.equal(rowOf(planOf("running")).says, "Running: reviewer, round 1");
   assert.equal(rowOf(planOf("in_the_flow")).says, "Next: coder, not started");
   assert.equal(rowOf(planOf("waits")).says, "Waits for answer 56.coder.q3");
@@ -47,7 +47,7 @@ test("each state has its icon, in place of the badge of letters", () => {
   const icons: [string, string][] = [
     ["waiting_on_a_person", "question"],
     ["plan_to_accept", "accept"],
-    ["needs_a_person", "person"],
+    ["needs_person_no_question", "person"],
     ["named_by_its_job", "look"],
     ["running", "running"],
     ["in_the_flow", "next"],
@@ -60,7 +60,7 @@ test("each state has its icon, in place of the badge of letters", () => {
 });
 
 test("colour is only for what needs the person (amber) and what is not read (red)", () => {
-  for (const name of ["waiting_on_a_person", "plan_to_accept", "needs_a_person", "named_by_its_job"]) {
+  for (const name of ["waiting_on_a_person", "plan_to_accept", "needs_person_no_question", "named_by_its_job"]) {
     assert.equal(rowOf(planOf(name)).tone, "needs", name);
   }
   assert.equal(rowOf(planOf("not_read")).tone, "unread");
@@ -84,7 +84,9 @@ test("the fold-out: the branch and the commits not pushed", () => {
 
 test("the fold-out: the jobs, each with its name and its hash as wb gives them", () => {
   const plan = planOf("named_by_its_job");
-  assert.deepEqual(rowOf(plan).foldOut.jobs, [{ name: "brakes", hash: plan.jobs[0].hash }]);
+  assert.deepEqual(rowOf(plan).foldOut.jobs, [{ name: plan.jobs[0].name, hash: plan.jobs[0].hash }]);
+  const named = { ...plan, jobs: [{ name: "brakes", hash: plan.jobs[0].hash }] };
+  assert.deepEqual(rowOf(named).foldOut.jobs, [{ name: "brakes", hash: plan.jobs[0].hash }]);
   assert.deepEqual(rowOf(planOf("running")).foldOut.jobs, []);
 });
 
@@ -100,7 +102,7 @@ test("the fold-out: the rounds by role, each role's last round, in the order the
 });
 
 test("the fold-out: the last session, its role, round, model and time, as a list of parts; a model wb does not give is left out (#67)", () => {
-  const plan = planOf("needs_a_person");
+  const plan = planOf("needs_person_no_question");
   assert.deepEqual(rowOf(plan).foldOut.last, ["coder round 1", "01-01 00:00"]);
   const withModel = { ...plan, rounds: [{ ...plan.rounds[0], model: "claude-opus-5-5", time: "2026-11-27T10:37:00Z" }] };
   assert.deepEqual(rowOf(withModel).foldOut.last, ["coder round 1", "claude-opus-5-5", "11-27 10:37"]);
@@ -118,7 +120,7 @@ test("the fold-out: the stage, and what the letters of wb status -s say, as wb's
   const says = (plan: Line) => rowOf(plan).foldOut.meaning;
   assert.equal(says(planOf("waiting_on_a_person")), "built, waits for your answer");
   assert.equal(says(planOf("plan_to_accept")), "planned, waits for your acceptance");
-  assert.equal(says(planOf("needs_a_person")), "built, a session needs a person");
+  assert.equal(says(planOf("needs_person_no_question")), "built, a session needs a person");
   assert.equal(says(planOf("named_by_its_job")), "a person must look at it");
   assert.equal(says(planOf("in_the_flow")), "tested, the agents' move");
   assert.equal(says(planOf("waits")), "accepted, an answer waits for a person");

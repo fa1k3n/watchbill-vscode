@@ -75,7 +75,7 @@ test("plans waiting for a reason the extension does not know sit beside known on
   const known = [
     "waiting_on_a_person",
     "plan_to_accept",
-    "needs_a_person",
+    "needs_person_no_question",
     "waits",
     "in_the_flow",
     "running",

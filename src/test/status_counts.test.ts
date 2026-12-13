@@ -29,7 +29,7 @@ test("with something that needs you: each count there is, in the strip's order, 
 });
 
 test("one that needs you is said in the singular", () => {
-  assert.equal(countsOf(["needs_a_person"])[0].text, "1 needs you");
+  assert.equal(countsOf(["needs_person_no_question"])[0].text, "1 needs you");
 });
 
 test("with nothing that needs you: a check and nothing needs you, plain, and a count of none is not drawn", () => {

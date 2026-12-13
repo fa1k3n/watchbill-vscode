@@ -389,7 +389,7 @@ test("all groups start open and all rows folded, where nothing is kept", () => {
 });
 
 test("a group's header is a button with a chevron, its title and its count of rows", () => {
-  const p = shown(["waiting_on_a_person", "needs_a_person", "running"]);
+  const p = shown(["waiting_on_a_person", "needs_person_no_question", "running"]);
   const [head] = p.$$(".fold");
   assert.equal(head!.tag, "button");
   assert.equal(head!.querySelector(".chev")!.textContent, "⌄");
