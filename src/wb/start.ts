@@ -67,12 +67,22 @@ export function parseStarts(text: string): StartLine[] {
 
 /**
  * Runs `wb start <plan> -n --format json` through the one module that runs `wb`, in the repository's folder, and reads
- * it. Exit status 1, where `wb` would start no role or refuses one, is a result; 2 is a refusal, said in one line.
- * Nothing runs where no command may.
+ * it. Exit status 1, where `wb` would start no role or refuses one, is a result when `wb` gives the roles' lines; with
+ * no line of a role, `wb` refused before it came to the roles (the review of PR #116, f1), and that is a refusal with
+ * `wb`'s first line of standard error, as 2 is. Nothing runs where no command may.
  */
 export async function readStarts(plan: string, where: Where, exec: Exec = execProgram): Promise<StartLine[]> {
   const outcome = await runWb(["start", plan, "-n", "--format", "json"], where, exec);
-  return parseStarts(outcome.stdout);
+  const starts = parseStarts(outcome.stdout);
+  if (outcome.code !== 0 && starts.length === 0) {
+    const said = outcome.stderr.split("\n", 1)[0]?.trim() ?? "";
+    throw new WbRefusal(
+      "refused",
+      said ? `wb refused the dry run of plan ${plan}: ${said}` : `wb refused the dry run of plan ${plan}, and said nothing.`,
+      outcome,
+    );
+  }
+  return starts;
 }
 
 function unreadable(what: string): WbRefusal {

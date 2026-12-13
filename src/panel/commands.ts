@@ -1,4 +1,6 @@
-import { checkWhere, Io, runVisible, Where } from "../wb/run";
+import { checkWhere, Io, runVisible, WbRefusal, Where } from "../wb/run";
+import { readStarts } from "../wb/start";
+import { RoleItem, roleMenu } from "./roles";
 import { JobTerminalLike, JobTerminals } from "../wb/jobterminals";
 import { Terminals } from "../wb/terminals";
 import { Action, Panel, sessionRuns } from "./model";
@@ -97,10 +99,38 @@ export async function actOn(rt: Runtime, where: Where, job: string, action: Acti
 }
 
 /**
+ * A card's ▾ was opened (#114): `wb start <plan> -n --format json` is run once, through the one module that runs `wb`,
+ * with progress on the view, and its items are given, the next role first. A failure of `wb` is said as any other, as
+ * `runVisible` says it: what `wb` wrote in the Output channel and an error notification with "Show Output"; then no
+ * item is given, which closes the ▾ (the review of PR #116, f1).
+ */
+export async function askRoles(plan: string, next: string | null, where: Where, io: Io): Promise<RoleItem[]> {
+  const words = `wb start ${plan} -n --format json`;
+  try {
+    const starts = await io.progress(() => readStarts(plan, where, io.exec));
+    // No launcher is named by anything yet (#112): each item says Start.
+    return roleMenu(plan, next, starts, null);
+  } catch (err) {
+    const said = err instanceof Error ? err.message : String(err);
+    if (err instanceof WbRefusal && err.outcome) {
+      for (const text of [err.outcome.stdout, err.outcome.stderr]) {
+        text.split("\n").filter((l) => l !== "").forEach((l) => io.log(l));
+      }
+    } else {
+      io.log(said);
+    }
+    const status = err instanceof WbRefusal && err.outcome ? ` with exit status ${err.outcome.code}` : "";
+    io.fail(`${words} failed${status}. ${said}`);
+    return [];
+  }
+}
+
+/**
  * A role picked from a card's ▾ (#114): types `wb start <role> <plan>` in the job's terminal, as the card's ▶ does, and
  * selects the job's row. The plan is the reading's, never the webview's word alone: nothing where the reading shown has
- * no such row, or the role is no word. Refuses where no command may run, and a role that cannot be typed safely. `wb`
- * itself refuses a role it would not start.
+ * no such row. The role is held to the last dry run of that plan, `listed`: only a role `wb` listed as one it would
+ * start is typed, and nothing else (the review of PR #116, f5). Refuses where no command may run. `wb` itself refuses
+ * again a role it would not start.
  */
 export async function startRole(
   rt: Runtime,
@@ -108,14 +138,19 @@ export async function startRole(
   panel: Panel | undefined,
   job: unknown,
   role: unknown,
+  listed: readonly RoleItem[] | undefined,
   select: (job: string) => void,
 ): Promise<void> {
   checkWhere(where);
   const named = jobIn(panel, job);
-  if (named === undefined || typeof role !== "string" || role === "") {
+  if (named === undefined || typeof role !== "string") {
     return;
   }
-  await actOn(rt, where, named, { kind: "start", role }, select);
+  const item = listed?.find((i) => i.plan === named && i.role === role);
+  if (!item || item.refused !== null) {
+    return;
+  }
+  await actOn(rt, where, named, { kind: "start", role: item.role }, select);
 }
 
 /** The job named, where the reading shown has its row: never the webview's word alone. */

@@ -7,6 +7,8 @@ import { StartLine } from "../wb/start";
  * role would start, and refuses again when one is started.
  */
 export interface RoleItem {
+  /** The plan whose dry run gave it. */
+  plan: string;
   role: string;
   /** "Start coder"; "Enqueue coder" on a host with a launcher (#112). */
   label: string;
@@ -30,6 +32,7 @@ export function roleMenu(plan: string, next: string | null, starts: StartLine[],
   const items = starts.map((s): RoleItem => {
     const words = [...new Set(s.blocked.map((b) => b.words).filter((w) => typeof w === "string" && w !== ""))];
     return {
+      plan,
       role: s.role,
       label: `${verb} ${s.role}`,
       next: next !== null && s.role === next,

@@ -438,6 +438,6 @@ test("#114: the view reads the page's roles and start messages", () => {
   const view = readFileSync(join(__dirname, "..", "..", "src", "panel", "view.ts"), "utf8");
   assert.match(view, /m\.type === "roles"/);
   assert.match(view, /m\.type === "start"/);
-  assert.match(view, /readStarts\(/);
+  assert.match(view, /askRoles\(/);
   assert.match(view, /startRole\(/);
 });
