@@ -14,7 +14,8 @@ import {
   Way,
   WAYS,
 } from "../panel/takein";
-import { issueNumberOf, issueTitleOf, planArgs, proposeName, readNumbers, sourceOf } from "../wb/intake";
+import { issueNumberOf, issueTitleOf, planArgs, proposeName, readNumbers, sourceCommit, sourceOf } from "../wb/intake";
+import { noticeWord, shownWord } from "../wb/quote";
 import { Exec, Io, setCommandLog, WbRefusal } from "../wb/run";
 import { parseStatus } from "../wb/status";
 import { Line, planOf, together } from "./golden";
@@ -32,6 +33,8 @@ import { Line, planOf, together } from "./golden";
 
 const PLAN = "brake-controller";
 const trusted = { trusted: true, flatpak: false, folder: "/work/brake" };
+/** The `uri` of a row of GitHub's Issues view read for the repository the panel shows: a `vscode.Uri`, its `fsPath`. */
+const HERE = { scheme: "file", fsPath: "/work/brake" };
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The words of `wb plan -b`, one argv word each
@@ -192,13 +195,17 @@ function fakeUi(answers: Answers) {
   const asked: string[] = [];
   const proposed: string[] = [];
   const offered: (readonly string[])[] = [];
+  const ways: Way[][] = [];
+  const why: (string | undefined)[] = [];
   const ui: TakeUi = {
-    pickWay: async () => {
+    pickWay: async (offeredWays) => {
       asked.push("way");
+      ways.push(offeredWays.map((w) => w.way));
       return answers.way;
     },
-    askNumbers: async () => {
+    askNumbers: async (reason?: string) => {
       asked.push("numbers");
+      why.push(reason);
       return answers.numbers;
     },
     askWords: async () => {
@@ -232,7 +239,7 @@ function fakeUi(answers: Answers) {
       return answers.what;
     },
   };
-  return { ui, asked, proposed, offered };
+  return { ui, asked, proposed, offered, ways, why };
 }
 
 /** A wb that ends with `code`, and the runs it was given. */
@@ -414,7 +421,7 @@ test("#122: the open plans offered are the reading's, without a plan wb could no
 test("#122: Plan with wb on an issue row proposes the name from its title and runs wb plan -b <name> --from github <n>", async () => {
   const { ui, proposed } = fakeUi({ name: (p) => p });
   const { io, runs } = fakeIo();
-  await planIssue({ number: 796, title: "Person wait" }, ui, trusted, io);
+  await planIssue({ number: 796, title: "Person wait", uri: HERE }, ui, trusted, io);
   assert.deepEqual(proposed, ["person-wait"]);
   assert.deepEqual(argvs(runs), [["plan", "-b", "person-wait", "--from", "github", "796"]]);
 });
@@ -422,7 +429,7 @@ test("#122: Plan with wb on an issue row proposes the name from its title and ru
 test("#122: Plan with wb reads the number from the issue inside the row's object", async () => {
   const { ui } = fakeUi({ name: "escalate" });
   const { io, runs } = fakeIo();
-  await planIssue({ issue: { number: 799, title: "Escalate after red rounds" } }, ui, trusted, io);
+  await planIssue({ uri: HERE, issue: { number: 799, title: "Escalate after red rounds" } }, ui, trusted, io);
   assert.deepEqual(argvs(runs), [["plan", "-b", "escalate", "--from", "github", "799"]]);
 });
 
@@ -445,7 +452,7 @@ test("#122: a row whose number cannot be read, and none given, runs nothing", as
 test("#122: Add to plan… on an issue row offers the open plans and adds the issue to the one picked", async () => {
   const { ui, offered, asked } = fakeUi({ plan: PLAN });
   const { io, runs } = fakeIo();
-  await addIssueToPlan({ number: 801, title: "Flag a stuck sensor" }, openPlans(panelShown()), ui, trusted, io);
+  await addIssueToPlan({ number: 801, title: "Flag a stuck sensor", uri: HERE }, openPlans(panelShown()), ui, trusted, io);
   assert.deepEqual(offered, [[PLAN]]);
   assert.ok(!asked.includes("name"));
   assert.deepEqual(argvs(runs), [["plan", "-b", PLAN, "--from", "github", "801"]]);
@@ -519,4 +526,117 @@ test("#122: an excerpt of several lines runs as one word, and its command line i
   assert.equal(lines.length, 1);
   assert.ok(lines[0].startsWith("wb 'plan' '-b' 'debounce'"), lines[0]);
   assert.ok(!lines[0].includes("\n"), lines[0]);
+});
+
+// The review of #124
+
+test("#122: a row of GitHub's Issues view of another repository's folder runs nothing without the person's number (f1)", async () => {
+  const { ui, asked, why } = fakeUi({ name: "other" });
+  const { io, runs } = fakeIo();
+  await planIssue({ number: 42, title: "Another repository's issue", uri: { scheme: "file", fsPath: "/work/other" } }, ui, trusted, io);
+  assert.deepEqual(runs, []);
+  assert.ok(asked.includes("numbers"), asked.join(","));
+  assert.match(why[0] ?? "", /another repository/, String(why[0]));
+});
+
+test("#122: a row of another repository's folder takes the number the person gives, and proposes no name from the other title (f1)", async () => {
+  const { ui, proposed } = fakeUi({ numbers: "796", name: (p) => p });
+  const { io, runs } = fakeIo();
+  await planIssue({ number: 42, title: "Another repository's issue", uri: { scheme: "file", fsPath: "/work/other" } }, ui, trusted, io);
+  assert.deepEqual(proposed, ["issue-796"]);
+  assert.deepEqual(argvs(runs), [["plan", "-b", "issue-796", "--from", "github", "796"]]);
+});
+
+test("#122: a row whose repository cannot be read asks for the number, as one whose number cannot be read (f1)", async () => {
+  const getterThrows = {
+    number: 42,
+    get uri(): unknown {
+      throw new Error("disposed");
+    },
+  };
+  for (const arg of [
+    { number: 42, title: "Person wait" },
+    { number: 42, uri: "/work/brake" },
+    { number: 42, uri: { fsPath: 7 } },
+    { number: 42, uri: { scheme: "untitled", fsPath: "/work/brake" } },
+    getterThrows,
+  ]) {
+    const { ui, asked } = fakeUi({ name: "person-wait" });
+    const { io, runs } = fakeIo();
+    await planIssue(arg, ui, trusted, io);
+    assert.deepEqual(runs, [], arg === getterThrows ? "a getter that throws" : JSON.stringify(arg));
+    assert.ok(asked.includes("numbers"), asked.join(","));
+  }
+});
+
+test("#122: a row of the panel's folder is taken without asking, however its path is written (f1)", async () => {
+  for (const fsPath of ["/work/brake", "/work/brake/", "/work/./brake"]) {
+    const { ui, asked } = fakeUi({ name: "person-wait" });
+    const { io, runs } = fakeIo();
+    await planIssue({ number: 796, title: "Person wait", uri: { scheme: "file", fsPath } }, ui, trusted, io);
+    assert.ok(!asked.includes("numbers"), fsPath);
+    assert.deepEqual(argvs(runs), [["plan", "-b", "person-wait", "--from", "github", "796"]], fsPath);
+  }
+});
+
+test("#122: Add to plan… on a row of another repository's folder asks for the number (f1)", async () => {
+  const { ui, asked } = fakeUi({ plan: PLAN });
+  const { io, runs } = fakeIo();
+  await addIssueToPlan({ number: 42, uri: { scheme: "file", fsPath: "/work/other" } }, [PLAN], ui, trusted, io);
+  assert.ok(asked.includes("numbers"), asked.join(","));
+  assert.deepEqual(runs, []);
+});
+
+test("#122: two numbers, the first refused: one run, one failure, and the Output channel names the issue not taken in (f3)", async () => {
+  const { ui } = fakeUi({ way: "issue", numbers: "796 799", name: "person-wait" });
+  const { io, runs, failed, log } = fakeIo(1);
+  await newPlan(ui, trusted, io, "github");
+  assert.deepEqual(argvs(runs), [["plan", "-b", "person-wait", "--from", "github", "796"]]);
+  assert.equal(failed.length, 1);
+  assert.ok(log.some((l) => l.includes("#799") && l.includes("not taken into person-wait")), log.join("\n"));
+});
+
+test("#122: a value that would break its line is written in the shell's $'…', each such character escaped (f4)", () => {
+  assert.equal(shownWord("a\\b'c\td\ne f g\rh\x01i\x7fj"), "$'a\\\\b\\'c\\td\\ne\\u2028f\\u2029g\\rh\\x01i\\x7fj'");
+  assert.equal(shownWord("one line, it's"), "'one line, it'\\''s'");
+});
+
+test("#122: the ＋ leaves From the selection out where nothing is selected (f5)", async () => {
+  const none = fakeUi({});
+  await newPlan(none.ui, trusted, fakeIo().io, "github");
+  assert.deepEqual(none.ways, [["issue", "file", "words"]]);
+  const some = fakeUi({ selection: SELECTED });
+  await newPlan(some.ui, trusted, fakeIo().io, "github");
+  assert.deepEqual(some.ways, [["issue", "selection", "file", "words"]]);
+  const card = fakeUi({});
+  await addJob(card.ui, trusted, fakeIo().io, panelShown(), PLAN, "github");
+  assert.deepEqual(card.ways, [["issue", "file", "words"]]);
+});
+
+test("#122: the source names the commit only where the file's lines are those of the commit (f6)", () => {
+  assert.equal(sourceCommit("1a2b3c4", { dirty: false, changed: false }), "1a2b3c4");
+  assert.equal(sourceCommit("1a2b3c4", { dirty: true, changed: false }), undefined);
+  assert.equal(sourceCommit("1a2b3c4", { dirty: false, changed: true }), undefined);
+  assert.equal(sourceCommit(undefined, { dirty: false, changed: false }), undefined);
+});
+
+test("#122: a long value is shortened in the failure's notification, and runs and is logged whole (f7)", async () => {
+  const lines: string[] = [];
+  setCommandLog((line) => lines.push(line));
+  const long = "x".repeat(500);
+  try {
+    const { ui } = fakeUi({ selection: { ...SELECTED, text: long }, what: "Implement", name: "debounce" });
+    const { io, runs, failed } = fakeIo(1);
+    await sendSelection(ui, trusted, io);
+    assert.ok(runs[0].args.includes(long));
+    assert.equal(failed.length, 1);
+    assert.ok(failed[0].includes("wb plan -b debounce -m Implement -m xxx"), failed[0]);
+    assert.ok(failed[0].length < 200, failed[0]);
+  } finally {
+    setCommandLog(undefined);
+  }
+  assert.ok(lines[0].includes(long));
+  assert.equal(noticeWord("short"), "short");
+  assert.equal(noticeWord("y".repeat(100)), `${"y".repeat(40)}…`);
+  assert.equal(noticeWord("a\nb"), "$'a\\nb'");
 });

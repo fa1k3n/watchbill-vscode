@@ -40,6 +40,15 @@ export function planArgs(plan: string, intake: Intake, level?: string): string[]
 }
 
 /**
+ * The commit a selection's source names: the repository's HEAD, only where the file's lines are those of HEAD. Where the
+ * editor holds changes not saved, or git holds changes of the file not committed, none, and the source is
+ * `<path>:<lines>` alone, so that it never names lines a commit does not hold (#124, f6).
+ */
+export function sourceCommit(head: string | undefined, file: { dirty: boolean; changed: boolean }): string | undefined {
+  return file.dirty || file.changed ? undefined : head;
+}
+
+/**
  * The source of a selection, `<path>:<lines>@<commit>`: its lines counted from 1, one line said once. Without a commit
  * (a file git does not hold), `<path>:<lines>`.
  */
@@ -137,4 +146,19 @@ export function issueTitleOf(arg: unknown): string | undefined {
   }
   const inner = field(field(arg, "issue"), "title");
   return typeof inner === "string" ? inner : undefined;
+}
+
+/**
+ * The folder a row of GitHub's Issues view was read for: its `uri` (that extension's `IssueItem.uri`, the root of the
+ * folder's repository), or that of the issue inside it, where it is a `file` URI with a path. Nothing where it cannot be
+ * read (#124, f1).
+ */
+export function issueFolderOf(arg: unknown): string | undefined {
+  for (const uri of [field(arg, "uri"), field(field(arg, "issue"), "uri")]) {
+    const path = field(uri, "fsPath");
+    if (field(uri, "scheme") === "file" && typeof path === "string" && path !== "") {
+      return path;
+    }
+  }
+  return undefined;
 }

@@ -201,12 +201,12 @@
       "view/item/context": [
         {
           "command": "watchbill.planWithWb",
-          "when": "view == issues:github && viewItem =~ /^(link)?(current|continue)?issue/",
+          "when": "view == issues:github && viewItem =~ /^(link)?(current|continue)?issue/ && watchbill.hasRepository && !watchbill.notSetUp",
           "group": "watchbill@1"
         },
         {
           "command": "watchbill.addToPlan",
-          "when": "view == issues:github && viewItem =~ /^(link)?(current|continue)?issue/",
+          "when": "view == issues:github && viewItem =~ /^(link)?(current|continue)?issue/ && watchbill.hasRepository && !watchbill.notSetUp",
           "group": "watchbill@2"
         }
       ],

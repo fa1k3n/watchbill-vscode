@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { LOWEST, showVersion } from "../version";
-import { logLine, oneLine } from "./quote";
+import { logLine, noticeWord } from "./quote";
 
 /**
  * The one module that runs `wb` (#19). Reading runs `wb` as a program with an argument list, never through a shell.
@@ -214,8 +214,9 @@ export interface Io {
  */
 export async function runVisible(args: string[], where: Where, io: Io): Promise<boolean> {
   checkWhere(where);
-  // One line, as the Output channel's: a value of several lines is shown escaped (#122).
-  const words = `wb ${args.map(oneLine).join(" ")}`;
+  // One line, as the Output channel's: a value of several lines is shown escaped (#122), and a long one cut short; the
+  // Output channel holds the whole line (#124).
+  const words = `wb ${args.map(noticeWord).join(" ")}`;
   const logOutput = (outcome: Outcome) => {
     for (const text of [outcome.stdout, outcome.stderr]) {
       text

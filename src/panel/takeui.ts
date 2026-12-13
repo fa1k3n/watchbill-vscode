@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import { isAbsolute, relative, sep } from "node:path";
-import { readNumbers } from "../wb/intake";
-import { Selected, TakeUi, WAYS } from "./takein";
+import { readNumbers, sourceCommit } from "../wb/intake";
+import { Selected, TakeUi } from "./takein";
 
 /**
  * The questions of taking a job in (#122), as VS Code asks them: quick picks and input boxes, each with the flow's
@@ -11,9 +11,25 @@ import { Selected, TakeUi, WAYS } from "./takein";
 /** What should be done with a selection, as Send to wb offers it; one's own words are typed in the same box. */
 const WHAT = ["Implement", "Fix", "Refactor"];
 
-/** The part of VS Code's built-in Git extension (`vscode.git`, its API 1) read here: a file's repository and its commit. */
+/** A change git holds of a file, as VS Code's built-in Git extension gives it. */
+interface GitChange {
+  uri: vscode.Uri;
+}
+
+/**
+ * The part of VS Code's built-in Git extension (`vscode.git`, its API 1) read here: a file's repository, its commit, and
+ * the files changed since it.
+ */
 interface GitApi {
-  getRepository(uri: vscode.Uri): { rootUri: vscode.Uri; state: { HEAD?: { commit?: string } } } | null;
+  getRepository(uri: vscode.Uri): {
+    rootUri: vscode.Uri;
+    state: {
+      HEAD?: { commit?: string };
+      workingTreeChanges?: GitChange[];
+      indexChanges?: GitChange[];
+      untrackedChanges?: GitChange[];
+    };
+  } | null;
 }
 
 /** The API of VS Code's built-in Git extension, where it is there and enabled; nothing otherwise. */
@@ -44,7 +60,9 @@ function pathFrom(root: string | undefined, file: string): string {
 
 /**
  * The active editor's selection, read when the flow starts: its text, its file from its repository's top, its lines,
- * and the commit VS Code's Git extension says the repository stands at. None where nothing is selected.
+ * and the commit VS Code's Git extension says the repository stands at. The commit only where the file's lines are
+ * those of that commit: none where the editor holds changes not saved or git holds changes of the file not committed,
+ * nor where git has not opened the repository yet (#124). None where nothing is selected.
  */
 export async function readSelection(folder: string | undefined): Promise<Selected | undefined> {
   const editor = vscode.window.activeTextEditor;
@@ -61,12 +79,17 @@ export async function readSelection(folder: string | undefined): Promise<Selecte
   const uri = editor.document.uri;
   const repository = uri.scheme === "file" ? (await gitApi())?.getRepository(uri) : undefined;
   const file = uri.scheme === "file" ? uri.fsPath : uri.toString();
+  const state = repository?.state;
+  const changes = [...(state?.workingTreeChanges ?? []), ...(state?.indexChanges ?? []), ...(state?.untrackedChanges ?? [])];
   return {
     text,
     path: pathFrom(repository?.rootUri.fsPath ?? folder, file),
     first: start.line + 1,
     last,
-    commit: repository?.state.HEAD?.commit,
+    commit: sourceCommit(state?.HEAD?.commit, {
+      dirty: editor.document.isDirty,
+      changed: changes.some((c) => c.uri.fsPath === file),
+    }),
   };
 }
 
@@ -104,17 +127,17 @@ function pickOrType(title: string, placeholder: string, words: string[]): Promis
  */
 export function takeUi(title: string, folder: string | undefined, selected: Selected | undefined): TakeUi {
   return {
-    pickWay: async () =>
+    pickWay: async (ways) =>
       (
         await vscode.window.showQuickPick(
-          WAYS.map((w) => ({ label: w.label, way: w.way })),
+          ways.map((w) => ({ label: w.label, way: w.way })),
           { title, placeHolder: "Where does the job come from?" },
         )
       )?.way,
-    askNumbers: async () =>
+    askNumbers: async (why) =>
       vscode.window.showInputBox({
         title,
-        prompt: "The issue's number, or several, read by the repository's tracker: 796 799",
+        prompt: why ?? "The issue's number, or several, read by the repository's tracker: 796 799",
         placeHolder: "796",
         validateInput: (value) => (value.trim() === "" || readNumbers(value) ? undefined : "Numbers of issues, parted by spaces"),
       }),

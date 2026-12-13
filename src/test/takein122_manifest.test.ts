@@ -55,7 +55,8 @@ test("#122: Plan with wb and Add to plan… are on the issue rows of GitHub's Is
   for (const id of ["watchbill.planWithWb", "watchbill.addToPlan"]) {
     const item = menu("view/item/context").find((m) => m.command === id);
     assert.ok(item, `${id} is in view/item/context`);
-    assert.equal(item.when, ISSUE_ROW, id);
+    // Only where the panel shows a repository that is set up, as Send to wb (#124, f2).
+    assert.equal(item.when, `${ISSUE_ROW} && watchbill.hasRepository && !watchbill.notSetUp`, id);
   }
 });
 

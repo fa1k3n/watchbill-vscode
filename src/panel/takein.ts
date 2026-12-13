@@ -1,5 +1,5 @@
-import { basename, extname } from "node:path";
-import { Intake, issueNumberOf, issueTitleOf, planArgs, proposeName, readNumbers, sourceOf } from "../wb/intake";
+import { basename, extname, resolve } from "node:path";
+import { Intake, issueFolderOf, issueNumberOf, issueTitleOf, planArgs, proposeName, readNumbers, sourceOf } from "../wb/intake";
 import { checkWhere, Io, runVisible, Where } from "../wb/run";
 import { Panel } from "./model";
 
@@ -37,9 +37,10 @@ export interface Selected {
  * nothing runs.
  */
 export interface TakeUi {
-  pickWay(): Promise<Way | undefined>;
-  /** The issue numbers, as typed. */
-  askNumbers(): Promise<string | undefined>;
+  /** One of `ways`, those that can be taken now. */
+  pickWay(ways: readonly { way: Way; label: string }[]): Promise<Way | undefined>;
+  /** The issue numbers, as typed; `why` says why they are asked, where it is not the plain question. */
+  askNumbers(why?: string): Promise<string | undefined>;
   /** A few lines of one's own. */
   askWords(): Promise<string | undefined>;
   /** A file's path. */
@@ -73,6 +74,11 @@ async function takeIn(plan: string, intakes: readonly Intake[], level: string | 
       return;
     }
   }
+}
+
+/** The ways that can be taken now: From the selection only where there is one (#124, f5). */
+function waysNow(ui: TakeUi): readonly { way: Way; label: string }[] {
+  return ui.selection() ? WAYS : WAYS.filter((w) => w.way !== "selection");
 }
 
 /** The jobs of a way, from the person, and the name proposed for them; `undefined` where a question was closed. */
@@ -126,7 +132,7 @@ async function nameOf(ui: TakeUi, proposal: string): Promise<string | undefined>
  */
 export async function newPlan(ui: TakeUi, where: Where, io: Io, adapter: string): Promise<void> {
   checkWhere(where);
-  const way = await ui.pickWay();
+  const way = await ui.pickWay(waysNow(ui));
   if (!way) {
     return;
   }
@@ -172,7 +178,7 @@ export async function addJob(ui: TakeUi, where: Where, io: Io, panel: Panel | un
   if (named === undefined) {
     return;
   }
-  const way = await ui.pickWay();
+  const way = await ui.pickWay(waysNow(ui));
   if (!way) {
     return;
   }
@@ -187,27 +193,52 @@ export async function addJob(ui: TakeUi, where: Where, io: Io, panel: Panel | un
   await takeIn(named, taken.intakes, level ?? undefined, where, io);
 }
 
-/** The issue numbers of a row of GitHub's Issues view; where its object gives none, asked of the person. */
-async function numbersOf(arg: unknown, ui: TakeUi): Promise<string[] | undefined> {
-  const read = issueNumberOf(arg);
+/** Whether two paths name the one folder. */
+function sameFolder(a: string, b: string): boolean {
+  return resolve(a) === resolve(b);
+}
+
+/** What asking for the number says, where the row is of another repository or its repository cannot be read. */
+const NOT_HERE = "This issue may be of another repository than the one wb runs in. The number of an issue of this repository's tracker";
+
+/**
+ * The issue number of a row of GitHub's Issues view, where the row is of the repository `wb` runs in: its number read
+ * from its object, and its folder read as defensively (#124, f1). That extension lists the issues of every folder of the
+ * workspace and of the person's own queries, so a row may be of another repository, whose number is not this tracker's.
+ */
+function rowNumber(arg: unknown, where: Where): string | undefined {
+  const folder = issueFolderOf(arg);
+  if (folder === undefined || where.folder === undefined || !sameFolder(folder, where.folder)) {
+    return undefined;
+  }
+  return issueNumberOf(arg);
+}
+
+/**
+ * The issue numbers of a row of GitHub's Issues view; where its object gives none, or the row is not this repository's,
+ * asked of the person.
+ */
+async function numbersOf(arg: unknown, ui: TakeUi, where: Where): Promise<string[] | undefined> {
+  const read = rowNumber(arg, where);
   if (read !== undefined) {
     return [read];
   }
-  return readNumbers((await ui.askNumbers()) ?? "");
+  return readNumbers((await ui.askNumbers(issueNumberOf(arg) !== undefined ? NOT_HERE : undefined)) ?? "");
 }
 
 /**
  * Plan with wb, on a row of GitHub's Issues view (#122): a new plan of that issue, its name proposed from the row's
- * title, `wb plan -b <name> --from github <n>`. Where the row's number cannot be read, it is asked for. This extension
+ * title, `wb plan -b <name> --from github <n>`. Where the row's number cannot be read, or the row is not of the
+ * repository `wb` runs in, the number is asked for. This extension
  * never talks to GitHub: `wb` reads the issue.
  */
 export async function planIssue(arg: unknown, ui: TakeUi, where: Where, io: Io): Promise<void> {
   checkWhere(where);
-  const numbers = await numbersOf(arg, ui);
+  const numbers = await numbersOf(arg, ui, where);
   if (!numbers) {
     return;
   }
-  const title = issueNumberOf(arg) !== undefined ? issueTitleOf(arg) : undefined;
+  const title = rowNumber(arg, where) !== undefined ? issueTitleOf(arg) : undefined;
   const name = await nameOf(ui, proposeName(title, numbers[0]));
   if (!name) {
     return;
@@ -224,7 +255,7 @@ async function planOf(plans: readonly string[], ui: TakeUi): Promise<string | un
 /** Add to plan…, on a row of GitHub's Issues view (#122): the issue is one more job of the open plan picked. */
 export async function addIssueToPlan(arg: unknown, plans: readonly string[], ui: TakeUi, where: Where, io: Io): Promise<void> {
   checkWhere(where);
-  const numbers = await numbersOf(arg, ui);
+  const numbers = await numbersOf(arg, ui, where);
   if (!numbers) {
     return;
   }

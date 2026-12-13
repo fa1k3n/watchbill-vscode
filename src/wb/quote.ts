@@ -46,6 +46,18 @@ export function oneLine(value: string): string {
   return breaks(value) ? escaped(value) : value;
 }
 
+/** The most characters of a value shown in a notification. */
+const NOTICE = 40;
+
+/**
+ * `value` as a word of a notification: on one line, as `oneLine` gives it, and cut after its first 40 characters with
+ * `…` where it is longer. Only shown: what runs, and the Output channel's line, hold it whole (#124, f7).
+ */
+export function noticeWord(value: string): string {
+  const chars = [...value];
+  return oneLine(chars.length > NOTICE ? `${chars.slice(0, NOTICE).join("")}…` : value);
+}
+
 /** Whether `value` holds a character that would break its line. */
 function breaks(value: string): boolean {
   for (let i = 0; i < value.length; i++) {
