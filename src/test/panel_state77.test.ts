@@ -196,7 +196,7 @@ const WHOLE: Record<string, [string, boolean][]> = {
 const KINDS: { icon: string; codicon: string; plan: Line; start: string }[] = [
   { icon: "question", codicon: "comment", plan: planOf("waiting_on_a_person"), start: "M1 4.5C1 3.11929" },
   { icon: "accept", codicon: "pass", plan: planOf("plan_to_accept"), start: "M10.6484 5.64648C10.8434 5.45148" },
-  { icon: "person", codicon: "person", plan: planOf("needs_a_person"), start: "M9.342 4.53549C9.597" },
+  { icon: "person", codicon: "person", plan: planOf("needs_person_no_question"), start: "M9.342 4.53549C9.597" },
   { icon: "look", codicon: "eye", plan: planOf("named_by_its_job"), start: "M2.98444 8.62471L2.98346" },
   { icon: "running", codicon: "sync", plan: planOf("running"), start: "M14 3.5V6.5C14 6.78" },
   { icon: "next", codicon: "circle-outline", plan: planOf("in_the_flow"), start: "M8 12C10.2091 12" },

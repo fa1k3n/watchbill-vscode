@@ -5,7 +5,7 @@ import { parseStatus } from "../wb/status";
 import { Line, planOf, together } from "./golden";
 
 // #91: a plan whose move is the person's and whose waits_for.reason is a word the extension does not know is a row of
-// "Your move", counted in Needs you, that says the word as wb wrote it, with the icon of a person and no action. The
+// Waiting for you (#108; "Your move" before it), counted in Needs you, that says the word as wb wrote it, with the icon of a person and no action. The
 // plans are built from wb's example files with a made-up word in waits_for.reason, as no example holds one yet; the
 // words of each new reason come with the issue of that reason.
 
@@ -29,24 +29,24 @@ const waitsFor = (reason: string, number = "92"): Line => ({
   waits_for: { role: "person", reason, name: null },
 });
 
-test("a plan to look at that waits for a reason the extension does not know is a row of your move that needs you, by that word", () => {
+test("a plan to look at that waits for a reason the extension does not know is a row of Waiting for you that needs you, by that word", () => {
   const panel = panelOf([lookFor(WORD)]);
   const rows = rowsOf(panel);
   assert.equal(rows.length, 1);
   const row = rows[0];
-  assert.equal(groupOfRow(panel, "91"), "your_move");
+  assert.equal(groupOfRow(panel, "91"), "waiting");
   assert.equal(row.category, "needs_you");
   assert.equal(row.says, `Needs you: ${WORD}`);
   assert.equal(row.icon, "person");
   assert.equal(row.action, null);
 });
 
-test("a plan that waits, for a reason the extension does not know, is a row of your move that needs you, by that word", () => {
+test("a plan that waits, for a reason the extension does not know, is a row of Waiting for you that needs you, by that word", () => {
   const panel = panelOf([waitsFor(WORD)]);
   const rows = rowsOf(panel);
   assert.equal(rows.length, 1);
   const row = rows[0];
-  assert.equal(groupOfRow(panel, "92"), "your_move");
+  assert.equal(groupOfRow(panel, "92"), "waiting");
   assert.equal(row.category, "needs_you");
   assert.equal(row.says, `Needs you: ${WORD}`);
   assert.equal(row.icon, "person");
@@ -75,7 +75,7 @@ test("plans waiting for a reason the extension does not know sit beside known on
   const known = [
     "waiting_on_a_person",
     "plan_to_accept",
-    "needs_a_person",
+    "needs_person_no_question",
     "waits",
     "in_the_flow",
     "running",
@@ -101,7 +101,7 @@ test("plans waiting for a reason the extension does not know sit beside known on
 });
 
 // A guard: it passes before the change, and keeps an agent's move with a reason not known from throwing or hiding.
-test("an agent's move that waits for a reason the extension does not know does not throw and is shown under the agents' move", () => {
+test("an agent's move that waits for a reason the extension does not know does not throw and is shown under Ready to start (#108)", () => {
   const plan: Line = { ...planOf("in_the_flow"), waits_for: { role: "coder", reason: WORD, name: null } };
   let panel: Panel | undefined;
   assert.doesNotThrow(() => {
@@ -110,7 +110,7 @@ test("an agent's move that waits for a reason the extension does not know does n
   });
   const rows = rowsOf(panel!);
   assert.equal(rows.length, 1);
-  assert.equal(groupOfRow(panel!, plan.number), "agents_move");
+  assert.equal(groupOfRow(panel!, plan.number), "ready");
 });
 
 // A guard: it passes before the change, and keeps a whole status with a reason not known from throwing.

@@ -154,11 +154,13 @@ for (const k of KINDS) {
     assert.ok(all(button).find((n) => n.tag === "svg"), "the icon is drawn");
   });
 
-  test(`the ${k.icon} button is just left of the gear, and a click does what the pill did`, () => {
+  test(`the ${k.icon} button is just left of the gear, or of its ▾ before the gear (#114), and a click does what the pill did`, () => {
     const p = shown([k.file]);
     const row = rowOfKind(p, k.icon);
     const line3 = all(row).find((n) => has(n, "line3"))!;
-    assert.deepEqual(line3.children.map((c) => c.className.split(" ")[0]).slice(-2), [k.icon, "gear"]);
+    // #114: a start is a split button, its ▾ right after the ▶ and before the gear.
+    const tail = k.kind === "start" ? [k.icon, "roles", "gear"] : [k.icon, "gear"];
+    assert.deepEqual(line3.children.map((c) => c.className.split(" ")[0]).slice(-tail.length), tail);
     const button = line3.children.find((c) => has(c, k.icon))!;
     let stopped = false;
     (button.onclick as (e: unknown) => void)({ stopPropagation: () => { stopped = true; } });

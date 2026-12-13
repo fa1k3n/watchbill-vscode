@@ -71,6 +71,21 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .line3 .where span { overflow: hidden; text-overflow: ellipsis; }
   .gear { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
   .reply, .play, .check { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
+  /* The ▶ and its ▾ are one split button, as VS Code's own (Source Control's Commit, Run and Debug's start) (#114). */
+  .roles { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 20px; margin-left: -6px; padding: 0; border: 0; border-radius: 0 3px 3px 0; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
+  /* The line between the two parts, as VS Code's split buttons draw it (the review of PR #116, f6). */
+  .roles::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 1px; background: var(--vscode-button-separator, var(--vscode-widget-border, currentColor)); opacity: .6; }
+  .roles svg { width: 12px; height: 12px; }
+  .row.selected .roles { color: inherit; }
+  .roles:hover, .roles[aria-expanded="true"] { background: var(--vscode-toolbar-hoverBackground); }
+  .roles:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
+  .rolemenu { position: fixed; z-index: 4; min-width: 180px; max-width: calc(100vw - 16px); padding: 4px 0; background: var(--vscode-menu-background); color: var(--vscode-menu-foreground); border: 1px solid var(--vscode-menu-border, var(--vscode-widget-border, transparent)); border-radius: 3px; box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent); }
+  .rolemenu button { display: flex; width: 100%; gap: 12px; padding: 3px 10px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .rolemenu button:hover:not(.refused), .rolemenu button:focus-visible { background: var(--vscode-menu-selectionBackground); color: var(--vscode-menu-selectionForeground); outline: none; }
+  /* Greyed as VS Code greys a menu's item it cannot do, yet reached by the keys and read (the review of PR #116, f2). */
+  .rolemenu button.refused { opacity: .5; cursor: default; }
+  .rolemenu button.next { font-weight: 600; }
+  .rolemenu .mark { margin-left: auto; font-weight: 400; opacity: .7; }
   .chevron { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 18px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
   .row.selected .gear, .row.selected .reply, .row.selected .play, .row.selected .check, .row.selected .chevron { color: inherit; }
   .gear:hover, .reply:hover, .play:hover, .check:hover, .chevron:hover { background: var(--vscode-toolbar-hoverBackground); }
@@ -174,8 +189,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
   // Whatever comes first has the panel's room above it, under VS Code's progress bar, and none of its own (#71).
   const top = el("div", "top");
   const input = el("input");
-  input.placeholder = "Filter jobs by name, branch or what they wait for";
-  input.setAttribute("aria-label", "Filter jobs by name, branch or what they wait for");
+  input.placeholder = "Filter plans by name, branch or what they wait for";
+  input.setAttribute("aria-label", "Filter plans by name, branch or what they wait for");
   input.oninput = () => { text = input.value; render(); };
   // An icon drawn as a line, in the colour of its text, as VS Code's codicons are; never read aloud. A codicon of
   // several paths is a list; an entry {d, evenodd} is filled by the even-odd rule, as the codicon is.
@@ -422,6 +437,102 @@ export function panelHtml(nonce: string, cspSource: string): string {
   };
   document.addEventListener("click", (e) => { if (menuOpen && !menu.contains(e.target)) { menuOpen = false; focusKey = null; render(); } });
   document.addEventListener("keydown", (e) => { if (menuOpen && e.key === "Escape" && e.target !== input) closeMenu(); });
+  // The ▾ of a card's ▶ (#114): it asks the extension for the roles when it opens, and only then; the extension runs
+  // wb start <plan> -n --format json and posts the items back. The menu is drawn only once they come, for the ▾ open.
+  let rolesFor = null, roleItems = null;
+  const roleMenuEl = el("div", "rolemenu");
+  roleMenuEl.setAttribute("role", "menu");
+  roleMenuEl.hidden = true;
+  function closeRoles(refocus) {
+    const was = rolesFor;
+    rolesFor = null;
+    roleItems = null;
+    render();
+    if (refocus && was !== null) {
+      const back = [...list.querySelectorAll(".roles")].find((b) => b.dataset.number === was);
+      if (back) back.focus();
+    }
+  }
+  // As VS Code's menus: Up and Down move over every item, a greyed one too, round the ends; Home and End go to the
+  // first and the last; Enter or Space picks the focused item where it can be picked; Escape and Tab close the menu.
+  roleMenuEl.onkeydown = (e) => {
+    const items = [...roleMenuEl.querySelectorAll("button")];
+    const at = items.indexOf(document.activeElement);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const next = items[(at + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length];
+      if (next) next.focus();
+    } else if (e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      const next = e.key === "Home" ? items[0] : items[items.length - 1];
+      if (next) next.focus();
+    } else if (e.key === "Enter" || e.key === " ") {
+      // Picked here, not by the button's own click, so that a greyed item does nothing by every key.
+      e.preventDefault();
+      e.stopPropagation();
+      if (at >= 0) pickRole(items[at]);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      closeRoles(true);
+    } else if (e.key === "Tab") {
+      closeRoles(false);
+    }
+  };
+  // Escape closes the ▾'s menu in every state, also while wb is asked and nothing is drawn yet, and gives the focus back
+  // to the ▾ (the review of PR #116, f2). The menu's own keys stop it before it comes here.
+  document.addEventListener("keydown", (e) => { if (rolesFor !== null && e.key === "Escape" && e.target !== input) { e.preventDefault(); closeRoles(true); } });
+  document.addEventListener("click", (e) => { if (rolesFor !== null && !roleMenuEl.contains(e.target)) closeRoles(false); });
+  // A role is picked only where wb would start it: a greyed item does nothing, and the menu stays open, as VS Code's.
+  function pickRole(b) {
+    const item = roleItems && roleItems.find((i) => i.role === b.dataset.role);
+    if (!item || item.refused) return;
+    const number = rolesFor;
+    closeRoles(false);
+    vscode.postMessage({ type: "start", number, role: item.role });
+  }
+  function drawRoles(button) {
+    // A reading while the menu is open draws it again: the item that had the focus has it after (the review of PR #116, f3).
+    const active = document.activeElement;
+    const had = active && roleMenuEl.contains(active) && active.dataset ? active.dataset.role : undefined;
+    roleMenuEl.replaceChildren();
+    if (!button || roleItems === null) { roleMenuEl.hidden = true; return; }
+    roleMenuEl.setAttribute("aria-label", "Roles to start");
+    roleItems.forEach((item, i) => {
+      const b = el("button", [item.next ? "next" : "", item.refused ? "refused" : ""].filter((c) => c).join(" "));
+      b.setAttribute("role", "menuitem");
+      b.dataset.role = item.role;
+      b.tabIndex = -1;
+      b.append(el("span", "", item.label));
+      if (item.next) b.append(el("span", "mark", "next"));
+      if (item.refused) {
+        // Greyed, with wb's words as its hover and its description, read where the item is reached: wb would not
+        // start it now. Not disabled, which would take it out of the keys, as VS Code's menus keep a greyed item.
+        b.setAttribute("aria-disabled", "true");
+        b.title = item.refused;
+        const why = el("span", "", item.refused);
+        why.id = "role-why-" + i;
+        why.hidden = true;
+        b.append(why);
+        b.setAttribute("aria-describedby", why.id);
+      } else {
+        b.title = item.command;
+      }
+      b.onclick = (e) => { e.stopPropagation(); pickRole(b); };
+      roleMenuEl.append(b);
+    });
+    roleMenuEl.hidden = false;
+    if (had !== undefined) {
+      const again = [...roleMenuEl.querySelectorAll("button")].find((b) => b.dataset.role === had);
+      if (again) again.focus();
+    }
+    // Under the ▾, its right edge with the ▾'s, as VS Code opens a split button's menu; above it where it does not fit.
+    const at = button.getBoundingClientRect();
+    const high = roleMenuEl.offsetHeight;
+    const below = at.bottom + 2 + high <= window.innerHeight || at.top - 2 - high < 0;
+    roleMenuEl.style.top = (below ? at.bottom + 2 : at.top - 2 - high) + "px";
+    roleMenuEl.style.right = Math.max(0, (window.innerWidth || at.right) - at.right) + "px";
+  }
   const search = el("div", "search");
   search.append(input, clear, funnel);
   const list = el("div", "list");
@@ -429,7 +540,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   // A tree, as VS Code's Explorer: the group headers are its items of level 1 and the rows of level 2, and a row's item
   // says whether it is folded out. The focus stays on the tree, which names the selected row as its active one (#61).
   list.setAttribute("role", "tree");
-  list.setAttribute("aria-label", "Jobs");
+  list.setAttribute("aria-label", "Plans");
   // The arrow keys move the selection, as in VS Code's own lists; Right or Enter folds the selected row out, Left folds
   // it in, as VS Code's trees (#61).
   list.onkeydown = (e) => {
@@ -472,7 +583,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
     const at = gear.getBoundingClientRect();
     gear.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: at.left, clientY: at.bottom }));
   }
-  root.append(top, search, list, peek);
+  root.append(top, search, list, peek, roleMenuEl);
   // A click on the empty area, not on a row, a group header or a control, clears the selection, as the Explorer does.
   // The selection is never kept in the webview's state, so nothing of it survives a clear.
   function clearSelection() { if (selected === null) return; selected = null; render(); }
@@ -504,6 +615,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
 
   function draw(drawn) {
     hidePeek();
+    let rolesButton = null;
     top.replaceChildren();
     list.replaceChildren();
     if (selected === null) list.removeAttribute("aria-activedescendant"); else list.setAttribute("aria-activedescendant", "row-" + selected);
@@ -514,6 +626,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
     funnel.setAttribute("aria-expanded", String(menuOpen));
     menu.remove();
     menu.replaceChildren();
+    if (!data || data.state === "cannot-read") { rolesFor = null; roleItems = null; drawRoles(null); }
     if (!data) { top.append(el("p", "line", "Reading wb status.")); return; }
     if (data.state === "cannot-read") { top.append(el("p", "line", data.line)); return; }
     // The last reading, shown at once while a new read runs, says its age quietly; it goes when the read ends (#64).
@@ -638,6 +751,27 @@ export function panelHtml(nonce: string, cspSource: string): string {
           b.onclick = (e) => { e.stopPropagation(); vscode.postMessage({ type: "act", number: r.number }); };
           mark(b, r.number, "act");
           line3.append(b);
+          if (kind === "start") {
+            // The ▾ of the split button: every role wb would start now, asked of wb when it opens (#114).
+            const more = el("button", "roles");
+            more.dataset.number = r.number;
+            more.setAttribute("aria-label", "Start another role of " + r.title);
+            more.title = "Start another role";
+            more.setAttribute("aria-haspopup", "menu");
+            more.setAttribute("aria-expanded", String(rolesFor === r.number && roleItems !== null));
+            more.append(codicon(CHEVRON_DOWN));
+            more.onclick = (e) => {
+              e.stopPropagation();
+              if (rolesFor === r.number) { closeRoles(false); return; }
+              rolesFor = r.number;
+              roleItems = null;
+              render();
+              vscode.postMessage({ type: "roles", number: r.number });
+            };
+            mark(more, r.number, "roles");
+            line3.append(more);
+            if (rolesFor === r.number) rolesButton = more;
+          }
         }
         const gear = el("button", "gear");
         gear.setAttribute("aria-label", "Manage " + r.title);
@@ -655,6 +789,9 @@ export function panelHtml(nonce: string, cspSource: string): string {
         drawn(r, row);
       }
     }
+    // The ▾ open is no longer drawn (its row went, or was filtered out or folded): its menu closes.
+    if (rolesFor !== null && !rolesButton) { rolesFor = null; roleItems = null; }
+    drawRoles(rolesButton);
   }
 
   // The groups of the panel, taken from GROUPS of model.ts: Collapse All folds each, even one not shown yet (#54).
@@ -671,6 +808,16 @@ export function panelHtml(nonce: string, cspSource: string): string {
     if (e.data && e.data.type === "filter") {
       kind = kind === e.data.kind ? null : e.data.kind;
       render();
+      return;
+    }
+    // The roles of the ▾ that is open, from wb's dry run (#114); an answer for another plan, or none open, draws nothing.
+    if (e.data && e.data.type === "roles") {
+      if (rolesFor === null || e.data.number !== rolesFor) return;
+      if (!Array.isArray(e.data.items) || e.data.items.length === 0) { closeRoles(true); return; }
+      roleItems = e.data.items;
+      render();
+      const first = roleMenuEl.querySelector("button");
+      if (first) first.focus();
       return;
     }
     // A Start selects its job's row (#85): the focus stays where it is, and it is no reading.

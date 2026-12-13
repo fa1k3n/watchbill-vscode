@@ -221,7 +221,7 @@
       "watchbill": [
         {
           "id": "watchbill.panel",
-          "name": "Jobs",
+          "name": "Plans",
           "when": "watchbill.hasRepository && !watchbill.notSetUp",
           "type": "webview"
         },

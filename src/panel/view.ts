@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import { Throttle } from "../wb/throttle";
 import { Terminals } from "../wb/terminals";
 import { Where, WbRefusal } from "../wb/run";
-import { activeJob, actOn, revealJob, Runtime, typeStatus } from "./commands";
+import { activeJob, actOn, askRoles, revealJob, Runtime, startRole, typeStatus } from "./commands";
 import { makeNonce, panelHtml } from "./html";
 import { FOLDER_KEY, fromKept, KEY, keptFor, Showing } from "./last";
 import { existsSync } from "node:fs";
@@ -11,6 +11,7 @@ import { WelcomeKeys } from "./welcome";
 import { Action, buildPanel, Count, filterRows, hashOf, Panel, shouldNotify, statusCounts, statusItemName, StripItem } from "./model";
 import { Moves, Reader, spinning } from "./reading";
 import { Status } from "../wb/status";
+import { RoleItem } from "./roles";
 
 export const VIEW_ID = "watchbill.panel";
 
@@ -59,7 +60,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   private readonly keys = new WelcomeKeys((key, value) => void vscode.commands.executeCommand("setContext", key, value), existsSync);
 
   /** The view's title: it names the repository shown where more than one is found (#88). */
-  private title = "Jobs";
+  private title = "Plans";
 
   /** Where `wb`'s own words of a refusal go: the Output channel (#87). */
   log?: (line: string) => void;
@@ -113,7 +114,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     view.webview.options = { enableScripts: true };
     const nonce = makeNonce();
     view.webview.html = panelHtml(nonce, view.webview.cspSource);
-    view.webview.onDidReceiveMessage((m: { type?: string; number?: string; job?: unknown; shown?: unknown }) => {
+    view.webview.onDidReceiveMessage((m: { type?: string; number?: string; job?: unknown; shown?: unknown; role?: unknown }) => {
       if (m.type === "ready") {
         this.post();
       } else if (m.type === "act" && typeof m.number === "string") {
@@ -122,6 +123,10 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
         this.copy(m.number, m.job, m.shown);
       } else if (m.type === "select") {
         this.select(m.number);
+      } else if (m.type === "roles") {
+        this.roles(m.number);
+      } else if (m.type === "start") {
+        this.startPicked(m.number, m.role);
       }
     });
     view.onDidChangeVisibility(() => {
@@ -363,6 +368,46 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
       return;
     }
     actOn({ ...runtime, terminals: this.terminals }, this.where(), row.number, row.action, (job) => this.selectRow(job)).catch(
+      (err: unknown) => this.say(err instanceof WbRefusal || err instanceof Error ? err : new Error(String(err))),
+    );
+  }
+
+  /**
+   * A card's ▾ was opened (#114): `askRoles` runs the dry run once, with progress on the view, and its items are posted
+   * to the page. Only then, never on a reading. The plan is the reading's row whose step is a start, never the webview's
+   * word alone. A failure is said as any of `wb`, and the page is sent no items, which closes the ▾. The items are kept
+   * for the plan, so that a pick is held to them (the review of PR #116, f5): a cache, asked of `wb` again at each open.
+   */
+  private roles(number: unknown): void {
+    const runtime = this.runtime;
+    if (this.loaded?.state !== "shown" || typeof number !== "string" || !runtime) {
+      return;
+    }
+    const row = this.loaded.panel.groups.flatMap((g) => g.rows).find((r) => r.number === number);
+    if (row?.action?.kind !== "start") {
+      return;
+    }
+    const plan = row.number;
+    this.listed.delete(plan);
+    void askRoles(plan, row.action.role, this.where(), runtime.io).then((items) => {
+      this.listed.set(plan, items);
+      if (this.view) {
+        void this.view.webview.postMessage({ type: "roles", number: plan, items });
+      }
+    });
+  }
+
+  /** The items of the last dry run of each plan whose ▾ was opened (#114). */
+  private readonly listed = new Map<string, RoleItem[]>();
+
+  /** A role picked from a card's ▾ (#114): typed in the job's terminal, as ▶ does, from the reading shown and the roles listed. */
+  private startPicked(number: unknown, role: unknown): void {
+    const runtime = this.runtime;
+    if (!runtime) {
+      return;
+    }
+    const listed = typeof number === "string" ? this.listed.get(number) : undefined;
+    startRole({ ...runtime, terminals: this.terminals }, this.where(), this.shownPanel(), number, role, listed, (job) => this.selectRow(job)).catch(
       (err: unknown) => this.say(err instanceof WbRefusal || err instanceof Error ? err : new Error(String(err))),
     );
   }
