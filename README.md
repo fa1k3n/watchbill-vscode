@@ -35,6 +35,7 @@ Each of the three has one purpose. An idea that fails the test of the tool it is
 - **The actions.** Start a role, in the plan's terminal; Accept, as a process. Each is an icon by the row's gear, and in the gear's menu. The ▶ of a start has a ▾ beside it that lists every role `wb start <plan> -n` gives, greyed with `wb`'s words where it would not start one (#114).
 - **Taking a job in.** New plan…, the ＋ in the view's title bar, takes a job into a new plan from an issue number (or several), the selection, a file or a few words, and Add a job… on a plan's card adds one to that plan: each runs `wb plan -b` as a process (#122). The setting `watchbill.tracker` names the tracker adapter of an issue, `github` by default.
 - **GitHub's Issues view.** Where GitHub Pull Requests and Issues is installed, an issue's row has Plan with wb and Add to plan…, which run `wb plan -b <plan> --from github <number>` (#122). The extension never talks to GitHub, and needs no other extension.
+- **Send to wb.** On a selection, the editor's context menu has Send to wb: Start a plan or Add to a plan…, with what should be done, the excerpt and its source, `wb plan -b <plan> -m <what> -m <excerpt> --source <path>:<lines>@<commit>` (#122).
 - **The status bar.** The counts of what needs you, what runs, what is not started and what was not read.
 - **The welcome.** Where `wb` is not set up, a welcome with Initialise wb, as Source Control's Initialize Repository.
 - **The view's menu.** `wb status` in a terminal, and Show wb Version.

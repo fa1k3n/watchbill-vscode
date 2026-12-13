@@ -5,7 +5,7 @@ import { versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
 import { WELCOME_ID } from "./panel/load";
 import { initialise } from "./panel/commands";
-import { addIssueToPlan, addJob, newPlan, openPlans, planIssue } from "./panel/takein";
+import { addIssueToPlan, addJob, addSelectionToPlan, newPlan, openPlans, planIssue, sendSelection } from "./panel/takein";
 import { readSelection, takeUi } from "./panel/takeui";
 import { Terminals } from "./wb/terminals";
 import {
@@ -199,6 +199,20 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
     vscode.commands.registerCommand("watchbill.addToPlan", (row?: unknown) =>
       taking(() => addIssueToPlan(row, openPlans(panel.shownPanel()), takeUi("Add to plan", where().folder, undefined), where(), takeIo)),
+    ),
+    // Send to wb, on a selection in the editor (#122).
+    vscode.commands.registerCommand("watchbill.startPlan", () =>
+      taking(async () => sendSelection(takeUi("Send to wb: start a plan", where().folder, await readSelection(where().folder)), where(), takeIo)),
+    ),
+    vscode.commands.registerCommand("watchbill.addSelection", () =>
+      taking(async () =>
+        addSelectionToPlan(
+          openPlans(panel.shownPanel()),
+          takeUi("Send to wb: add to a plan", where().folder, await readSelection(where().folder)),
+          where(),
+          takeIo,
+        ),
+      ),
     ),
     vscode.commands.registerCommand("watchbill.collapseAll", () => panel.fold("collapse")),
     vscode.commands.registerCommand("watchbill.expandAll", () => panel.fold("expand")),

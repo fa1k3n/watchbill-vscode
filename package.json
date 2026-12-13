@@ -116,6 +116,16 @@
         "command": "watchbill.addToPlan",
         "title": "Add to plan…",
         "category": "Watchbill"
+      },
+      {
+        "command": "watchbill.startPlan",
+        "title": "Start a plan",
+        "category": "Watchbill"
+      },
+      {
+        "command": "watchbill.addSelection",
+        "title": "Add to a plan…",
+        "category": "Watchbill"
       }
     ],
     "menus": {
@@ -200,6 +210,25 @@
           "group": "watchbill@2"
         }
       ],
+      "editor/context": [
+        {
+          "submenu": "watchbill.send",
+          "when": "editorHasSelection && watchbill.hasRepository && !watchbill.notSetUp",
+          "group": "watchbill@1"
+        }
+      ],
+      "watchbill.send": [
+        {
+          "command": "watchbill.startPlan",
+          "when": "editorHasSelection",
+          "group": "1_send@1"
+        },
+        {
+          "command": "watchbill.addSelection",
+          "when": "editorHasSelection",
+          "group": "1_send@2"
+        }
+      ],
       "commandPalette": [
         {
           "command": "watchbill.showVersion",
@@ -264,9 +293,23 @@
         {
           "command": "watchbill.addToPlan",
           "when": "false"
+        },
+        {
+          "command": "watchbill.startPlan",
+          "when": "editorHasSelection && watchbill.hasRepository && !watchbill.notSetUp"
+        },
+        {
+          "command": "watchbill.addSelection",
+          "when": "editorHasSelection && watchbill.hasRepository && !watchbill.notSetUp"
         }
       ]
     },
+    "submenus": [
+      {
+        "id": "watchbill.send",
+        "label": "Send to wb"
+      }
+    ],
     "viewsContainers": {
       "activitybar": [
         {

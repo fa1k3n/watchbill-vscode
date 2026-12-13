@@ -234,3 +234,47 @@ export async function addIssueToPlan(arg: unknown, plans: readonly string[], ui:
   }
   await takeIn(plan, numbers.map((number) => ({ kind: "issue", adapter: GITHUB, number })), undefined, where, io);
 }
+
+/** The selection and what should be done with it; none where there is no selection or the question was closed. */
+async function sent(ui: TakeUi): Promise<Intake | undefined> {
+  const selected = ui.selection();
+  if (!selected) {
+    return undefined;
+  }
+  const what = (await ui.askWhat())?.trim();
+  if (!what) {
+    return undefined;
+  }
+  return selectionIntake([what, selected.text], selected);
+}
+
+/**
+ * Send to wb, Start a plan, on a selection (#122): what should be done, then the plan's name; `wb plan -b <name> -m
+ * <what> -m <excerpt> --source <path>:<lines>@<commit>`.
+ */
+export async function sendSelection(ui: TakeUi, where: Where, io: Io): Promise<void> {
+  checkWhere(where);
+  const intake = await sent(ui);
+  if (!intake) {
+    return;
+  }
+  const name = await nameOf(ui, "");
+  if (!name) {
+    return;
+  }
+  await takeIn(name, [intake], undefined, where, io);
+}
+
+/** Send to wb, Add to a plan…, on a selection (#122): the selection is one more job of the open plan picked. */
+export async function addSelectionToPlan(plans: readonly string[], ui: TakeUi, where: Where, io: Io): Promise<void> {
+  checkWhere(where);
+  const intake = await sent(ui);
+  if (!intake) {
+    return;
+  }
+  const plan = await planOf(plans, ui);
+  if (!plan) {
+    return;
+  }
+  await takeIn(plan, [intake], undefined, where, io);
+}
