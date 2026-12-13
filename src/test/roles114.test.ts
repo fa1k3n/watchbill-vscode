@@ -22,47 +22,55 @@ import { Line, planOf, together } from "./golden";
 // its hover (the owner, 2026-12-13: after an acceptance any role may be started). On a host with a launcher each item
 // says Enqueue, never Start (#112). Picking one types `wb start <role> <plan>` in the job's terminal, as ▶ does.
 //
-// The lines of the form `start` are made up for the plan brake-controller, as wb's example files of
-// fa1k3n/watchbill tests/golden/start/ write them (whole_plan.json, blocked.json); test/golden/ holds no file of that
-// form yet, at the commit test/golden/WATCHBILL names.
+// The lines of the form `start` are wb's example files (fa1k3n/watchbill tests/golden/start/, copied to test/golden/start/
+// at the commit test/golden/WATCHBILL names), with the plan's name, scrubbed to <plan>, put back as brake-controller.
+// whole_plan.json is the dry run of a plan just accepted: planner, tester, coder and reviewer would start; the fixer and
+// the officer are refused. The plan after a review is made up from its lines, as no example holds one.
 
 const PLAN = "brake-controller";
 const trusted = { trusted: true, flatpak: false, folder: "/work/brake" };
 
-/** One line of `wb start <plan> -n --format json`: a role wb would start, or one it refuses with these words. */
+/** An example file of the form `start`, as text, with the plan named brake-controller. */
+const golden = (name: string): string =>
+  readFileSync(join(__dirname, "..", "..", "test", "golden", "start", `${name}.json`), "utf8").replaceAll("<plan>", PLAN);
+const goldenLines = (name: string): Line[] =>
+  golden(name)
+    .split("\n")
+    .filter((l) => l.trim() !== "")
+    .map((l) => JSON.parse(l));
+
+const WHOLE = goldenLines("whole_plan");
+const lineOf = (role: string): Line => WHOLE.find((l) => l.role === role)!;
+
+/** One line of `wb start <plan> -n --format json`, from the example's line of that role: a role wb would start, or one it refuses with these words. */
 function startLine(role: string, refused: string[] = []): Line {
+  const base = lineOf(role);
   return {
-    format: 1,
-    kind: "start",
-    plan: PLAN,
-    change: null,
-    role,
-    round: 1,
-    unattended: false,
+    ...base,
     would_start: refused.length === 0,
     blocked: refused.map((words) => ({ check: "prompt", refusal: "limit", flag: null, gate: null, words })),
-    not_checked: [],
-    runner: { name: "claude", model: "claude-sonnet-5-5", reach: ["api.anthropic.com:443"] },
-    resources: [],
     view: refused.length === 0 ? "<view>" : null,
   };
 }
 
 const text = (lines: Line[]): string => lines.map((l) => JSON.stringify(l)).join("\n") + "\n";
 
-const NO_REVIEW =
-  "the fixer follows the reviewer (the rule table: the fixer answers the findings of a review), and there is no reviewer stamp on refs/watchbill/plans/brake-controller. The fixer has nothing to answer";
-const KEPT =
-  "a view of plan brake-controller is kept with work not taken back, and a session started now would not see that work";
+/** wb's words for the fixer before a review, twice in the example (its prompt and its rule), and for the officer. */
+const NO_REVIEW = lineOf("fixer").blocked[0].words as string;
+const OFFICER = lineOf("officer").blocked[0].words as string;
+/** wb's two refusals of blocked.json: the plan's file is not accepted, and a view is kept with work not taken back. */
+const [NOT_ACCEPTED, KEPT] = goldenLines("blocked")[0].blocked.map((b: Line) => b.words as string);
+/** Made up: no example holds the words of a round with no end for the tester. */
 const HELD = "the last stamp of plan brake-controller has no record of its end";
 
-/** After the acceptance: the tester is next; every role but the fixer may start. */
-const afterAcceptance = (): StartLine[] =>
-  parseStarts(text([startLine("planner"), startLine("tester"), startLine("coder"), startLine("reviewer"), startLine("fixer", [NO_REVIEW])]));
+/** After the acceptance, as wb's example: the tester is next; every role but the fixer and the officer may start. */
+const afterAcceptance = (): StartLine[] => parseStarts(golden("whole_plan"));
 
-/** After a review with a must: the fixer is next; wb refuses the coder and the tester. */
+/** After a review with a must: the fixer is next; wb refuses the tester, the coder and the officer. */
 const afterReview = (): StartLine[] =>
-  parseStarts(text([startLine("planner"), startLine("tester", [HELD]), startLine("coder", [KEPT]), startLine("reviewer"), startLine("fixer")]));
+  parseStarts(
+    text([startLine("planner"), startLine("tester", [HELD]), startLine("coder", [KEPT]), startLine("reviewer"), startLine("fixer"), lineOf("officer")]),
+  );
 
 // Reading the dry run, through the one module that runs wb
 
@@ -70,7 +78,7 @@ test("#114: the dry run of every role is one run of wb start <plan> -n --format 
   const calls: { program: string; args: string[]; cwd?: string }[] = [];
   const exec: Exec = async (program, args, cwd) => {
     calls.push({ program, args, cwd });
-    return { code: 1, stdout: text([startLine("planner"), startLine("fixer", [NO_REVIEW])]), stderr: "" };
+    return { code: 1, stdout: golden("whole_plan"), stderr: "" };
   };
   const starts = await readStarts(PLAN, trusted, exec);
   assert.deepEqual(calls, [{ program: "wb", args: ["start", PLAN, "-n", "--format", "json"], cwd: "/work/brake" }]);
@@ -78,7 +86,11 @@ test("#114: the dry run of every role is one run of wb start <plan> -n --format 
     starts.map((s) => [s.role, s.would_start]),
     [
       ["planner", true],
+      ["tester", true],
+      ["coder", true],
+      ["reviewer", true],
       ["fixer", false],
+      ["officer", false],
     ],
   );
 });
@@ -87,7 +99,7 @@ test("#114: the dry run's command line goes to the Output channel, as every comm
   const log: string[] = [];
   setCommandLog((line) => log.push(line));
   try {
-    await readStarts(PLAN, trusted, async () => ({ code: 0, stdout: text([startLine("planner")]), stderr: "" }));
+    await readStarts(PLAN, trusted, async () => ({ code: 0, stdout: golden("would_start"), stderr: "" }));
   } finally {
     setCommandLog(undefined);
   }
@@ -95,9 +107,10 @@ test("#114: the dry run's command line goes to the Output channel, as every comm
 });
 
 test("#114: a dry run that ends with 1, as where wb refuses a role, is read: each role keeps its own answer", async () => {
-  const starts = await readStarts(PLAN, trusted, async () => ({ code: 1, stdout: text([startLine("tester"), startLine("fixer", [NO_REVIEW])]), stderr: "" }));
-  assert.deepEqual(starts.map((s) => s.role), ["tester", "fixer"]);
-  assert.deepEqual(starts[1].blocked.map((b) => b.words), [NO_REVIEW]);
+  const starts = await readStarts(PLAN, trusted, async () => ({ code: 1, stdout: golden("whole_plan"), stderr: "" }));
+  assert.deepEqual(starts.map((s) => s.role), ["planner", "tester", "coder", "reviewer", "fixer", "officer"]);
+  assert.deepEqual(starts[4].blocked.map((b) => b.words), [NO_REVIEW, NO_REVIEW]);
+  assert.deepEqual(starts[5].blocked.map((b) => b.words), [OFFICER]);
 });
 
 test("#114: a dry run that ends with 2 is a refusal, said in one line, and no role is listed", async () => {
@@ -109,7 +122,7 @@ test("#114: a dry run that ends with 2 is a refusal, said in one line, and no ro
 
 test("#114: a line of a format the extension does not know is said, and no role is listed", () => {
   assert.throws(
-    () => parseStarts(text([{ ...startLine("planner"), format: 2 }])),
+    () => parseStarts(text([{ ...lineOf("planner"), format: 2 }])),
     (err: WbRefusal) => err instanceof WbRefusal && err.kind === "unknown-format",
   );
 });
@@ -142,7 +155,7 @@ test("#114: a reading of the panel runs no dry run: only wb --version and wb sta
 
 // The items of the ▾
 
-test("#114: after an acceptance the ▾ lists the tester first and marked, then planner, coder, reviewer and fixer in wb's order", () => {
+test("#114: after an acceptance the ▾ lists the tester first and marked, then every other line wb gives, in wb's order", () => {
   const items = roleMenu(PLAN, "tester", afterAcceptance(), null);
   assert.deepEqual(
     items.map((i) => [i.role, i.next]),
@@ -152,16 +165,20 @@ test("#114: after an acceptance the ▾ lists the tester first and marked, then 
       ["coder", false],
       ["reviewer", false],
       ["fixer", false],
+      ["officer", false],
     ],
   );
 });
 
-test("#114: a role wb refuses is in its place in wb's order, greyed, with wb's words as its reason", () => {
+test("#114: a role wb refuses is in its place in wb's order, greyed, with wb's words as its reason, said once where wb says them twice", () => {
   const items = roleMenu(PLAN, "tester", afterAcceptance(), null);
   const fixer = items.find((i) => i.role === "fixer")!;
   assert.equal(items.indexOf(fixer), 4);
   assert.equal(fixer.refused, NO_REVIEW);
-  for (const i of items.filter((x) => x.role !== "fixer")) {
+  const officer = items.find((i) => i.role === "officer")!;
+  assert.equal(items.indexOf(officer), 5);
+  assert.equal(officer.refused, OFFICER);
+  for (const i of items.filter((x) => x.role !== "fixer" && x.role !== "officer")) {
     assert.equal(i.refused, null, i.role);
   }
 });
@@ -176,15 +193,17 @@ test("#114 done when: after a review with a must, the ▾ lists the fixer first,
       ["tester", false, HELD],
       ["coder", false, KEPT],
       ["reviewer", false, null],
+      ["officer", false, OFFICER],
     ],
   );
 });
 
 test("#114: a role wb refuses for more than one reason has each of wb's words in its reason", () => {
-  const starts = parseStarts(text([startLine("coder", [KEPT, HELD])]));
-  const [coder] = roleMenu(PLAN, null, starts, null);
-  assert.ok(coder.refused?.includes(KEPT), coder.refused ?? "");
-  assert.ok(coder.refused?.includes(HELD), coder.refused ?? "");
+  const starts = parseStarts(golden("blocked"));
+  const [tester] = roleMenu(PLAN, null, starts, null);
+  assert.equal(tester.role, "tester");
+  assert.ok(tester.refused?.includes(NOT_ACCEPTED), tester.refused ?? "");
+  assert.ok(tester.refused?.includes(KEPT), tester.refused ?? "");
 });
 
 test("#114: the next role stays first and marked where wb refuses it, greyed with its reason", () => {
@@ -197,7 +216,7 @@ test("#114: the next role stays first and marked where wb refuses it, greyed wit
 
 test("#114: with no next role, the roles stand in wb's order and none is marked", () => {
   const items = roleMenu(PLAN, null, afterAcceptance(), null);
-  assert.deepEqual(items.map((i) => i.role), ["planner", "tester", "coder", "reviewer", "fixer"]);
+  assert.deepEqual(items.map((i) => i.role), ["planner", "tester", "coder", "reviewer", "fixer", "officer"]);
   assert.ok(items.every((i) => !i.next));
 });
 
@@ -211,6 +230,7 @@ test("#114: each item says Start and its role, and the command it types", () => 
       ["Start coder", `wb start coder ${PLAN}`],
       ["Start reviewer", `wb start reviewer ${PLAN}`],
       ["Start fixer", `wb start fixer ${PLAN}`],
+      ["Start officer", `wb start officer ${PLAN}`],
     ],
   );
 });
@@ -220,7 +240,7 @@ test("#114: on a host with a launcher every item says Enqueue, never Start, and 
   const items = roleMenu(PLAN, "fixer", afterReview(), launcher);
   assert.deepEqual(
     items.map((i) => i.label),
-    ["Enqueue fixer", "Enqueue planner", "Enqueue tester", "Enqueue coder", "Enqueue reviewer"],
+    ["Enqueue fixer", "Enqueue planner", "Enqueue tester", "Enqueue coder", "Enqueue reviewer", "Enqueue officer"],
   );
   for (const i of items) {
     assert.ok(!/\bStart\b/.test(i.label), i.label);
