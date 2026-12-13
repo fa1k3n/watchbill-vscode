@@ -1,12 +1,12 @@
 import * as vscode from "vscode";
 import { checkWhere, Io, reportFailure, setCommandLog, Where } from "./wb/run";
 import { JobTerminals, typeWhenReady } from "./wb/jobterminals";
-import { versionLine } from "./wb/handshake";
+import { handshake, versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
 import { WELCOME_ID } from "./panel/load";
 import { initialise } from "./panel/commands";
-import { addIssueToPlan, addJob, addSelectionToPlan, newPlan, openPlans, planIssue, sendSelection } from "./panel/takein";
-import { readSelection, takeUi } from "./panel/takeui";
+import { addIssueToPlan, addJob, addSelectionToPlan, newPlan, openPlans, planIssue, sendSelection, TrackerSource } from "./panel/takein";
+import { readRemotes, readSelection, takeUi } from "./panel/takeui";
 import { Terminals } from "./wb/terminals";
 import {
   EditorsSeen,
@@ -133,8 +133,13 @@ export function activate(context: vscode.ExtensionContext): void {
   };
   // Taking a job in (#122): each way runs `wb plan -b` as a process, as Accept, with the view's progress bar.
   const takeIo = panel.runtime.io;
-  // The tracker the ＋ reads an issue from: a setting, since the extension reads no file of `.watchbill/` (#122).
-  const tracker = () => vscode.workspace.getConfiguration("watchbill").get<string>("tracker", "github");
+  // The tracker's word of an issue (#122, deviation 6): none with wb 0.15.0 or later, as `wb --version` says; before it,
+  // the workspace setting, since the extension reads no file of `.watchbill/`, asked once where it is empty.
+  const tracker: TrackerSource = {
+    version: () => handshake(where()),
+    setting: () => vscode.workspace.getConfiguration("watchbill").get<string>("tracker"),
+    store: (word) => vscode.workspace.getConfiguration("watchbill").update("tracker", word, vscode.ConfigurationTarget.Workspace),
+  };
   const taking = async (flow: () => Promise<void>) => {
     try {
       await flow();
@@ -183,22 +188,35 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("watchbill.filter", (kind?: unknown) => panel.filter(kind)),
     // The ＋ of the view's title bar, as Source Control's (#122).
     vscode.commands.registerCommand("watchbill.newPlan", () =>
-      taking(async () => newPlan(takeUi("New plan", where().folder, await readSelection(where().folder)), where(), takeIo, tracker())),
+      taking(async () => newPlan(takeUi("New plan", where().folder, await readSelection(where().folder)), where(), takeIo, tracker)),
     ),
     // A plan's card: one more job of that plan (#122).
     vscode.commands.registerCommand("watchbill.addJob", (context?: { job?: unknown }) =>
       taking(async () => {
         const plan = typeof context?.job === "string" ? context.job : "the plan";
         const ui = takeUi(`Add a job to ${plan}`, where().folder, await readSelection(where().folder));
-        await addJob(ui, where(), takeIo, panel.shownPanel(), context?.job, tracker());
+        await addJob(ui, where(), takeIo, panel.shownPanel(), context?.job, tracker);
       }),
     ),
-    // GitHub's Issues view, where that extension is installed (#122): its row's own object is given.
+    // The issue view of a forge's extension, where one of src/wb/forges.ts is installed (#122): its row's own object is
+    // given, and the remotes of the repository wb runs in, from VS Code's Git extension (#124, f8).
     vscode.commands.registerCommand("watchbill.planWithWb", (row?: unknown) =>
-      taking(() => planIssue(row, takeUi("Plan with wb", where().folder, undefined), where(), takeIo)),
+      taking(async () =>
+        planIssue(row, takeUi("Plan with wb", where().folder, undefined), where(), takeIo, tracker, await readRemotes(where().folder)),
+      ),
     ),
     vscode.commands.registerCommand("watchbill.addToPlan", (row?: unknown) =>
-      taking(() => addIssueToPlan(row, openPlans(panel.shownPanel()), takeUi("Add to plan", where().folder, undefined), where(), takeIo)),
+      taking(async () =>
+        addIssueToPlan(
+          row,
+          openPlans(panel.shownPanel()),
+          takeUi("Add to plan", where().folder, undefined),
+          where(),
+          takeIo,
+          tracker,
+          await readRemotes(where().folder),
+        ),
+      ),
     ),
     // Send to wb, on a selection in the editor (#122).
     vscode.commands.registerCommand("watchbill.startPlan", () =>

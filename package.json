@@ -356,8 +356,7 @@
         },
         "watchbill.tracker": {
           "type": "string",
-          "default": "github",
-          "description": "The tracker adapter New plan… reads an issue by: wb plan -b <name> --from <tracker> <number>. wb refuses a name it does not know."
+          "description": "The word of the repository's tracker, as wb's adapter names it, for wb plan -b <name> --from <tracker> <number> before wb 0.15.0. Where it is empty, it is asked once and kept here. From wb 0.15.0, wb takes the repository's own tracker, and this is not read. wb refuses a word it does not know."
         }
       }
     }

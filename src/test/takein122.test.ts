@@ -311,8 +311,9 @@ function fakeIo(code = 0) {
 
 const argvs = (runs: { args: string[] }[]) => runs.map((r) => r.args);
 
+/** An excerpt of prose, not a requirement's row (a row of a Markdown table is one job of its own, deviation 8). */
 const SELECTED: Selected = {
-  text: "| BRK-12 | A reading counts only when 3 samples in a row agree,\n|        | within 2 bar, at every sample rate down to 100 Hz.",
+  text: "A reading counts only when 3 samples in a row agree,\nwithin 2 bar, at every sample rate down to 100 Hz.",
   path: "requirements/brake.md",
   first: 42,
   last: 43,

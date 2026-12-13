@@ -16,9 +16,15 @@ interface GitChange {
   uri: vscode.Uri;
 }
 
+/** A remote of a repository, as VS Code's built-in Git extension gives it. */
+interface GitRemote {
+  fetchUrl?: string;
+  pushUrl?: string;
+}
+
 /**
- * The part of VS Code's built-in Git extension (`vscode.git`, its API 1) read here: a file's repository, its commit, and
- * the files changed since it.
+ * The part of VS Code's built-in Git extension (`vscode.git`, its API 1) read here: a file's repository, its commit, the
+ * files changed since it, and its remotes.
  */
 interface GitApi {
   getRepository(uri: vscode.Uri): {
@@ -28,6 +34,7 @@ interface GitApi {
       workingTreeChanges?: GitChange[];
       indexChanges?: GitChange[];
       untrackedChanges?: GitChange[];
+      remotes?: GitRemote[];
     };
   } | null;
 }
@@ -43,6 +50,22 @@ async function gitApi(): Promise<GitApi | undefined> {
     return exports.getAPI(1);
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * The addresses of the remotes of the repository in `folder`, fetch and push, as VS Code's built-in Git extension lists
+ * them (#124, f8); none where that extension is not there, or has not opened the repository.
+ */
+export async function readRemotes(folder: string | undefined): Promise<string[]> {
+  if (folder === undefined) {
+    return [];
+  }
+  try {
+    const remotes = (await gitApi())?.getRepository(vscode.Uri.file(folder))?.state.remotes ?? [];
+    return remotes.flatMap((r) => [r.fetchUrl, r.pushUrl]).filter((u): u is string => typeof u === "string" && u !== "");
+  } catch {
+    return [];
   }
 }
 
@@ -76,6 +99,11 @@ export async function readSelection(folder: string | undefined): Promise<Selecte
   }
   // A selection that ends at the start of a line does not hold that line.
   const last = end.character === 0 && end.line > start.line ? end.line : end.line + 1;
+  // The whole lines, so that a requirement's row selected from within a line is read whole (#122, deviation 8).
+  const lines: string[] = [];
+  for (let line = start.line; line < last; line++) {
+    lines.push(editor.document.lineAt(line).text);
+  }
   const uri = editor.document.uri;
   const repository = uri.scheme === "file" ? (await gitApi())?.getRepository(uri) : undefined;
   const file = uri.scheme === "file" ? uri.fsPath : uri.toString();
@@ -86,6 +114,8 @@ export async function readSelection(folder: string | undefined): Promise<Selecte
     path: pathFrom(repository?.rootUri.fsPath ?? folder, file),
     first: start.line + 1,
     last,
+    language: editor.document.languageId,
+    lines,
     commit: sourceCommit(state?.HEAD?.commit, {
       dirty: editor.document.isDirty,
       changed: changes.some((c) => c.uri.fsPath === file),
@@ -155,10 +185,10 @@ export function takeUi(title: string, folder: string | undefined, selected: Sele
         })
       )?.[0]?.fsPath,
     selection: () => selected,
-    askName: async (proposal) =>
+    askName: async (proposal, ids) =>
       vscode.window.showInputBox({
         title,
-        prompt: "The plan's name: letters, digits, '.', '_' and '-'",
+        prompt: `${ids ? `The plan of ${ids.join(", ")}. ` : ""}The plan's name: letters, digits, '.', '_' and '-'`,
         value: proposal,
         placeHolder: "person-wait",
       }),
@@ -184,6 +214,13 @@ export function takeUi(title: string, folder: string | undefined, selected: Sele
       }
       return vscode.window.showQuickPick([...plans], { title, placeHolder: "The plan to add the job to" });
     },
-    askWhat: () => pickOrType(title, "What should be done? Implement, Fix, Refactor, or your own words", WHAT),
+    askWhat: (ids) =>
+      pickOrType(
+        title,
+        `What should be done${ids ? ` with ${ids.join(", ")}` : ""}? Implement, Fix, Refactor, or your own words`,
+        WHAT,
+      ),
+    pickTracker: (words) =>
+      pickOrType(title, "The repository's tracker, as wb's adapter names it, or your own word: kept in this workspace's settings", [...words]),
   };
 }
