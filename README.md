@@ -8,6 +8,27 @@ It meets `wb` as a process only. It reads what `wb` prints in its JSON forms, an
 
 The unit is the plan. A job is a text a plan carries, and lives only inside a plan (fa1k3n/watchbill#655).
 
+## Its purpose, beside wb and Bosun
+
+Each of the three has one purpose. An idea that fails the test of the tool it is meant for belongs to another of them, or to none. The owner decided these on 2026-12-13; only the owner changes them.
+
+- **`wb` ([fa1k3n/watchbill](https://github.com/fa1k3n/watchbill)), for the team: the rules of the work, on this machine.**
+  AI agents can work under a standard because roles, confidentiality and assessment are enforced by a program and recorded in git, in the repository on this machine.
+  It enforces the team's revision and the organisation's policy (`/etc/watchbill/organisation.yml`).
+  It reaches outside only to read a job in and to push its own records.
+  It never schedules, queues or waits, never knows another machine, never notifies, never acts for a person, and infers no process.
+  *Test: is it a rule of the work, a record of it, or what holds now, here?*
+- **The extension ([fa1k3n/watchbill-vscode](https://github.com/fa1k3n/watchbill-vscode)), for the person at this machine: `wb` at their desk.**
+  It shows what `wb` says holds and what waits for the person, and runs `wb` commands for them.
+  It decides nothing, reads nothing of `wb` but its JSON forms, and knows nothing beyond this machine: a host's launcher it knows only through `wb`.
+  *Test: does `wb` already say it here, and does the extension only show it or run `wb`?*
+- **Bosun ([fa1k3n/bosun](https://github.com/fa1k3n/bosun)), run by the IT organisation and used by its teams' people.**
+  It decides where and when jobs run on the organisation's machines (queues, slots, backends, resources); connects the services the work comes from and goes to (trackers, the forge, notifications); gives each person a view of their own jobs across every repository and machine (progress, place in the queue, what waits for them); and provides a First Mate that acts for a person while they are away, within the limits the organisation allows.
+  It holds no rule of the work, and never decides what a person must: an acceptance, a signature, a merge.
+  *Test: is it something the IT organisation provides, or a person's view of their own jobs in it, and does it leave every rule to `wb`?*
+
+`wb` never needs the extension or Bosun: every command works and says the same without them.
+
 ## What is built
 
 - **The panel.** One row to a plan, from `wb status --format json`: its name, what it waits for, its stage and branch, and an icon for its state. A row folds out to its rounds, its jobs and the next step. The rows come as `wb` prints them, and the last reading shows at once.
