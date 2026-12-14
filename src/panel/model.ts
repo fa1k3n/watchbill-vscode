@@ -62,7 +62,7 @@ export interface FoldOut {
   letters: string;
   /** What the letters say, as `wb`'s README says them: "built, waits for your answer". */
   meaning: string;
-  /** The stage as `wb` names it; null where `wb` gives none. */
+  /** The stage in `wb`'s own words, as line 3 says it (#126); null where the plan is not read. */
   stage: string | null;
   branch: string | null;
   unpushed: number;
@@ -300,7 +300,7 @@ function rowOf(plan: Plan, now: number): Row {
     const foldOut: FoldOut = {
       letters: base.badge,
       meaning: meaningOf(plan),
-      stage: plan.stage ?? null,
+      stage: stageOf(plan),
       branch: plan.branch,
       unpushed: plan.unpushed ?? 0,
       jobs: (plan.jobs ?? []).map((j) => ({ name: j.name, hash: j.hash })),

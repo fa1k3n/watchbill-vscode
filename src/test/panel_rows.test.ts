@@ -130,6 +130,6 @@ test("the fold-out: the stage, and what the letters of wb status -s say, as wb's
   assert.equal(says(planOf("running")), "built, running");
   assert.equal(says(planOf("waits")), "accepted, an answer waits for a person");
   assert.equal(says(planOf("not_read")), "not read");
-  assert.equal(rowOf(planOf("running")).foldOut.stage, "built");
+  assert.equal(rowOf(planOf("running")).foldOut.stage, "Built");
   assert.equal(rowOf(planOf("not_read")).foldOut.stage, null);
 });
