@@ -3,6 +3,7 @@ import { checkWhere, Io, reportFailure, setCommandLog, Where } from "./wb/run";
 import { JobTerminals, typeWhenReady } from "./wb/jobterminals";
 import { handshake, versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
+import { terminalName } from "./panel/model";
 import { WELCOME_ID } from "./panel/load";
 import { actOn, initialise } from "./panel/commands";
 import { addIssueToPlan, addJob, addSelectionToPlan, newPlan, openPlans, planIssue, sendSelection, TrackerSource } from "./panel/takein";
@@ -99,6 +100,8 @@ export function activate(context: vscode.ExtensionContext): void {
     folder: () => where().folder,
     now: () => new Date(),
     log: (line) => output.appendLine(line),
+    // The tab is titled with the plan's name where `wb` gives it, from the reading shown (#126).
+    title: (job) => terminalName(panel.shownPanel(), job),
     // A terminal just made is typed into once its shell reads, so that the line is drawn once (#85).
     type: (terminal, line) =>
       typeWhenReady(terminal, line, {
@@ -246,6 +249,9 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
     vscode.commands.registerCommand("watchbill.collapseAll", () => panel.fold("collapse")),
     vscode.commands.registerCommand("watchbill.expandAll", () => panel.fold("expand")),
+    // Show done plans, the filter of the view's title bar (#126): two commands swapped by a context key.
+    vscode.commands.registerCommand("watchbill.showDone", () => panel.setShowDone(true)),
+    vscode.commands.registerCommand("watchbill.hideDone", () => panel.setShowDone(false)),
     // A command started in a job's terminal: it is busy until the command ends (#85).
     vscode.window.onDidStartTerminalShellExecution((e) => jobs.started(e.terminal)),
     // A job's tab brought forward selects its row, as the Explorer selects the active editor's file (#85).

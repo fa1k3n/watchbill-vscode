@@ -43,23 +43,17 @@ test("the strip counts what needs the person (a question, a session that needs a
   assert.deepEqual(counts, { needs_you: 3, running: 1, not_started: 1, not_read: 1 });
 });
 
-test("the groups are Waiting for you, Planned, Ready to start, Running, then what is not read (#108)", () => {
+test("the groups are Plans, then what is not read (#126; the four groups of #108 before)", () => {
   const panel = panelOf(together(allPlans()));
   assert.deepEqual(
     panel.groups.map((g) => [g.key, g.title]),
     [
-      ["waiting", "Waiting for you"],
-      ["planned", "Planned"],
-      ["ready", "Ready to start"],
-      ["running", "Running"],
+      ["plans", "Plans"],
       ["not_read", "Not read"],
     ],
   );
   const numbers = (key: string) => panel.groups.find((g) => g.key === key)!.rows.map((r) => r.number).sort();
-  assert.deepEqual(numbers("waiting"), ["176", "54", "56"]);
-  assert.deepEqual(numbers("planned"), ["184"]);
-  assert.deepEqual(numbers("ready"), ["183"]);
-  assert.deepEqual(numbers("running"), ["3"]);
+  assert.deepEqual(numbers("plans"), ["176", "183", "184", "3", "54", "56"]);
   // A plan wb could not read is in no other group, though its line says the person's move.
   assert.equal(planOf("not_read").move, "person");
   assert.deepEqual(numbers("not_read"), ["7"]);
@@ -67,7 +61,7 @@ test("the groups are Waiting for you, Planned, Ready to start, Running, then wha
 
 test("a group with no plan is left out", () => {
   const panel = panelOf(together([planOf("running")]));
-  assert.deepEqual(panel.groups.map((g) => g.key), ["running"]);
+  assert.deepEqual(panel.groups.map((g) => g.key), ["plans"]);
 });
 
 test("each strip count is a filter: the rows of that kind, in the order shown", () => {
@@ -122,7 +116,7 @@ test("a plan that waits for an answer is the person's move but does not block, a
   assert.equal(r.category, "other");
   assert.equal(r.action, null);
   assert.equal(panel.strip.find((s) => s.key === "needs_you")!.count, 0);
-  assert.equal(panel.groups[0].key, "waiting");
+  assert.equal(panel.groups[0].key, "plans");
 });
 
 test("a plan the person is to look at does not block, and is counted in Needs you (#46)", () => {
@@ -134,7 +128,8 @@ test("a plan the person is to look at does not block, and is counted in Needs yo
   assert.deepEqual(statusBar(panel).reasons, [`${plan.number} look at it`]);
   assert.equal(r.chip.text, "Look at it");
   assert.equal(r.chip.blocks, false);
-  assert.equal(r.action, null);
+  // From wb 0.14.1 wb names the planner for a plan with no file, and the card offers ▶ planner (#126).
+  assert.deepEqual(r.action, { kind: "start", role: "planner" });
 });
 
 test("a plan of the person's move with a word the extension does not know is counted in no pill (#46)", () => {

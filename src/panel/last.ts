@@ -13,6 +13,28 @@ export const KEY = "watchbill.lastReading";
 /** The key of the folder the last reading was read in (#88): one reading is kept, for the repository read last. */
 export const FOLDER_KEY = "watchbill.lastReadingFolder";
 
+/**
+ * The key of Show done plans (#126), in `workspaceState` and as the context key that swaps the two commands of the view's
+ * title bar. A setting of the view, as VS Code keeps a view's filter: it is no state of `wb`, and its loss shows done plans
+ * hidden, as at first.
+ */
+export const SHOW_DONE_KEY = "watchbill.showDone";
+
+/** Whether done plans are shown: only where `true` is kept; off at first. */
+export function showDoneOf(state: { get(key: string): unknown }): boolean {
+  return state.get(SHOW_DONE_KEY) === true;
+}
+
+/** Keeps Show done plans in the workspace's storage, and sets the context key that swaps the title bar's two commands. */
+export async function keepShowDone(
+  state: { update(key: string, value: unknown): PromiseLike<void> },
+  setContext: (key: string, value: unknown) => unknown,
+  value: boolean,
+): Promise<void> {
+  setContext(SHOW_DONE_KEY, value);
+  await state.update(SHOW_DONE_KEY, value);
+}
+
 /** What is kept of a complete read: the version of `wb` that wrote it, the second it was read, and its lines. */
 export interface Kept {
   version: string;

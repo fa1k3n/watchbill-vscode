@@ -37,10 +37,10 @@ test("line 2 of a plan not read is Not read, then wb's own words", () => {
   assert.equal(rowOf(plan).says, `Not read: ${plan.not_read}`);
 });
 
-test("line 3 is the stage as wb names it, and the branch; a plan with no stage has none", () => {
+test("line 3 is the stage in wb's words (#126), and the branch; a plan not read has none", () => {
   const plan = planOf("running");
   const r = rowOf(plan);
-  assert.equal(r.stage, "built");
+  assert.equal(r.stage, "Built");
   assert.equal(r.subtitle, plan.branch);
   assert.equal(rowOf(planOf("not_read")).stage, null);
 });
@@ -130,6 +130,6 @@ test("the fold-out: the stage, and what the letters of wb status -s say, as wb's
   assert.equal(says(planOf("running")), "built, running");
   assert.equal(says(planOf("waits")), "accepted, an answer waits for a person");
   assert.equal(says(planOf("not_read")), "not read");
-  assert.equal(rowOf(planOf("running")).foldOut.stage, "built");
+  assert.equal(rowOf(planOf("running")).foldOut.stage, "Built");
   assert.equal(rowOf(planOf("not_read")).foldOut.stage, null);
 });

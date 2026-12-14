@@ -235,6 +235,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
     next: CIRCLE_OUTLINE,
     waits: HISTORY,
     unread: WARNING,
+    // A plan that is done (#126): pass, VS Code's mark of what is passed or completed.
+    done: PASS,
     other: CIRCLE_OUTLINE,
   };
   const CLOCK = "M8 2.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11z M8 5v3l2 1.3";
@@ -678,7 +680,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
         const row = el("div", "row" + (isOpen ? " open" : "") + (selected === r.number ? " selected" : ""));
         row.dataset.number = r.number;
         // VS Code's own menu of the row, on a right click or the gear: it holds the row's commands (#61).
-        row.dataset.vscodeContext = JSON.stringify({ webviewSection: "job", job: r.number, action: r.action ? r.action.kind : "", preventDefaultContextMenuItems: true });
+        // A done card offers no action, Add a job… included (#126): its menu reads done.
+        row.dataset.vscodeContext = JSON.stringify({ webviewSection: "job", job: r.number, action: r.action ? r.action.kind : "", done: r.category === "done", preventDefaultContextMenuItems: true });
         row.id = "row-" + r.number;
         row.setAttribute("role", "treeitem");
         row.setAttribute("aria-level", "2");

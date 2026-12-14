@@ -55,7 +55,8 @@ test("#122: Add a job… is on a plan's card, in the card's menu", () => {
   assert.equal(commandOf("watchbill.addJob")?.title, "Add a job…");
   const item = menu("webview/context").find((m) => m.command === "watchbill.addJob");
   assert.ok(item, "watchbill.addJob is in webview/context");
-  assert.equal(item.when, "webviewId == 'watchbill.panel' && webviewSection == 'job'");
+  // Not on a done card, which offers no action (#126).
+  assert.equal(item.when, "webviewId == 'watchbill.panel' && webviewSection == 'job' && !done");
 });
 
 test("#122: Plan with wb and Add to plan… are on the issue rows of each forge's extension of the table", () => {
