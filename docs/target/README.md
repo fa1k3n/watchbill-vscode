@@ -35,6 +35,7 @@ The folder `built/` holds the panel as built, from the made-up data (brake-contr
 - `reason-91.png`: a row that waits for a reason the extension does not know ("Needs you: tests_fail", a word for the picture only), among the brake-controller rows, rendered headless, #91.
 - `welcome-59.png`, `written-59.png`, `initialise-59.png`: the welcome before and after Initialise wb, and its dialog, #59 (PR #100); `not-set-up-59-before.png`, the owner's picture before. `beside-scm-59.png`: Source Control's welcome in a folder with no git repository, beside the Watchbill welcome in a repository where `wb` is not set up, each from VS Code 1.150's web workbench in headless Chromium, cut to the activity bar and the sidebar.
 - `split-114-accepted.png`, `split-114-reviewed.png`: the groups of #108 (Waiting for you, Planned, Ready to start, Running) and the ▾ of #114 open, on brake-controller just accepted (the tester next) and on 36-crc after a review (the fixer next, the coder refused), the roles from `wb`'s example `whole_plan.json`, rendered headless from the page's own script with a few of VS Code's dark colours, cut to the panel.
+- `plans-126.png`: the one group Plans of #126, with Show done plans on, on made-up plans of brake-controller (a plan with no file, Not planned and ▶ planner; a plan to accept; a plan whose coder is next; questions open; a session running; a done plan at the bottom), each card's stage in `wb`'s words and its name. Rendered headless from the page's own script with a few of VS Code's dark colours, as `split-114-*.png`.
 
 ## The elements
 
