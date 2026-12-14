@@ -4,7 +4,7 @@ import { Terminals } from "../wb/terminals";
 import { Where, WbRefusal } from "../wb/run";
 import { activeJob, actOn, askRoles, revealJob, Runtime, startRole, typeStatus } from "./commands";
 import { makeNonce, panelHtml } from "./html";
-import { FOLDER_KEY, fromKept, KEY, keptFor, Showing } from "./last";
+import { FOLDER_KEY, fromKept, keepShowDone, KEY, keptFor, Showing, SHOW_DONE_KEY, showDoneOf } from "./last";
 import { existsSync } from "node:fs";
 import { Loaded, loadPanel, readingView, statusBarOf } from "./load";
 import { WelcomeKeys } from "./welcome";
@@ -65,12 +65,17 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   /** Where `wb`'s own words of a refusal go: the Output channel (#87). */
   log?: (line: string) => void;
 
+  /** Show done plans, the filter of the view's title bar (#126): kept in the workspace's storage, off at first. */
+  private showDone: boolean;
+
   constructor(
     private readonly where: () => Where,
     private readonly terminals: Terminals,
     private readonly say: (err: unknown) => void,
     private readonly state: vscode.Memento,
   ) {
+    this.showDone = showDoneOf(this.state);
+    void vscode.commands.executeCommand("setContext", SHOW_DONE_KEY, this.showDone);
     // Worked out at start, so neither the first read's spinner nor a kept reading shows where there is no repository.
     this.hiddenBar = where().noRepository === true;
     // Left, after the branch of VS Code's own source control item; each count one item, its codicon and its text.
@@ -196,6 +201,10 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     if (!current()) {
       return;
     }
+    if (loaded.state === "shown" && this.showDone) {
+      // Done plans are shown (#126): the panel is built again from the same reading with them.
+      loaded = { ...loaded, panel: this.panelOf(loaded.status) };
+    }
     if (loaded.state === "shown") {
       this.showing.end(loaded.status);
       void Promise.resolve(this.state.update(KEY, loaded.kept)).catch(() => {});
@@ -230,7 +239,27 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   }
 
   private seenOf(status: Status): Seen {
-    return { state: "shown", panel: buildPanel(status, Date.now() / 1000), watch: status.repository.watch };
+    return { state: "shown", panel: this.panelOf(status), watch: status.repository.watch };
+  }
+
+  /** The panel of a reading now, with done plans where Show done plans is on (#126). */
+  private panelOf(status: Status): Panel {
+    const now = Date.now() / 1000;
+    return buildPanel(status, now, { showDone: this.showDone });
+  }
+
+  /**
+   * Show done plans, or hide them (#126): the two commands of the view's title bar, as the Problems view's filter. The
+   * setting is kept in the workspace's storage and as the context key that swaps the two; the reading shown is drawn
+   * again with it, and `wb` is not asked again.
+   */
+  setShowDone(value: boolean): void {
+    this.showDone = value;
+    void keepShowDone(this.state, (key, v) => vscode.commands.executeCommand("setContext", key, v), value).catch(() => {});
+    const base = this.showing.base;
+    if (base && this.loaded?.state === "shown") {
+      this.display(this.seenOf(base));
+    }
   }
 
   /** Shows what is read: the panel, the status bar's counts, the pinned revision and the view's badge. */

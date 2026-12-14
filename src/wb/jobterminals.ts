@@ -2,7 +2,8 @@ import { commandLine, quote } from "./quote";
 import { Io } from "./run";
 
 /**
- * The job's terminal (#85). Each job has one terminal of its own, made in the editor area and named for the job, and
+ * The job's terminal (#85). Each job has one terminal of its own, made in the editor area and named for the job (by the
+ * plan's name where `wb` gives one, #126), and
  * every stage of the job runs in it, one after another. A stage is one line typed into the shell: the separator,
  * printed in bold blue, then `wb start <role> <job>`, each value quoted as one word. Shell integration marks it as one
  * command, so each stage has its mark, and its end carries the exit status of `wb`. A Task cannot run in the editor
@@ -138,6 +139,8 @@ export class JobTerminals<T extends JobTerminalLike = JobTerminalLike, L = unkno
       log(line: string): void;
       /** Types a stage's line into the terminal: `typeWhenReady`, in VS Code; `sendText` where none is given. */
       type?(terminal: T, line: string): void;
+      /** The title of the job's terminal when it is made: the plan's name where `wb` gives one (#126); the job where none is given. */
+      title?(job: string): string;
     },
   ) {}
 
@@ -150,7 +153,7 @@ export class JobTerminals<T extends JobTerminalLike = JobTerminalLike, L = unkno
   }
 
   private make(job: string, folder: string | undefined): Entry<T> {
-    const terminal = this.kit.create({ name: job, cwd: folder, location: this.kit.location });
+    const terminal = this.kit.create({ name: this.kit.title?.(job) ?? job, cwd: folder, location: this.kit.location });
     const entry: Entry<T> = { terminal, job, folder, busy: false, stage: undefined };
     this.entries.set(terminal, entry);
     return entry;

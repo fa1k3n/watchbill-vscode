@@ -41,7 +41,7 @@ const rest = (p: Page, number: string) => {
 // The list as a tree
 
 test("the list is a tree: group headers are treeitems of level 1, rows of level 2, and no listbox is left", () => {
-  const p = shown(["plan_to_accept", "running"]);
+  const p = shown(["plan_to_accept", "not_read"]);
   assert.equal(list(p).attrs.role, "tree");
   for (const head of p.$$(".fold")) {
     assert.equal(head.attrs.role, "treeitem");
@@ -178,7 +178,7 @@ test("Escape with the focus on the list clears the selection, and the arrows the
 });
 
 test("a click on the empty area clears the selection; a click on a row, a header or a control does not", () => {
-  const p = shown(["plan_to_accept", "running"]);
+  const p = shown(["plan_to_accept", "running", "not_read"]);
   p.click(p.row(ACCEPT));
   p.click(p.$$(".fold")[1]!);
   p.click(p.$$(".fold")[1]!);
@@ -371,12 +371,12 @@ test("a hover that shows survives a redraw by a new reading, on the same row", (
 // What is kept
 
 test("the rows folded out and the folded groups are kept in the state, each time they change, and come back", () => {
-  const p = shown(["plan_to_accept", "running"]);
+  const p = shown(["plan_to_accept", "not_read"]);
   p.click(chevron(p, ACCEPT));
   assert.deepEqual(p.states.at(-1), { folded: [], open: [ACCEPT] });
   p.click(p.$$(".fold")[1]!);
-  assert.deepEqual(p.states.at(-1), { folded: ["running"], open: [ACCEPT] });
-  const again = shown(["plan_to_accept", "running"], p.states.at(-1));
+  assert.deepEqual(p.states.at(-1), { folded: ["not_read"], open: [ACCEPT] });
+  const again = shown(["plan_to_accept", "not_read"], p.states.at(-1));
   assert.ok(has(again.row(ACCEPT), "open"));
   assert.equal(again.$$(".row").length, 1, "the folded group's rows are not drawn");
 });
@@ -389,7 +389,7 @@ test("all groups start open and all rows folded, where nothing is kept", () => {
 });
 
 test("a group's header is a button with a chevron, its title and its count of rows", () => {
-  const p = shown(["waiting_on_a_person", "needs_person_no_question", "running"]);
+  const p = shown(["waiting_on_a_person", "needs_person_no_question", "not_read"]);
   const [head] = p.$$(".fold");
   assert.equal(head!.tag, "button");
   assert.equal(head!.querySelector(".chev")!.textContent, "⌄");
@@ -401,7 +401,7 @@ test("a group's header is a button with a chevron, its title and its count of ro
 });
 
 test("a group's header folds its rows away and out again, keeps its focus, and says so in aria-expanded", () => {
-  const p = shown(["plan_to_accept", "running"]);
+  const p = shown(["plan_to_accept", "not_read"]);
   p.click(p.$$(".fold")[0]!);
   const head = p.$$(".fold")[0]!;
   assert.equal(head.attrs["aria-expanded"], "false");
@@ -428,7 +428,7 @@ test("Collapse All and Expand All, as the extension posts them, fold or open eve
   const p = shown(["plan_to_accept", "running"]);
   p.post({ type: "fold", all: "collapse" });
   assert.equal(p.$$(".row").length, 0);
-  assert.deepEqual(p.states.at(-1)?.folded.sort(), ["not_read", "planned", "ready", "running", "waiting"]);
+  assert.deepEqual(p.states.at(-1)?.folded.sort(), ["not_read", "plans"]);
   p.post({ type: "fold", all: "expand" });
   assert.equal(p.$$(".row").length, 2);
   assert.deepEqual(p.states.at(-1)?.folded, []);

@@ -224,7 +224,8 @@ export function openPlans(panel: Panel | undefined): string[] {
   if (!panel) {
     return [];
   }
-  const names = panel.groups.filter((g) => g.key !== "not_read").flatMap((g) => g.rows.map((r) => r.number));
+  // A plan that is done, where Show done plans is on, is not open (#126).
+  const names = panel.groups.filter((g) => g.key !== "not_read").flatMap((g) => g.rows.filter((r) => r.category !== "done").map((r) => r.number));
   return [...new Set(names)];
 }
 
