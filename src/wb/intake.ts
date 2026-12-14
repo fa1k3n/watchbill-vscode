@@ -163,13 +163,13 @@ export function issueTitleOf(arg: unknown): string | undefined {
  * (#124, f1).
  */
 export function issueFolderOf(arg: unknown): string | undefined {
-  for (const uri of [field(arg, "uri"), field(field(arg, "issue"), "uri")]) {
-    const path = field(uri, "fsPath");
-    if (field(uri, "scheme") === "file" && typeof path === "string" && path !== "") {
-      return path;
-    }
-  }
-  return undefined;
+  return fileFolder(field(arg, "uri")) ?? fileFolder(field(field(arg, "issue"), "uri"));
+}
+
+/** The path of a `vscode.Uri` of the other extension's, where it is a `file` URI with a path; nothing otherwise (#123). */
+export function fileFolder(uri: unknown): string | undefined {
+  const path = field(uri, "fsPath");
+  return field(uri, "scheme") === "file" && typeof path === "string" && path !== "" ? path : undefined;
 }
 
 /**

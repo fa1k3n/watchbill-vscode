@@ -111,18 +111,27 @@ export async function askRoles(plan: string, next: string | null, where: Where, 
     // No launcher is named by anything yet (#112): each item says Start.
     return roleMenu(plan, next, starts, null);
   } catch (err) {
-    const said = err instanceof Error ? err.message : String(err);
-    if (err instanceof WbRefusal && err.outcome) {
-      for (const text of [err.outcome.stdout, err.outcome.stderr]) {
-        text.split("\n").filter((l) => l !== "").forEach((l) => io.log(l));
-      }
-    } else {
-      io.log(said);
-    }
-    const status = err instanceof WbRefusal && err.outcome ? ` with exit status ${err.outcome.code}` : "";
-    io.fail(`${words} failed${status}. ${said}`);
+    sayFailure(io, words, err);
     return [];
   }
+}
+
+/**
+ * Says a failure of `wb` run as a process to read it, as `runVisible` says one: what `wb` wrote in the Output channel,
+ * or the reason where it wrote nothing, then an error notification with "Show Output" naming `words`, the command line
+ * (#114; Review with wb and Fix with wb, #123).
+ */
+export function sayFailure(io: Pick<Io, "log" | "fail">, words: string, err: unknown): void {
+  const said = err instanceof Error ? err.message : String(err);
+  if (err instanceof WbRefusal && err.outcome) {
+    for (const text of [err.outcome.stdout, err.outcome.stderr]) {
+      text.split("\n").filter((l) => l !== "").forEach((l) => io.log(l));
+    }
+  } else {
+    io.log(said);
+  }
+  const status = err instanceof WbRefusal && err.outcome ? ` with exit status ${err.outcome.code}` : "";
+  io.fail(`${words} failed${status}. ${said}`);
 }
 
 /**

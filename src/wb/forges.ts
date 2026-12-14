@@ -1,4 +1,4 @@
-import { field, issueFolderOf, issueNumberOf, issueTitleOf, oneRepository, Repository, repositoryPath } from "./intake";
+import { field, fileFolder, issueFolderOf, issueNumberOf, issueTitleOf, oneRepository, Repository, repositoryPath } from "./intake";
 
 /**
  * The forges (#122, the owner's comment of 2026-12-13, forge-neutral; the [session] Deviation 5): the one place in
@@ -9,18 +9,22 @@ import { field, issueFolderOf, issueNumberOf, issueTitleOf, oneRepository, Repos
 
 /**
  * A forge's extension for VS Code, where its issue view allows item menus: its id, its issue view and its change view,
- * the context value of its issue rows (as a `when` clause's `=~` writes it), and how a row's number, title, folder and
- * repository are read from the row's own object, each defensively: nothing where it cannot be read, and never a throw.
+ * the context value of its issue rows and of its change rows (as a `when` clause's `=~` writes it), and how a row's
+ * number, title, folder and repository are read from the row's own object, each defensively: nothing where it cannot be
+ * read, and never a throw. A change row is read by `changeOf` (#123).
  */
 export interface ForgeExtension {
   id: string;
   issueView: string;
   changeView: string;
   rowContext: string;
+  changeContext: string;
   numberOf(row: unknown): string | undefined;
   titleOf(row: unknown): string | undefined;
   folderOf(row: unknown): string | undefined;
   repositoryOf(row: unknown): Repository | undefined;
+  /** A row of the change view: the change's number, the folder it was listed for, and its own repository. */
+  changeOf(row: unknown): ForgeRow;
 }
 
 /** A tracker `wb` may have an adapter of, by its word, and its forge's extension where there is one. */
@@ -84,9 +88,26 @@ function githubRepository(row: unknown): Repository | undefined {
 }
 
 /**
+ * A row of GitHub's Pull Requests view (#123): its tree node, which gives the pull request's model as `pullRequestModel`
+ * (its `number`, `remote` and `html_url`, as an issue's) and the git repository of the folder it was listed for as
+ * `repository` (its `rootUri`). A model given alone is read as well. Each part is none where it cannot be read.
+ */
+function githubChange(row: unknown): ForgeRow {
+  const model = field(row, "pullRequestModel") ?? row;
+  const number = field(model, "number");
+  return {
+    number: typeof number === "number" ? issueNumberOf({ number }) : undefined,
+    folder: fileFolder(field(field(row, "repository"), "rootUri")),
+    repository: githubRepository(model),
+  };
+}
+
+/**
  * The table. GitHub Pull Requests and Issues lists issues in its view `issues:github`, each row with a context value
- * matching `/^(link)?(current|continue)?issue/`, where its own "Copy Issue Number" hangs. GitLab Workflow's views declare
- * no issue or merge request view with item menus (checked 2026-12-13), so GitLab is a tracker word alone.
+ * matching `/^(link)?(current|continue)?issue/`, where its own "Copy Issue Number" hangs, and pull requests in its view
+ * `pr:github`, each row with a context value matching `/pullrequest/`, where its own "Open Pull Request on GitHub"
+ * hangs (#123). GitLab Workflow's views declare no issue or merge request view with item menus (checked 2026-12-13), so
+ * GitLab is a tracker word alone.
  */
 export const FORGES: readonly Forge[] = [
   {
@@ -96,10 +117,12 @@ export const FORGES: readonly Forge[] = [
       issueView: "issues:github",
       changeView: "pr:github",
       rowContext: "/^(link)?(current|continue)?issue/",
+      changeContext: "/pullrequest/",
       numberOf: issueNumberOf,
       titleOf: issueTitleOf,
       folderOf: issueFolderOf,
       repositoryOf: githubRepository,
+      changeOf: githubChange,
     },
   },
   { tracker: "gitlab" },
@@ -126,6 +149,20 @@ export function readRow(row: unknown): ForgeRow {
     const number = ext?.numberOf(row);
     if (ext && number !== undefined) {
       return { number, title: ext.titleOf(row), folder: ext.folderOf(row), repository: ext.repositoryOf(row) };
+    }
+  }
+  return {};
+}
+
+/**
+ * A row of a forge's change view (#123), read by the first extension of the table that reads a number from it, as
+ * `readRow`; nothing where none does.
+ */
+export function readChange(row: unknown): ForgeRow {
+  for (const forge of FORGES) {
+    const read = forge.extension?.changeOf(row);
+    if (read?.number !== undefined) {
+      return read;
     }
   }
   return {};

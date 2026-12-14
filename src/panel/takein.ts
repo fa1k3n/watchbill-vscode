@@ -282,8 +282,9 @@ const NOT_HERE = "This issue may be of another repository than the one wb runs i
  * `wb` runs in, and its repository is one of the remotes of that repository, as VS Code's Git extension lists them. The
  * forge's extension lists the issues of every folder of the workspace and of the person's own queries, and gives a row
  * of a query the folder it was listed under, so a row may be of another repository, whose number is not this tracker's.
+ * A row of a forge's change view is held to the same (#123).
  */
-function rowNumber(row: ForgeRow, where: Where, remotes: readonly string[]): string | undefined {
+export function rowNumber(row: ForgeRow, where: Where, remotes: readonly string[]): string | undefined {
   if (row.folder === undefined || where.folder === undefined || !sameFolder(row.folder, where.folder)) {
     return undefined;
   }

@@ -126,6 +126,16 @@
         "command": "watchbill.addSelection",
         "title": "Add to a plan…",
         "category": "Watchbill"
+      },
+      {
+        "command": "watchbill.reviewWithWb",
+        "title": "Review with wb",
+        "category": "Watchbill"
+      },
+      {
+        "command": "watchbill.fixWithWb",
+        "title": "Fix with wb",
+        "category": "Watchbill"
       }
     ],
     "menus": {
@@ -207,6 +217,16 @@
         {
           "command": "watchbill.addToPlan",
           "when": "view == issues:github && viewItem =~ /^(link)?(current|continue)?issue/ && watchbill.hasRepository && !watchbill.notSetUp",
+          "group": "watchbill@2"
+        },
+        {
+          "command": "watchbill.reviewWithWb",
+          "when": "view == pr:github && viewItem =~ /pullrequest/ && watchbill.hasRepository && !watchbill.notSetUp",
+          "group": "watchbill@1"
+        },
+        {
+          "command": "watchbill.fixWithWb",
+          "when": "view == pr:github && viewItem =~ /pullrequest/ && watchbill.hasRepository && !watchbill.notSetUp",
           "group": "watchbill@2"
         }
       ],
@@ -292,6 +312,14 @@
         },
         {
           "command": "watchbill.addToPlan",
+          "when": "false"
+        },
+        {
+          "command": "watchbill.reviewWithWb",
+          "when": "false"
+        },
+        {
+          "command": "watchbill.fixWithWb",
           "when": "false"
         },
         {
