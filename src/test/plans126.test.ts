@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { buildPanel, GROUP_KEYS, Panel, Row } from "../panel/model";
+import { openPlans } from "../panel/takein";
 import { parseStatus } from "../wb/status";
 import { Line, planOf, together } from "./golden";
 
@@ -218,4 +219,9 @@ test("#126: done plans stay below the open ones whatever their wait", () => {
   const old: Line = { ...planOf("done"), number: "8", rounds: [{ role: "coder", round: 1, model: null, ran: null, time: "1990-01-01T00:00:00Z" }] };
   const panel = buildPanel(parseStatus(together([old, planOf("in_the_flow")])), Date.parse("2026-12-14T12:00:00Z") / 1000, { showDone: true });
   assert.deepEqual(panel.groups[0].rows.map((r) => r.number), ["183", "8"]);
+});
+
+test("#126: a done plan shown by Show done plans is not one of the open plans a job is added to", () => {
+  const panel = panelOf([planOf("in_the_flow"), planOf("done")], true);
+  assert.deepEqual(openPlans(panel), ["183"]);
 });
