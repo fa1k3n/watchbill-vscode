@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { isAbsolute, relative, sep } from "node:path";
 import { readNumbers, sourceCommit } from "../wb/intake";
+import { ReviewUi } from "./review";
 import { Selected, TakeUi } from "./takein";
 
 /**
@@ -222,5 +223,22 @@ export function takeUi(title: string, folder: string | undefined, selected: Sele
       ),
     pickTracker: (words) =>
       pickOrType(title, "The repository's tracker, as wb's adapter names it, or your own word: kept in this workspace's settings", [...words]),
+  };
+}
+
+/**
+ * The questions of Review with wb and Fix with wb (#123), titled `title`: the change's number in an input box, where the
+ * row gives none of this repository, and the plan in a quick pick, where several plans hold the change.
+ */
+export function reviewUi(title: string): ReviewUi {
+  return {
+    askChange: async (why) =>
+      vscode.window.showInputBox({
+        title,
+        prompt: why ?? "The change's number, as wb status lists it in a plan's changes",
+        placeHolder: "178",
+        validateInput: (value) => (value.trim() === "" || readNumbers(value)?.length === 1 ? undefined : "One change's number"),
+      }),
+    pickPlan: async (plans) => vscode.window.showQuickPick([...plans], { title, placeHolder: "The plan of the change, as wb status lists it" }),
   };
 }

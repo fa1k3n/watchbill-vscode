@@ -38,6 +38,10 @@ const extensions = FORGES.flatMap((f) => (f.extension ? [f.extension] : []));
 const issueRowWhen = (e: { issueView: string; rowContext: string }) =>
   `view == ${e.issueView} && viewItem =~ ${e.rowContext} && watchbill.hasRepository && !watchbill.notSetUp`;
 
+/** The `when` of an item on the change rows of an extension of the table, built from its entry (#123). */
+const changeRowWhen = (e: { changeView: string; changeContext: string }) =>
+  `view == ${e.changeView} && viewItem =~ ${e.changeContext} && watchbill.hasRepository && !watchbill.notSetUp`;
+
 test("#122: New plan… is a ＋ in the panel's title bar, as Source Control's, beside the ↻", () => {
   assert.equal(commandOf("watchbill.newPlan")?.title, "New plan…");
   assert.equal(commandOf("watchbill.newPlan")?.icon, "$(add)");
@@ -71,8 +75,9 @@ test("#122: each item of view/item/context has a when built from an entry of the
   const items = menu("view/item/context");
   assert.ok(items.length > 0);
   for (const item of items) {
+    // An issue row's (#122), or a change row's (#123).
     assert.ok(
-      extensions.some((e) => item.when === issueRowWhen(e)),
+      extensions.some((e) => item.when === issueRowWhen(e) || item.when === changeRowWhen(e)),
       `${item.command}: ${item.when}`,
     );
   }

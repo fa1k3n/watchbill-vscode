@@ -4,9 +4,10 @@ import { JobTerminals, typeWhenReady } from "./wb/jobterminals";
 import { handshake, versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
 import { WELCOME_ID } from "./panel/load";
-import { initialise } from "./panel/commands";
+import { actOn, initialise } from "./panel/commands";
 import { addIssueToPlan, addJob, addSelectionToPlan, newPlan, openPlans, planIssue, sendSelection, TrackerSource } from "./panel/takein";
-import { readRemotes, readSelection, takeUi } from "./panel/takeui";
+import { readRemotes, readSelection, reviewUi, takeUi } from "./panel/takeui";
+import { ChangeRole, changeRole } from "./panel/review";
 import { Terminals } from "./wb/terminals";
 import {
   EditorsSeen,
@@ -147,6 +148,13 @@ export function activate(context: vscode.ExtensionContext): void {
       say(err);
     }
   };
+  // Review with wb and Fix with wb (#123): a start, as the card's ▶, that selects the plan's row.
+  const onChange = (role: ChangeRole, title: string, row: unknown) =>
+    taking(async () =>
+      changeRole(role, row, reviewUi(title), where(), takeIo, await readRemotes(where().folder), (r, plan) =>
+        void actOn({ jobs, terminals, io: takeIo }, where(), plan, { kind: "start", role: r }, (job) => panel.selectRow(job)).catch(say),
+      ),
+    );
   follow();
   void panel.refresh();
 
@@ -218,6 +226,10 @@ export function activate(context: vscode.ExtensionContext): void {
         ),
       ),
     ),
+    // The change view of a forge's extension, where one of src/wb/forges.ts is installed (#123): the plan is the one whose
+    // changes hold the row's number in wb status; the role is typed in the plan's terminal, as every start.
+    vscode.commands.registerCommand("watchbill.reviewWithWb", (row?: unknown) => onChange("reviewer", "Review with wb", row)),
+    vscode.commands.registerCommand("watchbill.fixWithWb", (row?: unknown) => onChange("fixer", "Fix with wb", row)),
     // Send to wb, on a selection in the editor (#122).
     vscode.commands.registerCommand("watchbill.startPlan", () =>
       taking(async () => sendSelection(takeUi("Send to wb: start a plan", where().folder, await readSelection(where().folder)), where(), takeIo)),
