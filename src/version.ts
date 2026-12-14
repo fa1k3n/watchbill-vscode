@@ -31,13 +31,24 @@ export function parseVersion(output: string): Version | undefined {
   return { major: Number(found[1]), minor: Number(found[2]), patch: Number(found[3]) };
 }
 
+/** Whether `version` is `lowest` or later. */
+export function atLeast(version: Version, lowest: Version): boolean {
+  if (version.major !== lowest.major) {
+    return version.major > lowest.major;
+  }
+  if (version.minor !== lowest.minor) {
+    return version.minor > lowest.minor;
+  }
+  return version.patch >= lowest.patch;
+}
+
 /** Whether `version` is `LOWEST` or later. */
 export function canRead(version: Version): boolean {
-  if (version.major !== LOWEST.major) {
-    return version.major > LOWEST.major;
-  }
-  if (version.minor !== LOWEST.minor) {
-    return version.minor > LOWEST.minor;
-  }
-  return version.patch >= LOWEST.patch;
+  return atLeast(version, LOWEST);
 }
+
+/**
+ * The first `wb` whose `wb plan -b <plan> --from <number>` takes the issue from the repository's own tracker
+ * (fa1k3n/watchbill#809, in 0.15.0). Before it, the tracker's word is given (#122). It only picks the form of the words.
+ */
+export const FROM_ALONE: Version = { major: 0, minor: 15, patch: 0 };

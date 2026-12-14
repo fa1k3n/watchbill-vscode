@@ -95,10 +95,46 @@
         "title": "Expand All",
         "category": "Watchbill",
         "icon": "$(expand-all)"
+      },
+      {
+        "command": "watchbill.newPlan",
+        "title": "New plan…",
+        "category": "Watchbill",
+        "icon": "$(add)"
+      },
+      {
+        "command": "watchbill.addJob",
+        "title": "Add a job…",
+        "category": "Watchbill"
+      },
+      {
+        "command": "watchbill.planWithWb",
+        "title": "Plan with wb",
+        "category": "Watchbill"
+      },
+      {
+        "command": "watchbill.addToPlan",
+        "title": "Add to plan…",
+        "category": "Watchbill"
+      },
+      {
+        "command": "watchbill.startPlan",
+        "title": "Start a plan",
+        "category": "Watchbill"
+      },
+      {
+        "command": "watchbill.addSelection",
+        "title": "Add to a plan…",
+        "category": "Watchbill"
       }
     ],
     "menus": {
       "view/title": [
+        {
+          "command": "watchbill.newPlan",
+          "when": "view == watchbill.panel",
+          "group": "navigation@1"
+        },
         {
           "command": "watchbill.refresh",
           "when": "view == watchbill.panel",
@@ -155,6 +191,42 @@
           "command": "watchbill.showSession",
           "when": "webviewId == 'watchbill.panel' && webviewSection == 'job'",
           "group": "1_wb@5"
+        },
+        {
+          "command": "watchbill.addJob",
+          "when": "webviewId == 'watchbill.panel' && webviewSection == 'job'",
+          "group": "2_plan@1"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "watchbill.planWithWb",
+          "when": "view == issues:github && viewItem =~ /^(link)?(current|continue)?issue/ && watchbill.hasRepository && !watchbill.notSetUp",
+          "group": "watchbill@1"
+        },
+        {
+          "command": "watchbill.addToPlan",
+          "when": "view == issues:github && viewItem =~ /^(link)?(current|continue)?issue/ && watchbill.hasRepository && !watchbill.notSetUp",
+          "group": "watchbill@2"
+        }
+      ],
+      "editor/context": [
+        {
+          "submenu": "watchbill.send",
+          "when": "editorHasSelection && watchbill.hasRepository && !watchbill.notSetUp",
+          "group": "watchbill@1"
+        }
+      ],
+      "watchbill.send": [
+        {
+          "command": "watchbill.startPlan",
+          "when": "editorHasSelection",
+          "group": "1_send@1"
+        },
+        {
+          "command": "watchbill.addSelection",
+          "when": "editorHasSelection",
+          "group": "1_send@2"
         }
       ],
       "commandPalette": [
@@ -205,9 +277,39 @@
         {
           "command": "watchbill.expandAll",
           "when": "view.watchbill.panel.visible"
+        },
+        {
+          "command": "watchbill.newPlan",
+          "when": "watchbill.hasRepository && !watchbill.notSetUp"
+        },
+        {
+          "command": "watchbill.addJob",
+          "when": "false"
+        },
+        {
+          "command": "watchbill.planWithWb",
+          "when": "false"
+        },
+        {
+          "command": "watchbill.addToPlan",
+          "when": "false"
+        },
+        {
+          "command": "watchbill.startPlan",
+          "when": "editorHasSelection && watchbill.hasRepository && !watchbill.notSetUp"
+        },
+        {
+          "command": "watchbill.addSelection",
+          "when": "editorHasSelection && watchbill.hasRepository && !watchbill.notSetUp"
         }
       ]
     },
+    "submenus": [
+      {
+        "id": "watchbill.send",
+        "label": "Send to wb"
+      }
+    ],
     "viewsContainers": {
       "activitybar": [
         {
@@ -251,6 +353,10 @@
           "type": "boolean",
           "default": true,
           "description": "Show one notification when the state turns from nothing needing you to something that does."
+        },
+        "watchbill.tracker": {
+          "type": "string",
+          "description": "The word of the repository's tracker, as wb's adapter names it, for wb plan -b <name> --from <tracker> <number> before wb 0.15.0. Where it is empty, it is asked once and kept here. From wb 0.15.0, wb takes the repository's own tracker, and this is not read. wb refuses a word it does not know."
         }
       }
     }

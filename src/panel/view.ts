@@ -413,7 +413,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   }
 
   /** The reading shown, where one is. */
-  private shownPanel(): Panel | undefined {
+  shownPanel(): Panel | undefined {
     return this.loaded?.state === "shown" ? this.loaded.panel : undefined;
   }
 

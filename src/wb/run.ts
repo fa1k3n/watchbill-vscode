@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { LOWEST, showVersion } from "../version";
-import { commandLine } from "./quote";
+import { logLine, noticeWord } from "./quote";
 
 /**
  * The one module that runs `wb` (#19). Reading runs `wb` as a program with an argument list, never through a shell.
@@ -140,7 +140,8 @@ export async function runWb(
   onLine?: (line: string) => void,
 ): Promise<Outcome> {
   checkWhere(where);
-  commandLog?.(commandLine(args));
+  // A value of several lines is shown escaped, so that the command stays one line of the Output channel (#122).
+  commandLog?.(logLine(args));
   let outcome: Outcome;
   // The lines given as they came; the rest are given when `wb` ends, as a `wb` before fa1k3n/watchbill#570 writes them.
   let given = 0;
@@ -209,11 +210,13 @@ export interface Io {
  * Runs `wb` with `args` as a process through `runWb`, as VS Code's Git extension runs `git` (#58, #79): its command line
  * and what it wrote go to the Output channel, the view shows progress while it runs, and a failure (any exit status but
  * 0, `wb` not on PATH, a signal) is said by `io.fail`. Refuses, and writes nothing, where no command may run. The
- * panel reads again after, whatever the outcome.
+ * panel reads again after, whatever the outcome. True where `wb` ended with 0.
  */
-export async function runVisible(args: string[], where: Where, io: Io): Promise<void> {
+export async function runVisible(args: string[], where: Where, io: Io): Promise<boolean> {
   checkWhere(where);
-  const words = `wb ${args.join(" ")}`;
+  // One line, as the Output channel's: a value of several lines is shown escaped (#122), and a long one cut short; the
+  // Output channel holds the whole line (#124).
+  const words = `wb ${args.map(noticeWord).join(" ")}`;
   const logOutput = (outcome: Outcome) => {
     for (const text of [outcome.stdout, outcome.stderr]) {
       text
@@ -228,7 +231,9 @@ export async function runVisible(args: string[], where: Where, io: Io): Promise<
     logOutput(outcome);
     if (outcome.code !== 0) {
       io.fail(`${words} failed with exit status ${outcome.code}.`);
+      return false;
     }
+    return true;
   } catch (err) {
     const said = err instanceof Error ? err.message : String(err);
     if (err instanceof WbRefusal && err.outcome) {
@@ -237,6 +242,7 @@ export async function runVisible(args: string[], where: Where, io: Io): Promise<
       io.log(said);
     }
     io.fail(err instanceof WbRefusal && err.kind === "not-set-up" ? `${words} failed with exit status 2. ${said}` : `${words} failed. ${said}`);
+    return false;
   } finally {
     io.ended?.();
   }
