@@ -1,8 +1,9 @@
 import { readChange } from "../wb/forges";
 import { readNumbers } from "../wb/intake";
-import { checkWhere, Io, WbRefusal, Where } from "../wb/run";
+import { checkWhere, Io, Where } from "../wb/run";
 import { readStarts, StartLine } from "../wb/start";
 import { Plan, readStatus, Status } from "../wb/status";
+import { sayFailure } from "./commands";
 import { rowNumber } from "./takein";
 
 /**
@@ -51,20 +52,6 @@ async function changeNumber(arg: unknown, ui: ReviewUi, where: Where, remotes: r
 function say(io: Io, message: string): void {
   io.log(message);
   io.fail(message);
-}
-
-/** Says a failure of `wb` run as a process, as a card's ▾ says it (#114): what `wb` wrote, then the error. */
-function sayFailure(io: Io, words: string, err: unknown): void {
-  const said = err instanceof Error ? err.message : String(err);
-  if (err instanceof WbRefusal && err.outcome) {
-    for (const text of [err.outcome.stdout, err.outcome.stderr]) {
-      text.split("\n").filter((l) => l !== "").forEach((l) => io.log(l));
-    }
-  } else {
-    io.log(said);
-  }
-  const status = err instanceof WbRefusal && err.outcome ? ` with exit status ${err.outcome.code}` : "";
-  io.fail(`${words} failed${status}. ${said}`);
 }
 
 /** The plan of the change: the one that holds it, or the one the person picks where several do; none where none does. */
