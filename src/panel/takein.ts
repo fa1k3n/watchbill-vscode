@@ -229,12 +229,12 @@ export function openPlans(panel: Panel | undefined): string[] {
   return [...new Set(names)];
 }
 
-/** The plan named, where the reading shown has its row: never the webview's word alone. */
+/** The plan named, where the reading shown has its row and it is not done (#126): never the webview's word alone. */
 function planIn(panel: Panel | undefined, plan: unknown): string | undefined {
   if (!panel || typeof plan !== "string") {
     return undefined;
   }
-  return panel.groups.some((g) => g.rows.some((r) => r.number === plan)) ? plan : undefined;
+  return panel.groups.some((g) => g.rows.some((r) => r.number === plan && r.category !== "done")) ? plan : undefined;
 }
 
 /**

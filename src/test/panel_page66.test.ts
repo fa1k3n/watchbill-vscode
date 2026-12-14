@@ -224,6 +224,7 @@ test("the gear raises a contextmenu from itself, after the row's own data names 
     webviewSection: "job",
     job: ACCEPT,
     action: "accept",
+    done: false,
     preventDefaultContextMenuItems: true,
   });
   assert.equal(gear.attrs["aria-label"], "Manage 184");

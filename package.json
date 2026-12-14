@@ -226,7 +226,7 @@
         },
         {
           "command": "watchbill.addJob",
-          "when": "webviewId == 'watchbill.panel' && webviewSection == 'job'",
+          "when": "webviewId == 'watchbill.panel' && webviewSection == 'job' && !done",
           "group": "2_plan@1"
         }
       ],

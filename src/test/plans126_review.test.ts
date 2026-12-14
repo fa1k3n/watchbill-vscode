@@ -36,7 +36,7 @@ test("#126 (f1): Add a job… on a done plan runs nothing and asks nothing", asy
   const ui = new Proxy({}, { get: (_t, key) => (...args: unknown[]) => (asked.push(String(key)), key === "selection" ? undefined : Promise.resolve(args.length ? undefined : "issue")) }) as unknown as TakeUi;
   const runs: string[][] = [];
   const io: Io = { log: () => {}, fail: () => {}, progress: (task) => task(), exec: async (_p, args) => (runs.push(args), { code: 0, stdout: "", stderr: "" }) };
-  const tracker = { version: async () => "0.14.0", word: async () => "github" } as unknown as Parameters<typeof addJob>[5];
+  const tracker = { version: async () => "0.14.0", word: async () => "acme" } as unknown as Parameters<typeof addJob>[5];
   await addJob(ui, { trusted: true, flatpak: false, folder: "/work/brake" }, io, panelOf([planOf("done"), planOf("in_the_flow")]), "9", tracker);
   assert.deepEqual(runs, []);
   assert.deepEqual(asked, []);
