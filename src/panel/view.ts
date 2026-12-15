@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import { Throttle } from "../wb/throttle";
 import { Terminals } from "../wb/terminals";
 import { Where, WbRefusal } from "../wb/run";
-import { activeJob, actOn, askRoles, revealJob, Runtime, startRole, typeStatus } from "./commands";
+import { activeJob, actOn, openRoles, revealJob, Runtime, startRole, typeStatus } from "./commands";
 import { makeNonce, panelHtml } from "./html";
 import { FOLDER_KEY, fromKept, keepShowDone, KEY, keptFor, Showing, SHOW_DONE_KEY, showDoneOf } from "./last";
 import { existsSync } from "node:fs";
@@ -160,6 +160,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   moved(): Promise<void> {
     this.moves.moved();
     this.showing.clear();
+    this.listed.clear();
     this.lastRead = undefined;
     this.restore(undefined);
     return this.refresh();
@@ -402,29 +403,27 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   }
 
   /**
-   * A card's ▾ was opened (#114): `askRoles` runs the dry run once, with progress on the view, and its items are posted
-   * to the page. Only then, never on a reading. The plan is the reading's row whose step is a start, never the webview's
-   * word alone. A failure is said as any of `wb`, and the page is sent no items, which closes the ▾. The items are kept
-   * for the plan, so that a pick is held to them (the review of PR #116, f5): a cache, asked of `wb` again at each open.
+   * A card's ▾ was opened (#114): `openRoles` runs the dry run once, with progress on the view, and its items are posted
+   * to the page, or the line that says why there are none (#130). Only then, never on a reading. The items are kept for
+   * the plan, so that a pick is held to them (the review of PR #116, f5): a cache, asked of `wb` again at each open.
    */
   private roles(number: unknown): void {
-    const runtime = this.runtime;
-    if (this.loaded?.state !== "shown" || typeof number !== "string" || !runtime) {
-      return;
+    if (typeof number === "string") {
+      this.listed.delete(number);
     }
-    const row = this.loaded.panel.groups.flatMap((g) => g.rows).find((r) => r.number === number);
-    if (row?.action?.kind !== "start") {
-      return;
-    }
-    const plan = row.number;
-    this.listed.delete(plan);
-    void askRoles(plan, row.action.role, this.where(), runtime.io).then((items) => {
-      this.listed.set(plan, items);
+    void openRoles(this.shownPanel(), number, () => this.where(), this.runtime?.io, this.asking).then((answer) => {
+      if (!answer) {
+        return;
+      }
+      this.listed.set(answer.number, answer.items);
       if (this.view) {
-        void this.view.webview.postMessage({ type: "roles", number: plan, items });
+        void this.view.webview.postMessage({ type: "roles", ...answer });
       }
     });
   }
+
+  /** The plans whose dry run for a ▾ runs now (#130). */
+  private readonly asking = new Set<string>();
 
   /** The items of the last dry run of each plan whose ▾ was opened (#114). */
   private readonly listed = new Map<string, RoleItem[]>();

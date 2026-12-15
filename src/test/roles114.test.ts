@@ -153,7 +153,8 @@ function askIo(outcome: { code: number; stdout: string; stderr: string }) {
 
 test("#114: the ▾ asks wb with progress on the view and gives its items, saying nothing where wb gives its roles", async () => {
   const { io, failed, progress } = askIo({ code: 1, stdout: golden("whole_plan"), stderr: "" });
-  const items = await askRoles(PLAN, "tester", trusted, io);
+  const { items, line } = await askRoles(PLAN, "tester", trusted, io);
+  assert.equal(line, null);
   assert.deepEqual(items.map((i) => i.role), ["tester", "planner", "coder", "reviewer", "fixer", "officer"]);
   assert.equal(progress(), 1);
   assert.deepEqual(failed, []);
@@ -162,7 +163,7 @@ test("#114: the ▾ asks wb with progress on the view and gives its items, sayin
 test("#114: a dry run wb refuses with no line of a role is said as any failure of wb: its words in the Output channel and an error with them, and no item", async () => {
   const said = "wb: plan brake-controller: the organisation's file cannot be read";
   const { io, log, failed } = askIo({ code: 1, stdout: "", stderr: `${said}\n` });
-  const items = await askRoles(PLAN, "tester", trusted, io);
+  const { items } = await askRoles(PLAN, "tester", trusted, io);
   assert.deepEqual(items, []);
   assert.ok(log.includes(said), JSON.stringify(log));
   assert.equal(failed.length, 1);
@@ -171,7 +172,7 @@ test("#114: a dry run wb refuses with no line of a role is said as any failure o
 
 test("#114: a dry run that ends with 2 is said as any failure of wb, and gives no item", async () => {
   const { io, log, failed } = askIo({ code: 2, stdout: "", stderr: "wb start: no plan brake-controller\n" });
-  const items = await askRoles(PLAN, "tester", trusted, io);
+  const { items } = await askRoles(PLAN, "tester", trusted, io);
   assert.deepEqual(items, []);
   assert.ok(log.includes("wb start: no plan brake-controller"), JSON.stringify(log));
   assert.equal(failed.length, 1);
@@ -438,6 +439,6 @@ test("#114: the view reads the page's roles and start messages", () => {
   const view = readFileSync(join(__dirname, "..", "..", "src", "panel", "view.ts"), "utf8");
   assert.match(view, /m\.type === "roles"/);
   assert.match(view, /m\.type === "start"/);
-  assert.match(view, /askRoles\(/);
+  assert.match(view, /openRoles\(/);
   assert.match(view, /startRole\(/);
 });
