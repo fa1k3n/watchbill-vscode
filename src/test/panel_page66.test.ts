@@ -270,7 +270,7 @@ test("the action icon on a row posts the row's number and nothing else, for each
     ["waiting_on_a_person", ANSWER, undefined],
   ] as const) {
     const p = shown([name]);
-    const button = p.row(number).querySelector(".check, .play, .reply")!;
+    const button = p.row(number).querySelector(".check, .play, .question")!;
     if (label) assert.equal(button.attrs["aria-label"], label);
     p.click(button);
     assert.deepEqual(p.sent.at(-1), { type: "act", number });
