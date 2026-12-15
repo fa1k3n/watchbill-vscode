@@ -188,6 +188,7 @@ test("#130 f1: an answer moves the focus only from the ▾, and only where the w
   // The window lost the focus and the page was not told: the roles are drawn, and the keyboard stays where it is.
   const p = clicked();
   p.doc.windowFocused = false;
+  p.doc.focused = null;
   answer(p, { items: ITEMS });
   assert.equal(p.doc.hasFocus(), false);
   // The focus moved on within the page.

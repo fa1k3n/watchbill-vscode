@@ -451,6 +451,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
   // click with a line that wb is asked; the items take its place, or a line that says why there are none (#130).
   const ASKING = "Asking wb\u2026";
   let rolesFor = null, roleItems = null, roleLine = null;
+  // Where the page was scrolled when the menu was placed.
+  let rolesAt = 0;
   const rolesButtonOf = (number) => [...list.querySelectorAll(".roles")].find((b) => b.dataset.number === number);
   const roleMenuEl = el("div", "rolemenu");
   roleMenuEl.setAttribute("role", "menu");
@@ -497,6 +499,15 @@ export function panelHtml(nonce: string, cspSource: string): string {
   document.addEventListener("keydown", (e) => { if (rolesFor !== null && e.key === "Tab") closeRoles(false); });
   // Heard on its way down, since the row's controls stop their clicks; a ▾ opens and closes by its own click.
   document.addEventListener("click", (e) => { if (rolesFor !== null && !roleMenuEl.contains(e.target) && !e.target.closest(".roles")) closeRoles(false); }, true);
+  // As VS Code's menus, it closes when the person goes to another part of the window, whatever it shows, so that roles
+  // that come late never take the keyboard; a ▾ opened again waits for the same dry run (the review of PR #131, f1).
+  window.addEventListener("blur", () => { if (rolesFor !== null) closeRoles(false); });
+  // And when what is under it scrolls (the review of PR #131, f2). A redraw puts the page's scroll back where it was,
+  // and the menu's own scroll leaves the page's alone: neither moves the ▾ from its menu.
+  window.addEventListener("scroll", () => {
+    const scroller = document.scrollingElement;
+    if (rolesFor !== null && scroller && scroller.scrollTop !== rolesAt) closeRoles(false);
+  }, true);
   // A role is picked only where wb would start it: a greyed item does nothing, and the menu stays open, as VS Code's.
   function pickRole(b) {
     const item = roleItems && roleItems.find((i) => i.role === b.dataset.role);
@@ -543,6 +554,13 @@ export function panelHtml(nonce: string, cspSource: string): string {
       const again = [...roleMenuEl.querySelectorAll("button")].find((b) => b.dataset.role === had);
       if (again) again.focus();
     }
+  }
+  // Placed once the page's scroll is back where it was, or the menu would stand where the ▾ was while it was drawn.
+  function placeRoles() {
+    const button = rolesFor === null ? undefined : rolesButtonOf(rolesFor);
+    if (!button || roleMenuEl.hidden) return;
+    const scroller = document.scrollingElement;
+    rolesAt = scroller ? scroller.scrollTop : 0;
     // Under the ▾, its right edge with the ▾'s, as VS Code opens a split button's menu; above it where it does not fit.
     // Where it fits neither way, as with many reasons, it stays within the page, and scrolls past the page's height.
     const at = button.getBoundingClientRect();
@@ -632,6 +650,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
     if (refocus) refocus.focus();
     refocus = null;
     if (scroller) scroller.scrollTop = scrolled;
+    placeRoles();
     if (peekAgain) showPeek(peekAgain[0], peekAgain[1]);
   }
 
@@ -792,7 +811,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
               render();
               // The focus is on the ▾, as after a click in VS Code, so that the keys reach the menu's line.
               const again = rolesButtonOf(r.number);
-              if (again) again.focus();
+              if (again) again.focus({ preventScroll: true });
               vscode.postMessage({ type: "roles", number: r.number });
             };
             mark(more, r.number, "roles");
@@ -847,10 +866,14 @@ export function panelHtml(nonce: string, cspSource: string): string {
         render();
         return;
       }
+      // The keyboard goes to the roles only from the ▾, or where a redraw lost it to the body, and only in a window
+      // that has it: never from where the person went on to (the review of PR #131, f1).
+      const at = document.activeElement;
+      const waits = document.hasFocus() && (!at || at === document.body || at === rolesButtonOf(rolesFor));
       roleItems = e.data.items;
       render();
       const first = roleMenuEl.querySelector("button");
-      if (first) first.focus();
+      if (first && waits) first.focus();
       return;
     }
     // A Start selects its job's row (#85): the focus stays where it is, and it is no reading.

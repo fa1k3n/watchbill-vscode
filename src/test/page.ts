@@ -431,7 +431,9 @@ export function page(saved?: unknown): Page {
       scrollListeners.forEach((f) => f(ev));
     },
     blur: () => {
+      // As in Chromium, whose frame has no focused element once another frame has the focus.
       doc.windowFocused = false;
+      doc.focused = null;
       blurListeners.forEach((f) => f());
     },
   };

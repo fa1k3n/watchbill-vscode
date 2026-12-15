@@ -160,6 +160,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   moved(): Promise<void> {
     this.moves.moved();
     this.showing.clear();
+    this.listed.clear();
     this.lastRead = undefined;
     this.restore(undefined);
     return this.refresh();
@@ -410,7 +411,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     if (typeof number === "string") {
       this.listed.delete(number);
     }
-    void openRoles(this.shownPanel(), number, this.where(), this.runtime?.io, this.asking).then((answer) => {
+    void openRoles(this.shownPanel(), number, () => this.where(), this.runtime?.io, this.asking).then((answer) => {
       if (!answer) {
         return;
       }

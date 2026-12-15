@@ -122,12 +122,13 @@ export async function askRoles(plan: string, next: string | null, where: Where, 
  * What the page is told when the ▾ of `number` opens (#130). The plan is the row of the reading shown whose step is a
  * start, never the webview's word alone; where there is none, or nothing can run yet, a line says so, since the page's
  * menu is open and waits. The dry run may take many seconds: a ▾ closed and opened again while `wb` is asked waits for
- * the same run, kept in `asking`, and `undefined` is given, as where no plan is named.
+ * the same run, kept in `asking`, and `undefined` is given, as where no plan is named. So it is where the panel has
+ * moved to another repository when `wb` has answered: `where` is asked again then (the review of PR #131, f3).
  */
 export async function openRoles(
   panel: Panel | undefined,
   number: unknown,
-  where: Where,
+  where: () => Where,
   io: Io | undefined,
   asking: Set<string>,
 ): Promise<({ number: string } & RolesAnswer) | undefined> {
@@ -141,13 +142,15 @@ export async function openRoles(
   if (!io) {
     return { number, items: [], line: "The extension cannot run wb yet. Try again in a moment." };
   }
-  const key = `${where.folder ?? ""}\n${number}`;
+  const asked = where();
+  const key = `${asked.folder ?? ""}\n${number}`;
   if (asking.has(key)) {
     return undefined;
   }
   asking.add(key);
   try {
-    return { number, ...(await askRoles(number, row.action.role, where, io)) };
+    const answer = await askRoles(number, row.action.role, asked, io);
+    return where().folder === asked.folder ? { number, ...answer } : undefined;
   } finally {
     asking.delete(key);
   }
