@@ -1,6 +1,6 @@
 import { checkWhere, Io, runVisible, WbRefusal, Where } from "../wb/run";
 import { readStarts } from "../wb/start";
-import { RoleItem, roleMenu } from "./roles";
+import { NO_ROLE, RoleItem, roleMenu, RolesAnswer } from "./roles";
 import { JobTerminalLike, JobTerminals } from "../wb/jobterminals";
 import { Terminals } from "../wb/terminals";
 import { Action, Panel, sessionRuns } from "./model";
@@ -102,17 +102,54 @@ export async function actOn(rt: Runtime, where: Where, job: string, action: Acti
  * A card's ▾ was opened (#114): `wb start <plan> -n --format json` is run once, through the one module that runs `wb`,
  * with progress on the view, and its items are given, the next role first. A failure of `wb` is said as any other, as
  * `runVisible` says it: what `wb` wrote in the Output channel and an error notification with "Show Output"; then no
- * item is given, which closes the ▾ (the review of PR #116, f1).
+ * item is given (the review of PR #116, f1), and the first line of the failure is given for the menu to say (#130).
  */
-export async function askRoles(plan: string, next: string | null, where: Where, io: Io): Promise<RoleItem[]> {
+export async function askRoles(plan: string, next: string | null, where: Where, io: Io): Promise<RolesAnswer> {
   const words = `wb start ${plan} -n --format json`;
   try {
     const starts = await io.progress(() => readStarts(plan, where, io.exec));
     // No launcher is named by anything yet (#112): each item says Start.
-    return roleMenu(plan, next, starts, null);
+    const items = roleMenu(plan, next, starts, null);
+    return { items, line: items.length > 0 ? null : NO_ROLE };
   } catch (err) {
     sayFailure(io, words, err);
-    return [];
+    const said = (err instanceof Error ? err.message : String(err)).split("\n", 1)[0];
+    return { items: [], line: `wb start -n failed. ${said}` };
+  }
+}
+
+/**
+ * What the page is told when the ▾ of `number` opens (#130). The plan is the row of the reading shown whose step is a
+ * start, never the webview's word alone; where there is none, or nothing can run yet, a line says so, since the page's
+ * menu is open and waits. The dry run may take many seconds: a ▾ closed and opened again while `wb` is asked waits for
+ * the same run, kept in `asking`, and `undefined` is given, as where no plan is named.
+ */
+export async function openRoles(
+  panel: Panel | undefined,
+  number: unknown,
+  where: Where,
+  io: Io | undefined,
+  asking: Set<string>,
+): Promise<({ number: string } & RolesAnswer) | undefined> {
+  if (typeof number !== "string") {
+    return undefined;
+  }
+  const row = panel?.groups.flatMap((g) => g.rows).find((r) => r.number === number);
+  if (row?.action?.kind !== "start") {
+    return { number, items: [], line: "The last reading of wb names no role to start on this plan." };
+  }
+  if (!io) {
+    return { number, items: [], line: "The extension cannot run wb yet. Try again in a moment." };
+  }
+  const key = `${where.folder ?? ""}\n${number}`;
+  if (asking.has(key)) {
+    return undefined;
+  }
+  asking.add(key);
+  try {
+    return { number, ...(await askRoles(number, row.action.role, where, io)) };
+  } finally {
+    asking.delete(key);
   }
 }
 

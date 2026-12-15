@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { agoOf } from "./last";
 import { formatWait, GROUP_KEYS, peekTop } from "./model";
+import { NO_ROLE } from "./roles";
 
 /** A nonce for the page's content security policy: 16 random bytes. */
 export function makeNonce(): string {
@@ -79,11 +80,17 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .row.selected .roles { color: inherit; }
   .roles:hover, .roles[aria-expanded="true"] { background: var(--vscode-toolbar-hoverBackground); }
   .roles:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
-  .rolemenu { position: fixed; z-index: 4; min-width: 180px; max-width: calc(100vw - 16px); padding: 4px 0; background: var(--vscode-menu-background); color: var(--vscode-menu-foreground); border: 1px solid var(--vscode-menu-border, var(--vscode-widget-border, transparent)); border-radius: 3px; box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent); }
-  .rolemenu button { display: flex; width: 100%; gap: 12px; padding: 3px 10px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .rolemenu { position: fixed; z-index: 4; box-sizing: border-box; min-width: 180px; max-height: calc(100vh - 16px); overflow-y: auto; padding: 4px 0; background: var(--vscode-menu-background); color: var(--vscode-menu-foreground); border: 1px solid var(--vscode-menu-border, var(--vscode-widget-border, transparent)); border-radius: 3px; box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent); }
+  .rolemenu[hidden] { display: none; }
+  /* While wb is asked, and where it gives no role: one quiet line in the menu's place (#130). */
+  .rolemenu .asked { padding: 3px 10px; opacity: .8; overflow-wrap: anywhere; }
+  .rolemenu button { display: flex; flex-wrap: wrap; width: 100%; gap: 0 12px; padding: 3px 10px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .rolemenu button:hover:not(.refused), .rolemenu button:focus-visible { background: var(--vscode-menu-selectionBackground); color: var(--vscode-menu-selectionForeground); outline: none; }
   /* Greyed as VS Code greys a menu's item it cannot do, yet reached by the keys and read (the review of PR #116, f2). */
-  .rolemenu button.refused { opacity: .5; cursor: default; }
+  .rolemenu button.refused { color: var(--vscode-disabledForeground, inherit); cursor: default; }
+  /* wb's reason, under the name of the role it refuses: quieter than a name, and not greyed, so that it is read (#130). */
+  .rolemenu .why { flex-basis: 100%; font-size: 11px; color: var(--vscode-descriptionForeground); white-space: pre-line; overflow-wrap: anywhere; }
+  .rolemenu button.refused:focus-visible .why { color: inherit; }
   .rolemenu button.next { font-weight: 600; }
   .rolemenu .mark { margin-left: auto; font-weight: 400; opacity: .7; }
   .chevron { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 18px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
@@ -440,20 +447,23 @@ export function panelHtml(nonce: string, cspSource: string): string {
   document.addEventListener("click", (e) => { if (menuOpen && !menu.contains(e.target)) { menuOpen = false; focusKey = null; render(); } });
   document.addEventListener("keydown", (e) => { if (menuOpen && e.key === "Escape" && e.target !== input) closeMenu(); });
   // The ▾ of a card's ▶ (#114): it asks the extension for the roles when it opens, and only then; the extension runs
-  // wb start <plan> -n --format json and posts the items back. The menu is drawn only once they come, for the ▾ open.
-  let rolesFor = null, roleItems = null;
+  // wb start <plan> -n --format json and posts the items back. That may take many seconds, so the menu opens at the
+  // click with a line that wb is asked; the items take its place, or a line that says why there are none (#130).
+  const ASKING = "Asking wb\u2026";
+  let rolesFor = null, roleItems = null, roleLine = null;
+  const rolesButtonOf = (number) => [...list.querySelectorAll(".roles")].find((b) => b.dataset.number === number);
   const roleMenuEl = el("div", "rolemenu");
   roleMenuEl.setAttribute("role", "menu");
   roleMenuEl.hidden = true;
   function closeRoles(refocus) {
-    const was = rolesFor;
+    // The rows are not drawn again: a click that closes the menu goes on to its own control (#130).
+    const back = rolesFor === null ? undefined : rolesButtonOf(rolesFor);
     rolesFor = null;
     roleItems = null;
-    render();
-    if (refocus && was !== null) {
-      const back = [...list.querySelectorAll(".roles")].find((b) => b.dataset.number === was);
-      if (back) back.focus();
-    }
+    roleLine = null;
+    drawRoles(null);
+    if (back) back.setAttribute("aria-expanded", "false");
+    if (refocus && back) back.focus();
   }
   // As VS Code's menus: Up and Down move over every item, a greyed one too, round the ends; Home and End go to the
   // first and the last; Enter or Space picks the focused item where it can be picked; Escape and Tab close the menu.
@@ -481,10 +491,12 @@ export function panelHtml(nonce: string, cspSource: string): string {
       closeRoles(false);
     }
   };
-  // Escape closes the ▾'s menu in every state, also while wb is asked and nothing is drawn yet, and gives the focus back
-  // to the ▾ (the review of PR #116, f2). The menu's own keys stop it before it comes here.
+  // Escape closes the ▾'s menu in every state, also while wb is asked, and gives the focus back to the ▾ (the review of
+  // PR #116, f2); Tab from the ▾ closes it too, and goes on. The menu's own keys stop Escape before it comes here.
   document.addEventListener("keydown", (e) => { if (rolesFor !== null && e.key === "Escape" && e.target !== input) { e.preventDefault(); closeRoles(true); } });
-  document.addEventListener("click", (e) => { if (rolesFor !== null && !roleMenuEl.contains(e.target)) closeRoles(false); });
+  document.addEventListener("keydown", (e) => { if (rolesFor !== null && e.key === "Tab") closeRoles(false); });
+  // Heard on its way down, since the row's controls stop their clicks; a ▾ opens and closes by its own click.
+  document.addEventListener("click", (e) => { if (rolesFor !== null && !roleMenuEl.contains(e.target) && !e.target.closest(".roles")) closeRoles(false); }, true);
   // A role is picked only where wb would start it: a greyed item does nothing, and the menu stays open, as VS Code's.
   function pickRole(b) {
     const item = roleItems && roleItems.find((i) => i.role === b.dataset.role);
@@ -498,23 +510,26 @@ export function panelHtml(nonce: string, cspSource: string): string {
     const active = document.activeElement;
     const had = active && roleMenuEl.contains(active) && active.dataset ? active.dataset.role : undefined;
     roleMenuEl.replaceChildren();
-    if (!button || roleItems === null) { roleMenuEl.hidden = true; return; }
-    roleMenuEl.setAttribute("aria-label", "Roles to start");
-    roleItems.forEach((item, i) => {
+    if (!button) { roleMenuEl.hidden = true; return; }
+    // A menu holds items: while there are none, it is read as a status.
+    roleMenuEl.setAttribute("role", roleItems ? "menu" : "status");
+    if (roleItems) roleMenuEl.setAttribute("aria-label", "Roles to start"); else roleMenuEl.removeAttribute("aria-label");
+    if (!roleItems) roleMenuEl.append(el("div", "asked", roleLine));
+    (roleItems || []).forEach((item, i) => {
       const b = el("button", [item.next ? "next" : "", item.refused ? "refused" : ""].filter((c) => c).join(" "));
       b.setAttribute("role", "menuitem");
       b.dataset.role = item.role;
       b.tabIndex = -1;
+      b.setAttribute("aria-label", item.label + (item.next ? ", next" : ""));
       b.append(el("span", "", item.label));
       if (item.next) b.append(el("span", "mark", "next"));
       if (item.refused) {
-        // Greyed, with wb's words as its hover and its description, read where the item is reached: wb would not
-        // start it now. Not disabled, which would take it out of the keys, as VS Code's menus keep a greyed item.
+        // Greyed, with wb's words under its name (#130), as its hover and as its description, read where the item is
+        // reached: wb would not start it now. Not disabled, which would take it out of the keys, as VS Code's menus keep a greyed item.
         b.setAttribute("aria-disabled", "true");
         b.title = item.refused;
-        const why = el("span", "", item.refused);
+        const why = el("span", "why", item.refused);
         why.id = "role-why-" + i;
-        why.hidden = true;
         b.append(why);
         b.setAttribute("aria-describedby", why.id);
       } else {
@@ -529,11 +544,16 @@ export function panelHtml(nonce: string, cspSource: string): string {
       if (again) again.focus();
     }
     // Under the ▾, its right edge with the ▾'s, as VS Code opens a split button's menu; above it where it does not fit.
+    // Where it fits neither way, as with many reasons, it stays within the page, and scrolls past the page's height.
     const at = button.getBoundingClientRect();
+    // Measured from the left, as the room of the page's scrollbar is at the right.
+    roleMenuEl.style.left = "0px";
+    roleMenuEl.style.maxWidth = Math.min(360, at.right - 8) + "px";
+    roleMenuEl.style.left = Math.max(8, at.right - roleMenuEl.getBoundingClientRect().width) + "px";
     const high = roleMenuEl.offsetHeight;
-    const below = at.bottom + 2 + high <= window.innerHeight || at.top - 2 - high < 0;
-    roleMenuEl.style.top = (below ? at.bottom + 2 : at.top - 2 - high) + "px";
-    roleMenuEl.style.right = Math.max(0, (window.innerWidth || at.right) - at.right) + "px";
+    const under = at.bottom + 2, over = at.top - 2 - high;
+    const y = under + high <= window.innerHeight ? under : over >= 0 ? over : Math.max(8, window.innerHeight - high - 8);
+    roleMenuEl.style.top = y + "px";
   }
   const search = el("div", "search");
   search.append(input, clear, funnel);
@@ -761,14 +781,18 @@ export function panelHtml(nonce: string, cspSource: string): string {
             more.setAttribute("aria-label", "Start another role of " + r.title);
             more.title = "Start another role";
             more.setAttribute("aria-haspopup", "menu");
-            more.setAttribute("aria-expanded", String(rolesFor === r.number && roleItems !== null));
+            more.setAttribute("aria-expanded", String(rolesFor === r.number));
             more.append(codicon(CHEVRON_DOWN));
             more.onclick = (e) => {
               e.stopPropagation();
               if (rolesFor === r.number) { closeRoles(false); return; }
               rolesFor = r.number;
               roleItems = null;
+              roleLine = ASKING;
               render();
+              // The focus is on the ▾, as after a click in VS Code, so that the keys reach the menu's line.
+              const again = rolesButtonOf(r.number);
+              if (again) again.focus();
               vscode.postMessage({ type: "roles", number: r.number });
             };
             mark(more, r.number, "roles");
@@ -816,7 +840,13 @@ export function panelHtml(nonce: string, cspSource: string): string {
     // The roles of the ▾ that is open, from wb's dry run (#114); an answer for another plan, or none open, draws nothing.
     if (e.data && e.data.type === "roles") {
       if (rolesFor === null || e.data.number !== rolesFor) return;
-      if (!Array.isArray(e.data.items) || e.data.items.length === 0) { closeRoles(true); return; }
+      // No role to draw: the menu stays open and says why, never nothing (#130).
+      if (!Array.isArray(e.data.items) || e.data.items.length === 0) {
+        roleItems = null;
+        roleLine = e.data.line || ${JSON.stringify(NO_ROLE)};
+        render();
+        return;
+      }
       roleItems = e.data.items;
       render();
       const first = roleMenuEl.querySelector("button");

@@ -142,3 +142,12 @@ test("#130: a menu that fits neither under the ▾ nor over it stays within the 
   answer(p, { items: ITEMS });
   assert.equal(menu(p).style.top, "12px");
 });
+
+test("#130: the menu's right edge is the ▾'s, and it keeps clear of the page's left edge", () => {
+  const p = clicked();
+  menu(p).rect = { ...menu(p).rect, width: 200 };
+  // The ▾ of the made-up page ends at 300.
+  answer(p, { items: ITEMS });
+  assert.equal(menu(p).style.left, "100px");
+  assert.equal(menu(p).style.maxWidth, "292px");
+});
