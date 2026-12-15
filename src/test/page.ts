@@ -86,12 +86,14 @@ export class El {
   layoutHeight = 100;
   scrolledIntoView = 0;
   listeners: Record<string, ((e: FakeEvent) => void)[]> = {};
+  /** The listeners added with capture: run first, from the document down. */
+  captures: Record<string, ((e: FakeEvent) => void)[]> = {};
   [k: string]: unknown;
   constructor(
     public tag: string,
     public doc: Doc | null,
   ) {
-    hide(this, "parent", "doc", "listeners", "classList");
+    hide(this, "parent", "doc", "listeners", "captures", "classList");
   }
   classes(): string[] {
     return this.className.split(" ").filter((x) => x);
@@ -205,14 +207,17 @@ export class El {
   scrollIntoView(): void {
     this.scrolledIntoView++;
   }
-  addEventListener(type: string, f: (e: FakeEvent) => void): void {
-    (this.listeners[type] ??= []).push(f);
+  addEventListener(type: string, f: (e: FakeEvent) => void, capture = false): void {
+    ((capture ? this.captures : this.listeners)[type] ??= []).push(f);
   }
   /** The handler property of the event first, then the listeners, up the tree where the event bubbles. */
   dispatchEvent(ev: FakeEvent): boolean {
     ev.target = this;
     // The path is fixed when the event starts, as in a browser: a handler that draws the page again does not cut it.
     const path = ancestry(this, ev.bubbles);
+    for (const e of ancestry(this, true).reverse()) {
+      for (const f of e.captures[ev.type] ?? []) f(ev);
+    }
     for (const e of path) {
       if (ev.stopped) break;
       const h = e[`on${ev.type}`];
