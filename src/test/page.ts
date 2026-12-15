@@ -157,7 +157,10 @@ export class El {
     return (this as El) === this.doc || (this.parent?.attached() ?? false);
   }
   focus(): void {
-    if (this.attached()) this.doc!.focused = this;
+    if (!this.attached()) return;
+    this.doc!.focused = this;
+    // As a browser does for a frame: focusing an element takes the keyboard from wherever the person is.
+    this.doc!.windowFocused = true;
   }
   contains(other: unknown): boolean {
     for (let e = other as El | null; e; e = e.parent) if (e === this) return true;
@@ -231,13 +234,20 @@ export class El {
 class Doc extends El {
   focused: El | null = null;
   scrollingElement = new El("html", this);
+  /** Whether the page's window has the focus (#130): a test takes it away with `blur`. */
+  windowFocused = true;
+  /** What has the focus where no element was given it, as in a browser. */
+  body: El | null = null;
+  hasFocus(): boolean {
+    return this.windowFocused;
+  }
   constructor() {
     super("#document", null);
     this.doc = this;
     hide(this, "focused", "scrollingElement");
   }
   get activeElement(): El {
-    return this.focused && this.focused.attached() ? this.focused : this;
+    return this.focused && this.focused.attached() ? this.focused : (this.body ?? this);
   }
   createElement(tag: string): El {
     return new El(tag, this);
@@ -276,7 +286,9 @@ export interface Page {
   hover(e: El): void;
   leave(e: El, to?: El | null): void;
   /** The page's scroll listeners, as the window's `scroll` event. */
-  scroll(): void;
+  scroll(target?: El): void;
+  /** The person goes to another part of VS Code: the page's window loses the focus. */
+  blur(): void;
   /** The page's window, for a test that sets its size. */
   window: { innerHeight: number; scrollX: number; scrollY: number };
 }
@@ -289,6 +301,7 @@ export function page(saved?: unknown): Page {
   const script = /<script nonce="n">([\s\S]*)<\/script>/.exec(html)![1];
   const doc = new Doc();
   const body = doc.createElement("body");
+  doc.body = body;
   doc.append(body);
   const root = doc.createElement("div");
   root.id = "root";
@@ -298,7 +311,8 @@ export function page(saved?: unknown): Page {
   const states: Page["states"] = [];
   const sent: any[] = [];
   const messageListeners: ((e: { data: unknown }) => void)[] = [];
-  const scrollListeners: (() => void)[] = [];
+  const scrollListeners: ((e: FakeEvent) => void)[] = [];
+  const blurListeners: (() => void)[] = [];
   const window = {
     innerHeight: 600,
     scrollX: 0,
@@ -306,6 +320,7 @@ export function page(saved?: unknown): Page {
     addEventListener: (type: string, f: any) => {
       if (type === "message") messageListeners.push(f);
       if (type === "scroll") scrollListeners.push(f);
+      if (type === "blur") blurListeners.push(f);
     },
   };
   const vscode = {
@@ -411,7 +426,14 @@ export function page(saved?: unknown): Page {
     },
     hover: (e) => void e.dispatchEvent(new FakeEvent("mouseenter", {}, false)),
     leave: (e, to = null) => void e.dispatchEvent(new FakeEvent("mouseleave", { relatedTarget: to }, false)),
-    scroll: () => scrollListeners.forEach((f) => f()),
+    scroll: (target = doc) => {
+      const ev = new FakeEvent("scroll", { target });
+      scrollListeners.forEach((f) => f(ev));
+    },
+    blur: () => {
+      doc.windowFocused = false;
+      blurListeners.forEach((f) => f());
+    },
   };
 }
 

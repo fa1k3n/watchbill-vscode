@@ -78,7 +78,7 @@ test("#130: a dry run that ends well and gives no role says so in a line, and is
 
 test("#130: opening the ▾ of a tested plan gives its roles, the coder first", async () => {
   const { io, runs } = ioOf(gives(1, WHOLE));
-  const answer = await openRoles(panelOf([tested()]), PLAN, trusted, io, new Set());
+  const answer = await openRoles(panelOf([tested()]), PLAN, () => trusted, io, new Set());
   assert.equal(answer?.number, PLAN);
   assert.equal(answer?.line, null);
   assert.equal(answer?.items[0].role, "coder");
@@ -94,12 +94,12 @@ test("#130: where the extension cannot ask, the page is told so in a line, and n
     [panel, "184", io],
     [panel, "gone", io],
   ] as const) {
-    const answer = await openRoles(p, number, trusted, i, new Set());
+    const answer = await openRoles(p, number, () => trusted, i, new Set());
     assert.equal(answer?.number, number);
     assert.deepEqual(answer?.items, []);
     assert.ok(answer?.line, `no line for ${number}`);
   }
-  assert.equal(await openRoles(panel, 7, trusted, io, new Set()), undefined, "no plan is named: there is no menu to tell");
+  assert.equal(await openRoles(panel, 7, () => trusted, io, new Set()), undefined, "no plan is named: there is no menu to tell");
   assert.deepEqual(runs, []);
 });
 
@@ -109,12 +109,12 @@ test("#130: a ▾ closed and opened again while wb is asked waits for the same d
   const { io, runs } = ioOf(slow);
   const asking = new Set<string>();
   const panel = panelOf([tested()]);
-  const first = openRoles(panel, PLAN, trusted, io, asking);
-  assert.equal(await openRoles(panel, PLAN, trusted, io, asking), undefined);
+  const first = openRoles(panel, PLAN, () => trusted, io, asking);
+  assert.equal(await openRoles(panel, PLAN, () => trusted, io, asking), undefined);
   assert.equal(runs.length, 1);
   end();
   assert.equal((await first)?.items[0].role, "coder");
-  const again = openRoles(panel, PLAN, trusted, io, asking);
+  const again = openRoles(panel, PLAN, () => trusted, io, asking);
   assert.equal(runs.length, 2);
   end();
   await again;
@@ -124,4 +124,30 @@ test("#130: the view posts the line with the items", () => {
   const view = readFileSync(join(__dirname, "..", "..", "src", "panel", "view.ts"), "utf8");
   assert.match(view, /openRoles\(/);
   assert.match(view, /type: "roles", \.\.\.answer/);
+});
+
+test("#130 f3: an answer asked in a folder no longer shown is dropped, and one asked again in the new folder is given", async () => {
+  const ends: (() => void)[] = [];
+  const cwds: (string | undefined)[] = [];
+  const { io } = ioOf((_program, _args, cwd) => {
+    cwds.push(cwd);
+    return new Promise((resolve) => ends.push(() => resolve({ code: 1, stdout: WHOLE, stderr: "" })));
+  });
+  let folder = "/work/brake";
+  const where = () => ({ ...trusted, folder });
+  const asking = new Set<string>();
+  const panel = panelOf([tested()]);
+  const old = openRoles(panel, PLAN, where, io, asking);
+  folder = "/work/other";
+  const now = openRoles(panel, PLAN, where, io, asking);
+  assert.deepEqual(cwds, ["/work/brake", "/work/other"]);
+  ends[0]();
+  assert.equal(await old, undefined, "the first repository's roles are not given");
+  ends[1]();
+  assert.equal((await now)?.items[0].role, "coder");
+});
+
+test("#130 f3: a move forgets the roles listed before it", () => {
+  const view = readFileSync(join(__dirname, "..", "..", "src", "panel", "view.ts"), "utf8");
+  assert.match(/ {2}moved\(\): Promise<void> \{[\s\S]*?\n {2}\}/.exec(view)![0], /this\.listed\.clear\(\)/);
 });

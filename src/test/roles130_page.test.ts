@@ -151,3 +151,91 @@ test("#130: the menu's right edge is the ▾'s, and it keeps clear of the page's
   assert.equal(menu(p).style.left, "100px");
   assert.equal(menu(p).style.maxWidth, "292px");
 });
+
+// The first review of PR #131. f1: the wait is long, and the person goes back to the editor meanwhile.
+
+const STATES: [string, (p: Page) => void][] = [
+  ["while wb is asked", () => {}],
+  ["with its items", (p) => answer(p, { items: ITEMS })],
+  ["with a failure's line", (p) => answer(p, { line: "wb start -n failed." })],
+];
+
+test("#130 f1: the menu closes when the window loses the focus, in every state, and the focus is not taken back", () => {
+  for (const [name, come] of STATES) {
+    const p = clicked();
+    come(p);
+    assert.equal(menu(p).hidden, false, name);
+    p.blur();
+    assert.equal(menu(p).hidden, true, name);
+    assert.equal(split(p).attrs["aria-expanded"], "false", name);
+    assert.equal(p.doc.hasFocus(), false, name);
+    answer(p, { items: ITEMS });
+    assert.equal(menu(p).hidden, true, `${name}: a late answer draws nothing`);
+    assert.equal(p.doc.hasFocus(), false, `${name}: a late answer takes no focus`);
+  }
+});
+
+test("#130 f1: a ▾ opened again after the window lost the focus draws the answer of the dry run that still ran", () => {
+  const p = clicked();
+  p.blur();
+  p.click(split(p));
+  assert.equal(menu(p).textContent, "Asking wb…");
+  answer(p, { items: ITEMS });
+  assert.equal(p.doc.activeElement, items(p)[0]);
+});
+
+test("#130 f1: an answer moves the focus only from the ▾, and only where the window has it", () => {
+  // The window lost the focus and the page was not told: the roles are drawn, and the keyboard stays where it is.
+  const p = clicked();
+  p.doc.windowFocused = false;
+  answer(p, { items: ITEMS });
+  assert.equal(p.doc.hasFocus(), false);
+  // The focus moved on within the page.
+  const q = clicked();
+  q.$("input").focus();
+  answer(q, { items: ITEMS });
+  assert.equal(q.doc.activeElement, q.$("input"));
+  // Lost to the body, as when the row is drawn again: the menu takes it.
+  const r = clicked();
+  r.doc.focused = null;
+  answer(r, { items: ITEMS });
+  assert.equal(r.doc.activeElement, items(r)[0]);
+});
+
+test("#130 f2: a scroll of the page closes the menu in every state, as VS Code's menus", () => {
+  for (const [name, come] of STATES) {
+    const p = clicked();
+    come(p);
+    p.doc.scrollingElement.scrollTop = 100;
+    p.scroll();
+    assert.equal(menu(p).hidden, true, name);
+    assert.equal(split(p).attrs["aria-expanded"], "false", name);
+  }
+});
+
+test("#130 f2: a scroll inside the menu, and the one a redraw puts back, leave it open", () => {
+  const p = page();
+  p.post(reading([tested()]));
+  p.doc.scrollingElement.scrollTop = 60;
+  p.click(split(p));
+  p.scroll();
+  assert.equal(menu(p).hidden, false, "the redraw of the click");
+  p.post(reading([tested(), planOf("running")]));
+  p.scroll();
+  assert.equal(menu(p).hidden, false, "the redraw of a reading");
+  answer(p, { items: ITEMS });
+  p.scroll();
+  menu(p).scrollTop = 30;
+  p.scroll(menu(p));
+  assert.equal(menu(p).hidden, false, "a scroll of the menu's own");
+});
+
+// f3: after a move the view posts null until the other repository is read.
+test("#130 f3: a move to another repository closes the menu, which is not left at Asking wb…", () => {
+  const p = clicked();
+  p.post(null);
+  assert.equal(menu(p).hidden, true);
+  p.post(reading([tested()]));
+  assert.equal(menu(p).hidden, true);
+  assert.equal(split(p).attrs["aria-expanded"], "false");
+});
