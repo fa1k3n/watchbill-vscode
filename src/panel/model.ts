@@ -9,7 +9,7 @@ import { argsOf } from "./commands";
 export type Category = "needs_you" | "running" | "not_started" | "not_read" | "done" | "other";
 export type GroupKey = "plans" | "not_read";
 
-/** What a button types: `wb start <role> <job>`, `wb accept <job>`, `wb answer <job> --show`. */
+/** What a button types: `wb start <role> <job>`, `wb accept <job>`, `wb answer <job>`. */
 export type Action = { kind: "start"; role: string } | { kind: "accept" } | { kind: "answer" };
 
 export interface Row {

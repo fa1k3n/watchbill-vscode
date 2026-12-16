@@ -39,17 +39,17 @@ const setup = () => {
 const trusted = { trusted: true, flatpak: false };
 const sent = (made: Fake[]) => made.flatMap((t) => t.sent);
 
-test("Answer types wb answer <job> --show, until the answer panel is built", async () => {
+test("Answer types wb answer <plan>, which asks each question there, until the answer panel is built (#133)", async () => {
   const { made, rt } = setup();
   const plan = planOf("waiting_on_a_person");
   await doAction(rt, trusted, plan.number, { kind: "answer" });
-  assert.deepEqual(sent(made), [`wb 'answer' '${plan.number}' '--show'`]);
+  assert.deepEqual(sent(made), [`wb 'answer' '${plan.number}'`]);
 });
 
 test("a job name with a quote, a space or a shell word is typed as one word, never run", async () => {
   const { made, rt } = setup();
   await doAction(rt, trusted, "it's $(rm -rf ~); `x`", { kind: "answer" });
-  assert.deepEqual(sent(made), [`wb 'answer' 'it'\\''s $(rm -rf ~); \`x\`' '--show'`]);
+  assert.deepEqual(sent(made), [`wb 'answer' 'it'\\''s $(rm -rf ~); \`x\`'`]);
 });
 
 test("a job name with a line break is refused, and nothing is typed", async () => {

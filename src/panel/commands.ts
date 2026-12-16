@@ -13,8 +13,8 @@ export function argsOf(job: string, action: Action): string[] {
     case "accept":
       return ["accept", job];
     case "answer":
-      // Until the answer panel of #5 is built.
-      return ["answer", job, "--show"];
+      // `wb` asks each question in the terminal, until the answer panel of #5 is built (#133).
+      return ["answer", job];
   }
 }
 
@@ -29,8 +29,8 @@ export interface Runtime {
 /**
  * Runs `action` as #58 decided (#79). Start types its stage into the job's terminal in the editor area, where the session
  * runs in its view, with its command line in the Output channel (#85). Accept is a process with progress on the view.
- * Answer is typed into a terminal until the answer panel of #5. Refuses, and runs nothing, in a workspace that is not
- * trusted, in a Flatpak VS Code, and for a value that cannot be typed safely.
+ * Answer is typed into a terminal, where `wb` asks the person each question, until the answer panel of #5. Refuses, and
+ * runs nothing, in a workspace that is not trusted, in a Flatpak VS Code, and for a value that cannot be typed safely.
  */
 export async function doAction(rt: Runtime, where: Where, job: string, action: Action): Promise<void> {
   checkWhere(where);
