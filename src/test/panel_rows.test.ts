@@ -113,7 +113,7 @@ test("the fold-out: the last session, its role, round, model and time, as a list
 
 test("the fold-out: the command of the next step is the one the row's action types; none where there is no action", () => {
   assert.equal(rowOf(planOf("plan_to_accept")).foldOut.next, "wb accept 184");
-  assert.equal(rowOf(planOf("waiting_on_a_person")).foldOut.next, "wb answer 176 --show");
+  assert.equal(rowOf(planOf("waiting_on_a_person")).foldOut.next, "wb answer 176");
   assert.equal(rowOf(planOf("in_the_flow")).foldOut.next, "wb start coder 183");
   assert.equal(rowOf(planOf("running")).foldOut.next, null);
 });
