@@ -306,13 +306,13 @@ export function panelHtml(nonce: string, cspSource: string): string {
     const short = el("code", "part", d.plan);
     cutTitle(short, d.plan);
     plan.append(short, copyButton("Copy plan", "Copy plan", r.number, "copy", { type: "copy", number: r.number, shown: d.plan }));
-    // Each job by its name alone: its hash is only in its hover, as it is not what wb's commands take (#103).
-    const jobs = d.jobs.map((j) => {
-      const job = el("span", j.name ? "part" : "part quiet", j.name || "no name");
-      const hash = j.hash.slice(0, 12);
-      job.title = j.name ? j.name + " \u00B7 " + hash : hash;
-      return job;
-    });
+    // The jobs by their count, as wb gives a job no name: their hashes are only in the hover, as a hash here would be taken
+    // for the plan's (#103).
+    let jobs = null;
+    if (d.jobs.length > 0) {
+      jobs = el("span", "part", d.jobs.length + (d.jobs.length === 1 ? " job" : " jobs"));
+      jobs.title = d.jobs.join(", ");
+    }
     let branch = null;
     if (d.branch) {
       const name = el("span", "part");
@@ -320,7 +320,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
       cutTitle(name, d.branch);
       branch = parts([name, d.unpushed + " not pushed"]);
     }
-    part([["Plan", plan], ["Stage", d.stage], ["Rounds", d.rounds ? parts(d.rounds, ",") : null], ["Branch", branch], ["Jobs", jobs.length > 0 ? parts(jobs, ",") : null]]);
+    part([["Plan", plan], ["Stage", d.stage], ["Rounds", d.rounds ? parts(d.rounds, ",") : null], ["Branch", branch], ["Jobs", jobs]]);
     let next = null;
     if (d.next) {
       // Text, to read: the step is started by the icon on the row, its one control (#106). The copy icon is one unit with

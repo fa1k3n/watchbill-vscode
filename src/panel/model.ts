@@ -73,7 +73,8 @@ export interface FoldOut {
   plan: string;
   branch: string | null;
   unpushed: number;
-  jobs: { name: string | null; hash: string }[];
+  /** The jobs, each by the first 12 digits of its hash, as `wb` gives a job no name (#103). */
+  jobs: string[];
   /** Each role with its last round, in the order the roles first came: ["tester 1", "coder 2"]; null where none ran. */
   rounds: string[] | null;
   /**
@@ -310,11 +311,12 @@ const sameRound = (a: { role: string; round: number }, b: { role: string; round:
   a.role === b.role && a.round === b.round;
 
 /**
- * The last session: the last round `wb` does not name under `running`. `wb` stamps a round as it starts, so `rounds` holds
- * the one that runs too; its `end` does not tell, as it is "unknown" for many a round that has ended (#103).
+ * The last session: the last round `wb` does not name under `running`, or names there as done, which only waits for the
+ * person to exit it (#104). `wb` stamps a round as it starts, so `rounds` holds the one that runs too; its `end` does not
+ * tell, as it is "unknown" for many a round that has ended (#103).
  */
 function lastOf(plan: Plan): string[] | null {
-  const ended = (plan.rounds ?? []).filter((r) => !(plan.running ?? []).some((s) => sameRound(r, s)));
+  const ended = (plan.rounds ?? []).filter((r) => !(plan.running ?? []).some((s) => s.done !== true && sameRound(r, s)));
   const r = ended[ended.length - 1];
   if (!r) {
     return null;
@@ -363,7 +365,7 @@ function rowOf(plan: Plan, now: number): Row {
       plan: shortPlan(plan.number),
       branch: plan.branch,
       unpushed: plan.unpushed ?? 0,
-      jobs: (plan.jobs ?? []).map((j) => ({ name: j.name, hash: j.hash })),
+      jobs: (plan.jobs ?? []).map((j) => j.hash.slice(0, 12)),
       rounds: roundsOf(plan),
       last: lastOf(plan),
       next: action && action.kind !== "session" ? ["wb", ...argsOf(plan.number, action)].join(" ") : null,
