@@ -8,7 +8,7 @@ import * as run from "../wb/run";
 import { parseStatus } from "../wb/status";
 import { Terminals } from "../wb/terminals";
 import { Line, planOf, together } from "./golden";
-import { page, type Page } from "./page";
+import { El, page, type Page } from "./page";
 import { install } from "./vscode_stub";
 
 // #140: a plan's card brings its terminal forward, by "Show terminal" on the row, only where this window has a terminal
@@ -99,7 +99,7 @@ test("#140: a round that runs where this window has no terminal of the plan is e
 test("#140: a round that runs elsewhere is so also where the plan's terminal here is idle", () => {
   const { jobs, markOf } = setup();
   jobs.ended(jobs.start("coder", "41"), 0, io);
-  jobs.reading()();
+  jobs.reading()(() => true);
   assert.equal(markOf(running("41")), "elsewhere");
 });
 
@@ -108,8 +108,33 @@ test("#140: none is offered after the terminal closed", () => {
   assert.equal(jobs.closed(jobs.start("coder", "41")), true);
   assert.equal(markOf(waiting("41")), null);
   assert.equal(markOf(running("41")), null, "the reading is older than the close: no word of another terminal yet");
-  jobs.reading()();
-  assert.equal(markOf(running("41")), "elsewhere", "a reading after it still names a round that runs");
+});
+
+test("#140 f2: a round whose terminal closed here is not said to run elsewhere while wb still names it, as it takes its work back", () => {
+  const { jobs, markOf } = setup();
+  jobs.closed(jobs.start("coder", "41"));
+  jobs.reading()(() => true);
+  assert.equal(markOf(running("41")), null);
+  jobs.reading()(() => false);
+  assert.equal(markOf(running("41")), "elsewhere", "a round named after a reading without one is another");
+});
+
+test("#140 f2: a reading of another repository says nothing of a terminal closed in this one", () => {
+  const { at, jobs, markOf } = setup();
+  jobs.closed(jobs.start("coder", "41"));
+  at.folder = "/other";
+  jobs.reading()(() => false);
+  at.folder = "/repo";
+  assert.equal(markOf(running("41")), null);
+});
+
+test("#140 f3: a reading begun after one end and before the next does not know of the next", () => {
+  const { jobs, markOf } = setup();
+  jobs.ended(jobs.start("coder", "41"), 0, io);
+  const between = jobs.reading();
+  jobs.ended(jobs.start("coder", "41"), 0, io);
+  between(() => true);
+  assert.equal(markOf(running("41")), "here");
 });
 
 test("#140: a round that just ended here is not said to run in another terminal, until a reading begun after it ends", () => {
@@ -118,9 +143,9 @@ test("#140: a round that just ended here is not said to run in another terminal,
   const before = jobs.reading();
   jobs.ended(t, 0, io);
   assert.equal(markOf(running("41")), "here");
-  before();
+  before(() => true);
   assert.equal(markOf(running("41")), "here", "a reading begun before the end does not know of it");
-  jobs.reading()();
+  jobs.reading()(() => true);
   assert.equal(markOf(running("41")), "elsewhere");
 });
 
@@ -207,15 +232,36 @@ test("#140: the icon shows on the row hovered, selected or with the focus, and n
   assert.match(html, /\.row:hover \.tab, \.row\.selected \.tab, \.row:focus-within \.tab \{ display: inline-flex; \}/);
 });
 
+test("#140 f1: a reading leaves the focus on Show terminal of a row not selected, though the icon is drawn hidden", (t) => {
+  const p = shown("here");
+  // As a browser: an element with no box takes no focus. The icon has one on a row with the focus, or while it is `shown`.
+  const focus = El.prototype.focus;
+  t.mock.method(El.prototype, "focus", function (this: El) {
+    if (!this.classes().includes("tab") || this.classes().includes("shown")) {
+      focus.call(this);
+    }
+  });
+  const icon = () => p.row("1").querySelector(".tab")!;
+  p.doc.focused = icon();
+  p.post({ type: "fold", all: "expand" });
+  assert.equal(p.doc.activeElement, icon());
+  assert.ok(!icon().classes().includes("shown"), "it hides again as the focus leaves the row");
+});
+
 // The view: what it sends the page follows the terminals, with no reading of wb for it
 
-test("#140: the view tells the page at once as a plan's terminal is made and closed, and brings it forward when asked", async () => {
+async function viewOf() {
   const { PanelView } = await import("../panel/view");
-  mock.method(run, "execProgram", async (_program: string, args: string[]) => ({
-    code: 0,
-    stdout: args[0] === "--version" ? "wb 0.15.0\n" : together([running("41")]),
-    stderr: "",
-  }));
+  const wb = { reads: 0, plan: running("41"), gate: Promise.resolve() };
+  mock.method(run, "execProgram", async (_program: string, args: string[]) => {
+    if (args[0] === "--version") {
+      return { code: 0, stdout: "wb 0.15.0\n", stderr: "" };
+    }
+    wb.reads++;
+    const stdout = together([wb.plan]);
+    await wb.gate;
+    return { code: 0, stdout, stderr: "" };
+  });
   const said: unknown[] = [];
   const view = new PanelView(
     () => ({ trusted: true, flatpak: false, folder: "/repo" }),
@@ -245,6 +291,11 @@ test("#140: the view tells the page at once as a plan's terminal is made and clo
     onDidDispose: () => {},
   } as never);
   const mark = () => posted[posted.length - 1].panel?.groups[0].rows[0].terminal;
+  return { view, wb, jobs, made, said, mark, send: (m: unknown) => send(m) };
+}
+
+test("#140: the view tells the page at once as a plan's terminal is made and closed, and brings it forward when asked", async () => {
+  const { view, wb, jobs, made, said, mark, send } = await viewOf();
   await view.refresh();
   assert.equal(mark(), "elsewhere");
   jobs.start("coder", "41");
@@ -252,10 +303,46 @@ test("#140: the view tells the page at once as a plan's terminal is made and clo
   made[0].shown = [];
   send({ type: "terminal", number: "41" });
   assert.deepEqual(made[0].shown, ["focus"]);
-  jobs.closed(made[0]);
+  wb.plan = waiting("41");
+  const reads = wb.reads;
+  view.terminalClosed(made[0] as never);
   assert.equal(mark(), null);
   send({ type: "terminal", number: "41" });
   assert.equal(said.length, 1);
+  await view.refresh();
+  assert.ok(wb.reads > reads, "wb is read again as the terminal closes");
+  wb.plan = running("41");
+  await view.refresh();
+  assert.equal(mark(), "elsewhere");
+  view.dispose();
+});
+
+test("#140 f6: the close of a job's terminal alone asks wb again", async () => {
+  const { view, wb, jobs, made } = await viewOf();
+  await view.refresh();
+  jobs.start("coder", "41");
+  const reads = wb.reads;
+  view.terminalClosed(new Fake("other") as never);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(wb.reads, reads);
+  view.terminalClosed(made[0] as never);
+  for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(wb.reads, reads + 1);
+  view.dispose();
+});
+
+test("#140 f6: a round that ends while a reading runs is not said to run elsewhere by that reading", async () => {
+  const { view, wb, jobs, made, mark } = await viewOf();
+  await view.refresh();
+  jobs.start("coder", "41");
+  let open: () => void = () => {};
+  wb.gate = new Promise((resolve) => (open = resolve));
+  const read = view.refresh();
+  for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+  jobs.ended(made[0], 0, io);
+  open();
+  await read;
+  assert.equal(mark(), "here");
   await view.refresh();
   assert.equal(mark(), "elsewhere");
   view.dispose();
