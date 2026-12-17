@@ -35,10 +35,10 @@ test("the hover fold-out lies over the rows below, with a shadow", () => {
   assert.match(p, /z-index/);
 });
 
-test("the fold-out holds the letters and what they say, the stage, rounds, branch and commits not pushed, jobs, last session, and Next", () => {
+test("the fold-out holds the letters and what they say, the plan, stage, rounds, branch and commits not pushed, jobs, last session, and Next", () => {
   assert.match(html, /el\("span", "glyph", r\.badge\)/);
   assert.match(html, /el\("span", "quiet", d\.meaning\)/);
-  for (const field of ["Stage", "Rounds", "Branch", "Jobs", "Last session", "Next"]) {
+  for (const field of ["Plan", "Stage", "Rounds", "Branch", "Jobs", "Last session", "Next"]) {
     assert.match(html, new RegExp(`\\["${field}", `), field);
   }
   assert.match(html, /" not pushed"/);

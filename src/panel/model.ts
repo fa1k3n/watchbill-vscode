@@ -1,4 +1,4 @@
-import { Plan, Status } from "../wb/status";
+import { Plan, Running, Status } from "../wb/status";
 import { argsOf } from "./commands";
 
 /**
@@ -64,12 +64,17 @@ export interface FoldOut {
   meaning: string;
   /** The stage in `wb`'s own words, as line 3 says it (#126); null where the plan is not read. */
   stage: string | null;
+  /** The plan as `wb`'s commands take it, its `number`: a hash by its first 12 digits, anything else whole (#103). */
+  plan: string;
   branch: string | null;
   unpushed: number;
   jobs: { name: string | null; hash: string }[];
   /** Each role with its last round, in the order the roles first came: ["tester 1", "coder 2"]; null where none ran. */
   rounds: string[] | null;
-  /** The last round as its parts: its role and round, its model where `wb` gives one, its time; null where none ran. */
+  /**
+   * The last round that does not run, as its parts: its role and round, its model where `wb` gives one, its time; null
+   * where there is none (#103).
+   */
   last: string[] | null;
   /** The command the row's action types, as it would be typed; null where the row has no action. */
   next: string | null;
@@ -143,6 +148,9 @@ export function formatWait(seconds: number): string {
 
 /** A plan named by its hash: 7 or more hex digits alone, which `wb plan` refuses as a name. */
 const isHash = (name: string): boolean => /^[0-9a-f]{7,}$/.test(name);
+
+/** A plan's number as the fold-out shows it: a hash by its first 12 digits, anything else whole. */
+export const shortPlan = (number: string): string => (isHash(number) ? number.slice(0, 12) : number);
 
 function titleOf(plan: Plan): string {
   if (typeof plan.name === "string" && plan.name !== "") {
@@ -261,12 +269,33 @@ function shortTime(iso: string): string {
   return `${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
+/** When a session that runs began, on the person's clock: "08:07" today, "12-12 08:07" on another day (#103). */
+function sinceTime(since: number, now: number): string {
+  const d = new Date(since * 1000);
+  const time = `${two(d.getHours())}:${two(d.getMinutes())}`;
+  return d.toDateString() === new Date(now * 1000).toDateString() ? time : shortTime(d.toISOString());
+}
+
+const sameRound = (a: { role: string; round: number }, b: { role: string; round: number }): boolean =>
+  a.role === b.role && a.round === b.round;
+
+/**
+ * The last session: the last round `wb` does not name under `running`. `wb` stamps a round as it starts, so `rounds` holds
+ * the one that runs too; its `end` does not tell, as it is "unknown" for many a round that has ended (#103).
+ */
 function lastOf(plan: Plan): string[] | null {
-  const r = plan.rounds?.[plan.rounds.length - 1];
+  const ended = (plan.rounds ?? []).filter((r) => !(plan.running ?? []).some((s) => sameRound(r, s)));
+  const r = ended[ended.length - 1];
   if (!r) {
     return null;
   }
   return [`${r.role} round ${r.round}`, r.model, shortTime(r.time)].filter((x): x is string => !!x);
+}
+
+/** Line 2 of a running card: the round, its model where `rounds` holds one for it, and since when it runs (#103). */
+function runningSays(plan: Plan, r: Running, now: number): string {
+  const model = (plan.rounds ?? []).find((x) => sameRound(x, r))?.model;
+  return [`Running: ${r.role} round ${r.round}`, model, `since ${sinceTime(r.since, now)}`].filter((x) => x).join(" · ");
 }
 
 /** The values of `waits_for.reason` the extension knows (`wb`'s example files); null and "" are no reason (#91). */
@@ -301,6 +330,7 @@ function rowOf(plan: Plan, now: number): Row {
       letters: base.badge,
       meaning: meaningOf(plan),
       stage: stageOf(plan),
+      plan: shortPlan(plan.number),
       branch: plan.branch,
       unpushed: plan.unpushed ?? 0,
       jobs: (plan.jobs ?? []).map((j) => ({ name: j.name, hash: j.hash })),
@@ -348,7 +378,7 @@ function rowOf(plan: Plan, now: number): Row {
   const running = plan.running ?? [];
   if (running.length > 0) {
     const r = running[0];
-    return row("running", `${r.role} round ${r.round} running`, false, `Running: ${r.role}, round ${r.round}`, "running");
+    return row("running", `${r.role} round ${r.round} running`, false, runningSays(plan, r, now), "running");
   }
   if (plan.move === "agent") {
     if (!plan.waits_for) {
@@ -485,20 +515,16 @@ export function shouldNotify(before: number | null, now: number, enabled: boolea
 }
 
 /**
- * The whole hash of a job, by its row's number and its index in the fold-out (#67): a click on a hash in the webview
- * names these two, and the short hash it shows. The hash copied is the one of the last reading, never a word of the
- * webview, and only where it starts with the one shown: a reading that has put another job at that place copies none.
+ * The plan a click on the copy icon copies (#103): its whole `number`, as `wb`'s commands take it. The webview names the
+ * row and the short form it shows; what is copied is of the last reading, never a word of the webview, and only where
+ * it starts with the one shown.
  */
-export function hashOf(panel: Panel, number: unknown, index: unknown, shown: unknown): string | null {
-  if (typeof number !== "string" || typeof index !== "number" || !Number.isInteger(index) || index < 0) {
+export function planToCopy(panel: Panel, number: unknown, shown: unknown): string | null {
+  if (typeof number !== "string" || typeof shown !== "string" || shown === "") {
     return null;
   }
-  if (typeof shown !== "string" || shown === "") {
-    return null;
-  }
-  const row = panel.groups.flatMap((g) => g.rows).find((r) => r.number === number);
-  const hash = row?.foldOut.jobs[index]?.hash;
-  return hash !== undefined && hash.startsWith(shown) ? hash : null;
+  const plan = panel.groups.flatMap((g) => g.rows).find((r) => r.number === number)?.number;
+  return plan !== undefined && plan.startsWith(shown) ? plan : null;
 }
 
 /**

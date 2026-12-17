@@ -2,8 +2,7 @@ import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import * as model from "../panel/model";
-import { Panel, Row } from "../panel/model";
+import { buildPanel, Panel, planToCopy, Row } from "../panel/model";
 import { parseStatus } from "../wb/status";
 import { Line, planOf, together } from "./golden";
 import { El, page, Page } from "./page";
@@ -38,7 +37,7 @@ const SECOND = plan({
   running: [session("tester", 1, at(12, 8, 7))],
 });
 
-const panelOf = (line: Line, now = NOW): Panel => model.buildPanel(parseStatus(together([line])), seconds(now));
+const panelOf = (line: Line, now = NOW): Panel => buildPanel(parseStatus(together([line])), seconds(now));
 const rowOf = (line: Line, now = NOW): Row => panelOf(line, now).groups[0]!.rows[0]!;
 
 /** The page with the plan's row folded out. */
@@ -77,7 +76,7 @@ test("#103: a round running since another day says the day too, by the person's 
   assert.match(rowOf(FIRST, at(13, 0, 1)).says, / · since 12-12 08:07$/);
   assert.match(rowOf(FIRST, at(12, 23, 59)).says, / · since 08:07$/);
   // The same day of another month is another day.
-  assert.match(model.buildPanel(parseStatus(together([FIRST])), seconds(new Date(2027, 0, 12, 8, 10))).groups[0]!.rows[0]!.says, / · since 12-12 08:07$/);
+  assert.match(buildPanel(parseStatus(together([FIRST])), seconds(new Date(2027, 0, 12, 8, 10))).groups[0]!.rows[0]!.says, / · since 12-12 08:07$/);
 });
 
 test("#103: line 2, cut with an ellipsis in a narrow panel, shows whole on hover; where it fits it has no tooltip", () => {
@@ -151,8 +150,6 @@ test("#103: a click, Enter or Space on the copy button posts the row and what wa
 });
 
 test("#103: what is copied is the plan's whole number in the last reading, only where it starts with what was shown", () => {
-  const planToCopy = (model as Record<string, unknown>).planToCopy as (panel: Panel, number: unknown, shown: unknown) => string | null;
-  assert.equal(typeof planToCopy, "function");
   const panel = panelOf(FIRST);
   assert.equal(planToCopy(panel, PLAN, PLAN.slice(0, 12)), PLAN);
   assert.equal(planToCopy(panel, PLAN, JOB.slice(0, 12)), null);

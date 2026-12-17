@@ -23,7 +23,7 @@ test("line 2 says what the job waits for, in plain words", () => {
   assert.equal(rowOf(planOf("plan_to_accept")).says, "Needs you: accept the plan");
   assert.equal(rowOf(planOf("needs_person_no_question")).says, "Needs you: coder, round 1");
   assert.equal(rowOf({ ...planOf("needs_person_no_question"), needs_person: { role: "coder", round: null } }).says, "Needs you: coder");
-  assert.equal(rowOf(planOf("running")).says, "Running: reviewer, round 1");
+  assert.equal(rowOf(planOf("running")).says, "Running: reviewer round 1 · since 11-14 22:13");
   assert.equal(rowOf(planOf("in_the_flow")).says, "Next: coder, not started");
   assert.equal(rowOf(planOf("waits")).says, "Waits for answer 56.coder.q3");
   assert.equal(rowOf(planOf("named_by_its_job")).says, "Needs you: look at it");

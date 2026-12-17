@@ -8,7 +8,7 @@ import { FOLDER_KEY, fromKept, keepShowDone, KEY, keptFor, Showing, SHOW_DONE_KE
 import { existsSync } from "node:fs";
 import { Loaded, loadPanel, readingView, statusBarOf } from "./load";
 import { WelcomeKeys } from "./welcome";
-import { Action, buildPanel, Count, filterRows, hashOf, Panel, shouldNotify, statusCounts, statusItemName, StripItem } from "./model";
+import { Action, buildPanel, Count, filterRows, Panel, planToCopy, shortPlan, shouldNotify, statusCounts, statusItemName, StripItem } from "./model";
 import { Moves, Reader, spinning } from "./reading";
 import { Status } from "../wb/status";
 import { RoleItem } from "./roles";
@@ -119,13 +119,13 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     view.webview.options = { enableScripts: true };
     const nonce = makeNonce();
     view.webview.html = panelHtml(nonce, view.webview.cspSource);
-    view.webview.onDidReceiveMessage((m: { type?: string; number?: string; job?: unknown; shown?: unknown; role?: unknown }) => {
+    view.webview.onDidReceiveMessage((m: { type?: string; number?: string; shown?: unknown; role?: unknown }) => {
       if (m.type === "ready") {
         this.post();
       } else if (m.type === "act" && typeof m.number === "string") {
         this.act(m.number);
       } else if (m.type === "copy") {
-        this.copy(m.number, m.job, m.shown);
+        this.copy(m.number, m.shown);
       } else if (m.type === "select") {
         this.select(m.number);
       } else if (m.type === "roles") {
@@ -483,20 +483,20 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   }
 
   /**
-   * Copies a job's whole hash (#67). The webview names the row, the job's index and the short hash it shows; the hash is
-   * the last reading's, never the webview's word, and nothing is copied where the reading has another job there. It
-   * runs nothing and writes nothing of `wb`. It copies at once, also while a read runs (the owner, 2026-12-04, #64).
+   * Copies the plan as `wb`'s commands take it (#103). The webview names the row and the short form it shows; what is
+   * copied is the last reading's, never the webview's word. It runs nothing and writes nothing of `wb`. It copies at once,
+   * also while a read runs (the owner, 2026-12-04, #64).
    */
-  private copy(number: unknown, job: unknown, shown: unknown): void {
+  private copy(number: unknown, shown: unknown): void {
     if (this.loaded?.state !== "shown") {
       return;
     }
-    const hash = hashOf(this.loaded.panel, number, job, shown);
-    if (hash === null) {
+    const plan = planToCopy(this.loaded.panel, number, shown);
+    if (plan === null) {
       return;
     }
-    void Promise.resolve(vscode.env.clipboard.writeText(hash)).then(
-      () => vscode.window.setStatusBarMessage(`Copied ${hash.slice(0, 12)}`, 2000),
+    void Promise.resolve(vscode.env.clipboard.writeText(plan)).then(
+      () => vscode.window.setStatusBarMessage(`Copied ${shortPlan(plan)}`, 2000),
       (err: unknown) => this.say(err),
     );
   }
