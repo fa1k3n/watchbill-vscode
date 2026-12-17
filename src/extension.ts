@@ -102,6 +102,8 @@ export function activate(context: vscode.ExtensionContext): void {
     log: (line) => output.appendLine(line),
     // The tab is titled with the plan's name where `wb` gives it, from the reading shown (#126).
     title: (job) => terminalName(panel.shownPanel(), job),
+    // The cards offer a terminal as it is made, and no longer once it closed (#140).
+    changed: () => panel.terminalsChanged(),
     // A terminal just made is typed into once its shell reads, so that the line is drawn once (#85).
     type: (terminal, line) =>
       typeWhenReady(terminal, line, {
@@ -272,7 +274,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.workspace.onDidGrantWorkspaceTrust(() => void panel.refresh()),
     vscode.window.onDidCloseTerminal((t) => {
       terminals.closed(t);
-      jobs.closed(t);
+      panel.terminalClosed(t);
     }),
     // Only reads, so it answers in a notification, as VS Code answers a short read (#56).
     vscode.commands.registerCommand("watchbill.showVersion", async () => {

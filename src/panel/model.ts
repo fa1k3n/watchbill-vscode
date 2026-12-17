@@ -1,4 +1,5 @@
 import { Plan, Running, Status } from "../wb/status";
+import type { TerminalAt } from "../wb/jobterminals";
 import { argsOf } from "./commands";
 
 /**
@@ -57,6 +58,11 @@ export interface Row {
   foldOut: FoldOut;
   /** Whether `wb status` names a session of the plan under `running` (#85). */
   runs: boolean;
+  /**
+   * `here` where this window has a terminal of the plan to show, `elsewhere` where a session of the plan runs and not in
+   * this window, else null (#140). Not `wb`'s: `withTerminals` sets it, as the page is told.
+   */
+  terminal?: "here" | "elsewhere" | null;
 }
 
 export type Icon = "question" | "accept" | "person" | "look" | "running" | "next" | "waits" | "unread" | "done" | "other";
@@ -577,6 +583,28 @@ export function commandOf(panel: Panel, number: unknown, shown: unknown): string
  */
 export function terminalName(panel: Panel | undefined, job: string): string {
   return panel?.groups.flatMap((g) => g.rows).find((r) => r.number === job)?.name ?? job;
+}
+
+/**
+ * The mark of a row's terminal (#140), from `wb`'s word on whether a session runs and what this window knows of its own
+ * terminals. An idle terminal of a plan whose session runs elsewhere is not offered, since the session is not in it. A
+ * session that is done has its own action (#104). Where the session runs, when not here, is not said, as nothing tells.
+ */
+function terminalOf(row: Row, at: TerminalAt): Row["terminal"] {
+  if (row.action?.kind === "session") {
+    return null;
+  }
+  const mayRunHere = at.busy || at.ended;
+  if (row.runs && !mayRunHere) {
+    return "elsewhere";
+  }
+  return at.open ? "here" : null;
+}
+
+/** The panel with each row's `terminal`, worked out as the page is told, so that it follows the terminals at once (#140). */
+export function withTerminals(panel: Panel, at: (job: string) => TerminalAt): Panel {
+  const groups = panel.groups.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, terminal: terminalOf(r, at(r.number)) })) }));
+  return { ...panel, groups };
 }
 
 /** Whether `wb` says a session of `job` runs: its row names one under `running` (#85). */
