@@ -45,8 +45,9 @@ test("the fold-out holds the letters and what they say, the stage, rounds, branc
   assert.doesNotMatch(html, /\["Waits for", /);
 });
 
-test("Next is a link in the theme's link colour (what a click sends is tested in panel_page66.test.ts)", () => {
-  assert.match(rule(".out .next"), /color: var\(--vscode-textLink-foreground\)/);
+test("Next is text in the editor's font, in the fold-out's own colour (#106)", () => {
+  assert.match(rule(".out .next"), /font-family: var\(--vscode-editor-font-family\)/);
+  assert.doesNotMatch(rule(".out .next"), /color|cursor|text-decoration/);
 });
 
 test("the hover fold-out uses the theme's hover colours, and its parts are lines apart", () => {
