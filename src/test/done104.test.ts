@@ -14,6 +14,9 @@ import { page, type Page } from "./page";
 // its plan needs you, and its action brings the session's terminal forward. The state is wb's word alone: `quiet` is
 // never compared to find it. The issue's "Your move" is Needs you since the groups went (#126).
 
+// The card says a time as the person's clock has it (#103); the tests read it on UTC's.
+process.env.TZ = "UTC";
+
 const SAYS = "Done: exit the session to bring its work back";
 const root = join(__dirname, "..", "..");
 const trusted = { trusted: true, flatpak: false, folder: "/work/brake" };
@@ -55,7 +58,7 @@ test("#104: once the session is spoken to again, its plan is back under Running,
   assert.equal(rowOf(done()).category, "needs_you");
   const row = rowOf(withSession({ done: false, quiet: 2 }));
   assert.equal(row.category, "running");
-  assert.equal(row.says, "Running: planner, round 1");
+  assert.equal(row.says, "Running: planner round 1 · since 22:13");
   assert.equal(row.action, null);
   assert.equal(row.foldOut.meaning, "planned, running");
 });

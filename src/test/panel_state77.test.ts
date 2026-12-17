@@ -10,6 +10,9 @@ import { Line, planOf, together } from "./golden";
 // badge on the icon's corner ("99+" above 99) with a name in words; line 2 of an answer row says "Needs you", while the
 // row's accessible name still says the count and the action in words; the running icon spins unless motion is reduced.
 
+// The card says a time as the person's clock has it; the tests read it on UTC's.
+process.env.TZ = "UTC";
+
 const html = panelHtml("n", "x:");
 
 /** A small stand-in for the page's DOM: enough to draw the rows and to see the focus and the scroll. */
@@ -288,7 +291,7 @@ test("line 2 of an answer row says Needs you, and the row's accessible name says
 });
 
 test("the role stays in words on line 2, with no icon per role", () => {
-  assert.equal(all(drawn(planOf("running")).row).find((n) => has(n, "says"))!.text, "Running: coder, round 1".replace("coder", "reviewer"));
+  assert.equal(all(drawn(planOf("running")).row).find((n) => has(n, "says"))!.text, "Running: reviewer round 1 · since 11-14 22:13");
   assert.equal(all(drawn(planOf("in_the_flow")).row).find((n) => has(n, "says"))!.text, "Next: coder, not started");
 });
 

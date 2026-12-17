@@ -4,12 +4,13 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { panelHtml } from "../panel/html";
-import { buildPanel, hashOf } from "../panel/model";
+import { buildPanel, planToCopy } from "../panel/model";
 import { parseStatus } from "../wb/status";
 import { planOf, together } from "./golden";
 
 // #67, the owner on 2026-12-03 after the build of PR #63 on the NUC: the fold-out does not jump from hover to open,
-// has more room between its groups, breaks a value only between its parts, and copies a job's hash on a click.
+// has more room between its groups, breaks a value only between its parts, and copies on a click: a job's hash then,
+// the plan since #103.
 
 const html = panelHtml("n", "x:");
 const view = readFileSync(join(__dirname, "..", "..", "src", "panel", "view.ts"), "utf8");
@@ -295,19 +296,20 @@ test("the job's name on line 1, cut with an ellipsis, shows its whole name on ho
   assert.equal(title.title, "");
 });
 
-// The owner, 2026-12-03, a later decision on PR #68: a copy icon beside each job's hash, VS Code's codicon `copy`, always
-// shown. As in VS Code's hovers and GitLens's commit hover, the icon beside the value is the button; the hash is text.
+// The owner, 2026-12-03, a later decision on PR #68: a copy icon, VS Code's codicon `copy`, always shown. As in VS Code's
+// hovers and GitLens's commit hover, the icon beside the value is the button; the value is text. It stood beside each
+// job's hash, and stands beside the plan since #103.
 
 const COPY_PATH = "M3 5V12.73C2.4 12.38 2 11.74 2 11V5C2 2.79 3.79 1 6 1H9C9.74 1 10.38 1.4 10.73 2H6C4.35 2 3 3.35 3 5ZM11 15H6C4.897 15 4 14.103 4 13V5C4 3.897 4.897 3 6 3H11C12.103 3 13 3.897 13 5V13C13 14.103 12.103 15 11 15ZM12 5C12 4.448 11.552 4 11 4H6C5.448 4 5 4.448 5 5V13C5 13.552 5.448 14 6 14H11C11.552 14 12 13.552 12 13V5Z";
 
-test("beside each job's hash, right after it, is VS Code's codicon copy, always shown", () => {
+test("beside the plan, right after it, is VS Code's codicon copy, always shown", () => {
   const { out } = openRow();
-  const dd = ddOf(out, "Jobs");
-  const units = dd.children.filter((n) => has(n, "unit"));
+  const units = ddOf(out, "Plan").children.filter((n) => has(n, "unit"));
+  assert.equal(units.length, 1);
   for (const u of units) {
-    const at = u.children.findIndex((c) => has(c, "hash"));
+    const at = u.children.findIndex((c) => c.tag === "code");
     const icon = u.children[at + 1];
-    assert.ok(icon && has(icon, "copy"), "the copy icon follows the hash");
+    assert.ok(at >= 0 && icon && has(icon, "copy"), "the copy icon follows the plan");
     const svg = icon.children[0];
     assert.equal(svg.tag, "svg");
     assert.equal(svg.attrs.class, "codicon");
@@ -319,18 +321,17 @@ test("beside each job's hash, right after it, is VS Code's codicon copy, always 
   assert.doesNotMatch(rule(".out .copy"), /display: none|visibility: hidden|opacity: 0/);
 });
 
-test("the copy icon is the button: role button, says Copy hash, can take the focus; the hash is text", () => {
+test("the copy icon is the button: role button, says Copy plan, can take the focus; the plan is text", () => {
   const { out } = openRow();
-  const icons = all(ddOf(out, "Jobs")).filter((n) => has(n, "copy"));
-  assert.equal(icons.length, 2);
+  const icons = all(ddOf(out, "Plan")).filter((n) => has(n, "copy"));
+  assert.equal(icons.length, 1);
   const [c] = icons;
   assert.equal(c.attrs.role, "button");
-  assert.equal(c.title, "Copy hash");
-  assert.equal(c.attrs["aria-label"], "Copy hash " + HASH.slice(0, 12));
+  assert.equal(c.title, "Copy plan");
+  assert.equal(c.attrs["aria-label"], "Copy plan");
   assert.equal(c.tabIndex, 0);
-  const [h] = all(out).filter((n) => has(n, "hash"));
-  assert.equal(h.tag, "code");
-  assert.equal(h.text, HASH.slice(0, 12));
+  const [h] = all(ddOf(out, "Plan")).filter((n) => n.tag === "code");
+  assert.equal(h.text, "42-debounce");
   assert.equal(h.attrs.role, undefined);
   assert.equal(h.onclick, undefined);
   assert.notEqual(h.tabIndex, 0);
@@ -347,37 +348,40 @@ test("the copy icon is 14 to 16 px, in descriptionForeground, brighter under the
   assert.ok(size >= 14 && size <= 16, String(size));
   assert.match(rule(".out .copy:hover"), /color: var\(--vscode-foreground\)/);
   assert.match(rule(".out .copy:focus-visible"), /outline: 1px solid var\(--vscode-focusBorder\)/);
-  // The hash is no longer a thing to click.
-  assert.equal(rule(".out .hash:hover"), "");
+  // The value beside it is no thing to click.
+  assert.equal(rule(".out code:hover"), "");
 });
 
-test("the extension looks the hash up in its last reading, by the row's number and the job's index", () => {
-  assert.equal(hashOf(panel, "42-debounce", 0, HASH.slice(0, 12)), HASH);
-  assert.equal(hashOf(panel, "42-debounce", 1, "a41f3c07be92"), "a41f3c07be92aa55aa55aa55aa55aa55aa55aa55");
+const PLAN = "90cc52365c04f7770f958b1517e28ff2aa333770";
+const hashed = buildPanel(parseStatus(together([plan, { ...plan, number: PLAN }])), 0);
+
+test("the extension looks the plan up in its last reading, by the row's number", () => {
+  assert.equal(planToCopy(hashed, PLAN, PLAN.slice(0, 12)), PLAN);
+  assert.equal(planToCopy(hashed, "42-debounce", "42-debounce"), "42-debounce");
   for (const bad of [2, -1, 0.5, "0", null, undefined, Number.NaN]) {
-    assert.equal(hashOf(panel, "42-debounce", bad, HASH.slice(0, 12)), null, String(bad));
+    assert.equal(planToCopy(hashed, bad, PLAN.slice(0, 12)), null, String(bad));
   }
-  assert.equal(hashOf(panel, "43-other", 0, HASH.slice(0, 12)), null);
+  assert.equal(planToCopy(hashed, "43-other", "43-other"), null);
 });
 
-test("the extension copies the hash only where the reading's hash at that place starts with the one the page showed", () => {
-  // A refresh between the drawing and the click may have put another job at that index: then nothing is copied.
-  assert.equal(hashOf(panel, "42-debounce", 0, "a41f3c07be92"), null);
-  assert.equal(hashOf(panel, "42-debounce", 1, HASH.slice(0, 12)), null);
+test("the extension copies the plan only where the reading's starts with the one the page showed", () => {
+  // Another row's plan, or a job's hash, is not what was shown: then nothing is copied.
+  assert.equal(planToCopy(hashed, PLAN, "42-debounce"), null);
+  assert.equal(planToCopy(hashed, PLAN, HASH.slice(0, 12)), null);
   // The page must say what it showed: nothing, an empty word or another type copies nothing.
-  for (const bad of [undefined, null, "", 3, ["3f9a1c2b7e01"]]) {
-    assert.equal(hashOf(panel, "42-debounce", 0, bad), null, String(bad));
+  for (const bad of [undefined, null, "", 3, [PLAN.slice(0, 12)]]) {
+    assert.equal(planToCopy(hashed, PLAN, bad), null, String(bad));
   }
   // The value copied is still the reading's, never the page's word.
-  assert.equal(hashOf(panel, "42-debounce", 0, "3f9a"), HASH);
+  assert.equal(planToCopy(hashed, PLAN, "90cc"), PLAN);
 });
 
-test("the extension writes the hash to the clipboard and says Copied with its short hash, for two seconds", () => {
+test("the extension writes the plan to the clipboard and says Copied with its short form, for two seconds", () => {
   assert.match(view, /m\.type === "copy"/);
-  assert.match(view, /this\.copy\(m\.number, m\.job, m\.shown\)/);
-  assert.match(view, /hashOf\(this\.loaded\.panel, number, job, shown\)/);
-  assert.match(view, /vscode\.env\.clipboard\.writeText\(hash\)/);
-  assert.match(view, /vscode\.window\.setStatusBarMessage\(`Copied \$\{hash\.slice\(0, 12\)\}`, 2000\)/);
+  assert.match(view, /this\.copy\(m\.number, m\.shown\)/);
+  assert.match(view, /planToCopy\(this\.loaded\.panel, number, shown\)/);
+  assert.match(view, /vscode\.env\.clipboard\.writeText\(plan\)/);
+  assert.match(view, /vscode\.window\.setStatusBarMessage\(`Copied \$\{shortPlan\(plan\)\}`, 2000\)/);
 });
 
 // The review of PR #68 at 05817f2.
@@ -418,25 +422,15 @@ test("Rounds are drawn as parts, one a role with its round, each comma held to t
   assert.equal(dd.text, "tester 1, planner 4");
 });
 
-test("a job's name is kept with its hash in one unit, and the comma after it with them (#67, review 2)", () => {
+test("the jobs are one part, their count, and the plan is kept in one unit with its copy icon (#67, review 2; #103)", () => {
   const { out } = openRow();
+  const kinds = (u: Node) => u.children.map((c) => (has(c, "part") ? "part" : has(c, "copy") ? "copy" : c.text));
   const dd = ddOf(out, "Jobs");
-  const units = dd.children.filter((n) => has(n, "unit"));
-  assert.equal(units.length, 2);
-  assert.deepEqual(
-    units.map((u) => u.children.map((c) => (has(c, "part") ? "part" : has(c, "hash") ? "hash" : has(c, "copy") ? "copy" : c.text))),
-    [
-      ["part", "\u00A0", "hash", "copy", ","],
-      ["part", "\u00A0", "hash", "copy"],
-    ],
-  );
-  assert.deepEqual(
-    dd.children.filter((n) => n.tag === "#text").map((n) => n.text),
-    [" "],
-  );
-  assert.equal(dd.text, `debounce\u00A0${HASH.slice(0, 12)}, filter\u00A0a41f3c07be92`);
-  // The name gives way before the hash does.
-  assert.match(rule(".out .unit code"), /flex: none/);
+  assert.deepEqual(dd.children.map((n) => [has(n, "part"), n.text]), [[true, "2 jobs"]]);
+  assert.deepEqual(ddOf(out, "Plan").children.map(kinds), [["part", "copy"]]);
+  // The plan gives way, cut with an ellipsis, before its copy icon does.
+  assert.match(rule(".out .unit .part"), /min-width: 0/);
+  assert.match(rule(".out .copy"), /flex: none/);
 });
 
 test("the row sets no text size or spacing of its own, which the hover, a child of the page, would not share (#67, review 3)", () => {

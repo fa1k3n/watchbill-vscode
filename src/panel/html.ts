@@ -130,7 +130,6 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .out .part { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
   .out .unit { display: inline-flex; max-width: 100%; white-space: nowrap; vertical-align: top; }
   .out .unit .part { min-width: 0; }
-  .out .unit code { flex: none; }
   .out .dot { flex: none; }
   .out .copy { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 18px; height: 16px; margin-left: 1px; border-radius: 3px; color: var(--vscode-descriptionForeground); cursor: pointer; vertical-align: top; }
   .out dd .copy svg { width: 14px; height: 14px; margin: 0; vertical-align: 0; }
@@ -301,28 +300,19 @@ export function panelHtml(nonce: string, cspSource: string): string {
       }
       if (dl.childElementCount > 0) box.append(dl);
     };
-    // Each job is one unit: its name, cut where it is too wide, held to its hash, and the comma after them (#67).
-    const jobs = [];
-    d.jobs.forEach((j, i) => {
-      // Right after the hash, the icon that copies it whole (#67): the page names the row, the job's index and the short
-      // hash it shows.
-      const short = j.hash.slice(0, 12);
-      const hash = el("code", "hash", short);
-      const button = copyButton("Copy hash " + short, "Copy hash", r.number, "copy " + i, { type: "copy", number: r.number, job: i, shown: short });
-      const unit = el("span", "unit");
-      if (j.name) {
-        const name = el("span", "part", j.name);
-        cutTitle(name, j.name);
-        unit.append(name, el("span", "dot", "\u00A0"));
-      }
-      unit.append(hash, button);
-      if (i < d.jobs.length - 1) {
-        unit.append(el("span", "dot", ","));
-        jobs.push(unit, document.createTextNode(" "));
-      } else {
-        jobs.push(unit);
-      }
-    });
+    // The plan as wb's commands take it, and right after it the icon that copies the whole of it (#103): the page names the
+    // row and what it shows.
+    const plan = el("span", "unit");
+    const short = el("code", "part", d.plan);
+    cutTitle(short, d.plan);
+    plan.append(short, copyButton("Copy plan", "Copy plan", r.number, "copy", { type: "copy", number: r.number, shown: d.plan }));
+    // The jobs by their count, as wb gives a job no name: their hashes are only in the hover, as a hash here would be taken
+    // for the plan's (#103).
+    let jobs = null;
+    if (d.jobs.length > 0) {
+      jobs = el("span", "part", d.jobs.length + (d.jobs.length === 1 ? " job" : " jobs"));
+      jobs.title = d.jobs.join(", ");
+    }
     let branch = null;
     if (d.branch) {
       const name = el("span", "part");
@@ -330,7 +320,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
       cutTitle(name, d.branch);
       branch = parts([name, d.unpushed + " not pushed"]);
     }
-    part([["Stage", d.stage], ["Rounds", d.rounds ? parts(d.rounds, ",") : null], ["Branch", branch], ["Jobs", d.jobs.length > 0 ? jobs : null]]);
+    part([["Plan", plan], ["Stage", d.stage], ["Rounds", d.rounds ? parts(d.rounds, ",") : null], ["Branch", branch], ["Jobs", jobs]]);
     let next = null;
     if (d.next) {
       // Text, to read: the step is started by the icon on the row, its one control (#106). The copy icon is one unit with
@@ -777,8 +767,10 @@ export function panelHtml(nonce: string, cspSource: string): string {
         mark(chevron, r.number, "chevron");
         line1.append(chevron);
         body.append(line1);
-        // Line 2: what it waits for, in plain words, cut with an ellipsis.
-        body.append(el("div", "says", r.says));
+        // Line 2: what it waits for, in plain words, cut with an ellipsis; whole on hover (#103).
+        const says = el("div", "says", r.says);
+        cutTitle(says, r.says);
+        body.append(says);
         // Line 3, quiet: the stage and the branch; on the right the person's action and the gear.
         const line3 = el("div", "line3");
         const where = el("span", "where");

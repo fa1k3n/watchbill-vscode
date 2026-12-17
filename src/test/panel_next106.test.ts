@@ -92,7 +92,7 @@ const copyOf = (p: Page): El => {
   return copy!;
 };
 
-test("#106 f2: right after the command is the copy icon of a job's hash, held to its last word", () => {
+test("#106 f2: right after the command is the copy icon the plan has (#103), held to its last word", () => {
   const p = shown({ ...planOf("plan_to_accept"), jobs: [{ name: "debounce", hash: HASH }] }, true);
   const copy = copyOf(p);
   assert.equal(copy.attrs.role, "button");
@@ -100,7 +100,7 @@ test("#106 f2: right after the command is the copy icon of a job's hash, held to
   assert.equal(copy.title, "Copy command");
   assert.equal(copy.tabIndex, 0);
   const drawn = (e: El) => e.querySelectorAll("path").map((x) => x.attrs.d).join("");
-  assert.equal(drawn(copy), drawn(p.$(".out .hash").parent!.querySelector(".copy")!));
+  assert.equal(drawn(copy), drawn(p.$$(".out .copy").find((c) => c.title === "Copy plan")!));
   // One unit with the last word, so that the icon never starts a line, and follows a hash cut with an ellipsis.
   assert.ok(copy.parent!.classes().includes("unit"));
   assert.deepEqual(copy.parent!.children.map((c) => c.textContent), ["184", ""]);

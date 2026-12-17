@@ -8,6 +8,9 @@ import { type El, NOW_SECONDS, page, type Page } from "./page";
 // #66: the behaviour of the page, checked by running its script against a made-up page (page.ts), not by matching its
 // source text. Each test names what it does as a person would: post a reading, press a key, click, move the pointer.
 
+// The card says a time as the person's clock has it; the tests read it on UTC's.
+process.env.TZ = "UTC";
+
 const panelOf = (names: string[]): Panel => buildPanel(parseStatus(together(names.map(planOf))), 0);
 const reading = (names: string[], extra: Record<string, unknown> = {}) => ({
   state: "shown",
@@ -640,30 +643,32 @@ test("the age of the last reading, shown while a new read runs, counts on the sa
 
 // The fold-out's copy icon
 
-test("the copy icon after a job's hash posts the row, the job's index and the short hash shown, never the whole hash", () => {
-  const p = shown(["named_by_its_job"], { folded: [], open: ["<plan>"] });
+/** The example of a plan named by its job, with the hash wb names such a plan by. */
+const HASHED = "90cc52365c04f7770f958b1517e28ff2aa333770";
+const hashedPanel = (): Panel => buildPanel(parseStatus(together([{ ...planOf("named_by_its_job"), number: HASHED }])), 0);
+
+test("the copy icon after the plan posts the row and what is shown, never the whole hash (#103)", () => {
+  const p = page({ folded: [], open: [HASHED] });
+  p.post({ state: "shown", panel: hashedPanel(), watch: [] });
   const copy = p.$(".out .copy");
   assert.equal(copy.attrs.role, "button");
-  assert.equal(copy.attrs["aria-label"], "Copy hash 568fb5ac1d29");
+  assert.equal(copy.attrs["aria-label"], "Copy plan");
   assert.equal(copy.tabIndex, 0);
-  assert.equal(p.$(".out .hash").textContent, "568fb5ac1d29");
+  assert.equal(copy.parent!.textContent, "90cc52365c04");
   const ev = p.click(copy);
   assert.equal(ev.defaultPrevented, true);
   assert.equal(ev.stopped, true, "the click does not also select the row");
-  assert.deepEqual(p.sent.at(-1), { type: "copy", number: "<plan>", job: 0, shown: "568fb5ac1d29" });
-  assert.ok(!JSON.stringify(p.sent).includes("568fb5ac1d29182"));
+  assert.deepEqual(p.sent.at(-1), { type: "copy", number: HASHED, shown: "90cc52365c04" });
 });
 
-test("with two jobs, each copy icon names its own job's index and hash", () => {
-  const p = page({ folded: [], open: ["<plan>"] });
-  const panel = panelOf(["named_by_its_job"]);
-  panel.groups[0]!.rows[0]!.foldOut.jobs.push({ name: "pads", hash: "a41f3c07be92" + "0".repeat(28) });
+test("with two jobs there is still one copy icon of the plan and none of a job; the other is the command's (#103, #106)", () => {
+  const p = page({ folded: [], open: [HASHED] });
+  const panel = buildPanel(parseStatus(together([{ ...planOf("named_by_its_job"), number: HASHED, jobs: planOf("no_file").jobs }])), 0);
   p.post({ state: "shown", panel, watch: [] });
-  const [first, second] = p.$$(".out .copy");
-  p.click(second!);
-  assert.deepEqual(p.sent.at(-1), { type: "copy", number: "<plan>", job: 1, shown: "a41f3c07be92" });
-  p.click(first!);
-  assert.deepEqual(p.sent.at(-1), { type: "copy", number: "<plan>", job: 0, shown: "568fb5ac1d29" });
+  const copies = p.$$(".out .copy");
+  assert.deepEqual(copies.map((c) => c.title), ["Copy plan", "Copy command"]);
+  p.click(copies[0]!);
+  assert.deepEqual(p.sent.at(-1), { type: "copy", number: HASHED, shown: "90cc52365c04" });
 });
 
 test("Enter or Space on the copy icon copies as a click does; another key does not", () => {
@@ -697,7 +702,7 @@ test("a row has the name and its wait, what it waits for, and the stage and the 
   const p = shown(["running"]);
   const row = p.row(RUNNING);
   assert.equal(row.querySelector(".title")!.textContent, "3");
-  assert.equal(row.querySelector(".says")!.textContent, "Running: reviewer, round 1");
+  assert.equal(row.querySelector(".says")!.textContent, "Running: reviewer round 1 · since 11-14 22:13");
   assert.ok(row.querySelector(".line1 .age .waited"));
   assert.ok(row.querySelector(".line3 .where"));
 });
