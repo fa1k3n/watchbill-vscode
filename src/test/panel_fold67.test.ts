@@ -321,7 +321,7 @@ test("beside each job's hash, right after it, is VS Code's codicon copy, always 
 
 test("the copy icon is the button: role button, says Copy hash, can take the focus; the hash is text", () => {
   const { out } = openRow();
-  const icons = all(out).filter((n) => has(n, "copy"));
+  const icons = all(ddOf(out, "Jobs")).filter((n) => has(n, "copy"));
   assert.equal(icons.length, 2);
   const [c] = icons;
   assert.equal(c.attrs.role, "button");
@@ -387,7 +387,7 @@ test("the Next command breaks only between its words: each word is one unit that
   const a = all(ddOf(out, "Next")).find((n) => has(n, "next"))!;
   const next = row.foldOut.next!;
   assert.ok(next.includes(" "), next);
-  const words = a.children.filter((n) => has(n, "part"));
+  const words = all(a).filter((n) => has(n, "part"));
   assert.deepEqual(
     words.map((n) => n.text),
     next.split(" "),

@@ -1,14 +1,16 @@
 import { strict as assert } from "node:assert";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { panelHtml } from "../panel/html";
 import { argsOf } from "../panel/commands";
-import { buildPanel, type Row } from "../panel/model";
+import { buildPanel, commandOf, type Row } from "../panel/model";
 import { parseStatus } from "../wb/status";
 import { Line, planOf, together } from "./golden";
 import { type El, page, type Page } from "./page";
 
 // #106: a card's next step is started by the icon on its row, whose tooltip names the step in words and the command;
-// the command in the fold-out is text, to read or copy, and no link.
+// the command in the fold-out is text, to read, with an icon that copies it, and no link.
 
 const HASH = "edf57dd3fb0cbaa4c1d2e3f405162738495a6b7c";
 const panelOf = (plans: Line[]) => buildPanel(parseStatus(together(plans)), 0);
@@ -57,7 +59,7 @@ test("#106: the command in the tooltip is the one the action runs", () => {
   assert.equal(rowOf(planOf("running")).step, null, "no action, no tooltip");
 });
 
-test("#106: Next is text in the fold-out, in place and on hover: no link, no tab stop, and a click on it runs nothing", () => {
+test("#106: Next is text in the fold-out, in place and on hover: no link, no tab stop of its own, and a click on it runs nothing", () => {
   const open = shown(planOf("plan_to_accept"), true);
   const hover = shown(planOf("plan_to_accept"));
   hover.hover(hover.$(".row"));
@@ -82,31 +84,87 @@ test("#106: no rule gives Next a link's look", () => {
   assert.doesNotMatch(html, /\.next:hover|\.next:focus-visible|\.out\.inplace \.next/);
 });
 
-test("#106: a click on Next marks the whole command, also where a hash is cut with an ellipsis, never a part of it", () => {
-  const rule = /\n {2}\.out \.next \{([^}]*)\}/.exec(panelHtml("n", "x:"))![1];
-  assert.match(rule, /(?:^|[ ;])user-select: all;/);
+// The review of PR #136, f1 and f2: a copy icon copies the command, and the fold-out holds back no click.
+
+const copyOf = (p: Page): El => {
+  const copy = p.$(".out .next").querySelector(".copy");
+  assert.ok(copy, "the copy icon follows the command");
+  return copy!;
+};
+
+test("#106 f2: right after the command is the copy icon of a job's hash, held to its last word", () => {
+  const p = shown({ ...planOf("plan_to_accept"), jobs: [{ name: "debounce", hash: HASH }] }, true);
+  const copy = copyOf(p);
+  assert.equal(copy.attrs.role, "button");
+  assert.equal(copy.attrs["aria-label"], "Copy command");
+  assert.equal(copy.title, "Copy command");
+  assert.equal(copy.tabIndex, 0);
+  const drawn = (e: El) => e.querySelectorAll("path").map((x) => x.attrs.d).join("");
+  assert.equal(drawn(copy), drawn(p.$(".out .hash").parent!.querySelector(".copy")!));
+  // One unit with the last word, so that the icon never starts a line, and follows a hash cut with an ellipsis.
+  assert.ok(copy.parent!.classes().includes("unit"));
+  assert.deepEqual(copy.parent!.children.map((c) => c.textContent), ["184", ""]);
+  assert.equal(p.$(".out .next").textContent, "wb accept 184", "the text reads as the command");
 });
 
-test("#106: text marked in the fold-out stays marked: the click that ends the marking draws nothing again", () => {
-  const p = shown(planOf("plan_to_accept"), true);
-  const head = p.$(".out .head");
-  p.window.selected = true;
-  p.click(head);
-  assert.ok(p.$(".out .head") === head, "the same element is still drawn");
-  assert.equal(p.$$(".selected").length, 0);
-  assert.deepEqual(p.sent.filter((m) => m.type !== "ready"), []);
+test("#106 f2: a click, Enter or Space on the copy icon sends the row's number and the command shown, and no more", () => {
+  const p = shown(named(HASH), true);
+  const copy = copyOf(p);
+  const message = { type: "copyCommand", number: HASH, shown: `wb start coder ${HASH}` };
+  const ev = p.click(copy);
+  assert.equal(ev.stopped, true, "the click does not also select the row");
+  p.key(copy, "a");
+  p.key(copy, "Tab");
+  p.key(copy, "Enter");
+  p.key(copy, " ");
+  assert.deepEqual(p.sent.filter((m) => m.type !== "ready"), [message, message, message]);
 });
 
-// Guards: they pass before the change.
-test("#106: with no text marked, a click in the fold-out selects the row, as before", () => {
-  const p = shown(planOf("plan_to_accept"), true);
-  p.click(p.$(".out .head"));
-  assert.equal(p.$$(".selected").length, 1);
+test("#106 f2: the copy icon is in the hover too, and a row with no next step has none", () => {
+  const p = shown(planOf("plan_to_accept"));
+  p.hover(p.$(".row"));
+  p.advance(500);
+  assert.ok(copyOf(p));
+  assert.equal(shown(planOf("running"), true).$$(".out .next").length, 0);
 });
 
-test("#106: a click on the row itself selects it, whatever is marked", () => {
-  const p = shown(planOf("plan_to_accept"), true);
-  p.window.selected = true;
-  p.click(p.$(".row .title"));
-  assert.equal(p.$$(".selected").length, 1);
+test("#106 f2: the extension takes the command from its last reading, and none where it is no longer the one shown", () => {
+  const panel = panelOf([planOf("in_the_flow"), planOf("running")]);
+  assert.equal(commandOf(panel, "183", "wb start coder 183"), "wb start coder 183");
+  // The plan moved on since the page was drawn: another role, another step, or none.
+  assert.equal(commandOf(panel, "183", "wb start tester 183"), null);
+  assert.equal(commandOf(panel, "183", "wb accept 183"), null);
+  assert.equal(commandOf(panel, rowOf(planOf("running")).number, "wb start coder 3"), null);
+  assert.equal(commandOf(panel, "999", "wb start coder 183"), null);
+  for (const bad of [undefined, null, "", "wb", 3, ["wb start coder 183"]]) {
+    assert.equal(commandOf(panel, "183", bad), null, String(bad));
+  }
+  for (const bad of [undefined, null, 183]) assert.equal(commandOf(panel, bad, "wb start coder 183"), null, String(bad));
+});
+
+test("#106 f2: the extension writes the command to the clipboard, and the status bar says Copied for two seconds", () => {
+  const view = readFileSync(join(__dirname, "..", "..", "src", "panel", "view.ts"), "utf8");
+  assert.match(view, /m\.type === "copyCommand"/);
+  assert.match(view, /this\.copyCommand\(m\.number, m\.shown\)/);
+  assert.match(view, /commandOf\(this\.loaded\.panel, number, shown\)/);
+  assert.match(view, /vscode\.env\.clipboard\.writeText\(command\)/);
+  assert.match(view, /vscode\.window\.setStatusBarMessage\("Copied the command", 2000\)/);
+});
+
+test("#106 f1: a click in the fold-out closes the funnel's menu and selects the row, also where text is marked", () => {
+  for (const marked of [false, true]) {
+    for (const at of [".out .head", ".out .next"]) {
+      const p = shown(planOf("plan_to_accept"), true);
+      p.click(p.$(".search").querySelectorAll(".icon").at(-1)!);
+      assert.equal(p.$$(".menu").length, 1, "the funnel's menu is open");
+      p.window.selected = marked;
+      p.click(p.$(at));
+      assert.equal(p.$$(".menu").length, 0, `${at}, marked: ${marked}`);
+      assert.equal(p.$$(".selected").length, 1, `${at}, marked: ${marked}`);
+    }
+  }
+});
+
+test("#106 f1: the page marks no text by itself", () => {
+  assert.doesNotMatch(panelHtml("n", "x:"), /user-select|getSelection/);
 });

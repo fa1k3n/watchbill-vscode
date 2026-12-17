@@ -515,6 +515,14 @@ export function hashOf(panel: Panel, number: unknown, index: unknown, shown: unk
 }
 
 /**
+ * The command of a row's next step, to copy (#106): the last reading's, never the webview's word, and only where it is
+ * still the one the webview showed. A plan that moved on since copies none.
+ */
+export function commandOf(panel: Panel, number: unknown, shown: unknown): string | null {
+  throw new Error(["not built yet", panel.sessions, number, shown].join(" "));
+}
+
+/**
  * The title of a job's terminal (#126): the plan's name where `wb` gives it in the reading shown, else the job, as before.
  * The command typed in it is still built from the job.
  */

@@ -282,12 +282,12 @@ test("a row with no action has no action icon", () => {
   assert.equal(p.row(RUNNING).querySelector(".check, .play, .reply"), null);
 });
 
-test("Next, in the fold-out, is text (#106): a click on it runs nothing", () => {
+test("Next, in the fold-out, is text (#106): a click on it runs nothing, and selects the row as any click there does", () => {
   const p = shown(["plan_to_accept"], { folded: [], open: [ACCEPT] });
   const next = p.$(".out .next");
   assert.equal(next.textContent, "wb accept 184");
   p.click(next);
-  assert.deepEqual(p.sent.filter((m) => m.type === "act"), []);
+  assert.deepEqual(p.sent.filter((m) => m.type !== "ready"), [{ type: "select", number: ACCEPT }]);
 });
 
 // The hover fold-out
