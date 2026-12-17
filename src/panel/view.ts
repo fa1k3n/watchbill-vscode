@@ -202,6 +202,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
       }
       this.showing.end(null);
       this.restore(shownBefore);
+      this.wake.stopped();
       throw err;
     }
     if (!current()) {

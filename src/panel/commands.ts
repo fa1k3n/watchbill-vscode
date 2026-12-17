@@ -92,12 +92,12 @@ export async function initialise(where: Where, ui: InitUi, io: Io): Promise<void
 
 /**
  * Runs `action` as `doAction` does; a Start whose stage is typed then selects its job's row (#85). The action of a session
- * that is done runs nothing: it brings the job's terminal forward with the focus, as "Show session" does, and throws
- * where this window has none (#104).
+ * that is done runs nothing: it brings the job's terminal forward with the focus where a session runs in it, and
+ * throws where none does in this window (#104).
  */
 export async function actOn(rt: Runtime, where: Where, job: string, action: Action, select: (job: string) => void): Promise<void> {
   if (action.kind === "session") {
-    rt.jobs.showSession(job, true);
+    rt.jobs.showDone(job);
     return;
   }
   await doAction(rt, where, job, action);
