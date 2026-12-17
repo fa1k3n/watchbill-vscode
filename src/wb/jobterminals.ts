@@ -261,4 +261,20 @@ export class JobTerminals<T extends JobTerminalLike = JobTerminalLike, L = unkno
     }
     return terminal;
   }
+
+  /**
+   * The action of a session that is done (#104): the job's terminal comes forward with the focus, only where something
+   * runs in it. An idle tab is not shown and a closed one not made again, since the session is then elsewhere, or was
+   * exited after the reading shown; the line thrown holds in both.
+   */
+  showDone(job: string): T {
+    const entry = this.find(job, this.kit.folder());
+    if (!entry?.busy) {
+      throw new Error(
+        `${job}: this window knows no terminal where a session of it runs. If one still runs, exit it in the terminal where it was started.`,
+      );
+    }
+    entry.terminal.show();
+    return entry.terminal;
+  }
 }

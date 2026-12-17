@@ -141,9 +141,8 @@ test("selected, the fold-out takes the selection's foreground, active with the f
   assert.match(rule(".out dt"), /opacity: \.\d/);
 });
 
-test("selected, nothing in the fold-out has a background of its own, and its link is in the selection's colour", () => {
+test("selected, nothing in the fold-out has a background of its own", () => {
   assert.match(rule(".row.selected .out.inplace code, .row.selected .out.inplace .badge"), /background: transparent/);
-  assert.match(rule(".row.selected .out.inplace .next"), /color: inherit/);
 });
 
 test("the selection of a list without the focus is in the theme's inactive selection colours", () => {

@@ -285,14 +285,12 @@ test("a row with no action has no action icon", () => {
   assert.equal(p.row(RUNNING).querySelector(".check, .play, .reply"), null);
 });
 
-test("Next, in the fold-out, is a link whose click posts the row's number alone, and does not select the row", () => {
+test("Next, in the fold-out, is text (#106): a click on it runs nothing, and selects the row as any click there does", () => {
   const p = shown(["plan_to_accept"], { folded: [], open: [ACCEPT] });
-  const next = p.$(".out a.next");
+  const next = p.$(".out .next");
   assert.equal(next.textContent, "wb accept 184");
-  const ev = p.click(next);
-  assert.equal(ev.defaultPrevented, true);
-  assert.deepEqual(p.sent.at(-1), { type: "act", number: ACCEPT });
-  assert.equal(p.$$(".selected").length, 0);
+  p.click(next);
+  assert.deepEqual(p.sent.filter((m) => m.type !== "ready"), [{ type: "select", number: ACCEPT }]);
 });
 
 // The hover fold-out
@@ -663,13 +661,13 @@ test("the copy icon after the plan posts the row and what is shown, never the wh
   assert.deepEqual(p.sent.at(-1), { type: "copy", number: HASHED, shown: "90cc52365c04" });
 });
 
-test("with two jobs there is still one copy icon, the plan's (#103)", () => {
+test("with two jobs there is still one copy icon of the plan and none of a job; the other is the command's (#103, #106)", () => {
   const p = page({ folded: [], open: [HASHED] });
   const panel = hashedPanel();
   panel.groups[0]!.rows[0]!.foldOut.jobs.push({ name: "pads", hash: "a41f3c07be92" + "0".repeat(28) });
   p.post({ state: "shown", panel, watch: [] });
   const copies = p.$$(".out .copy");
-  assert.equal(copies.length, 1);
+  assert.deepEqual(copies.map((c) => c.title), ["Copy plan", "Copy command"]);
   p.click(copies[0]!);
   assert.deepEqual(p.sent.at(-1), { type: "copy", number: HASHED, shown: "90cc52365c04" });
 });
