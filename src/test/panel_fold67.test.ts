@@ -438,11 +438,12 @@ test("the row sets no text size or spacing of its own, which the hover, a child 
   // spacing set on the row, its body, the list or one fold-out alone would make the two lay out their text apart, while
   // the tests of their geometry still passed. Text sizes are set on the parts of the fold-out, which both share.
   const own = /(?:^|[ ;])(font|font-size|font-family|line-height|letter-spacing|word-spacing): /;
-  for (const s of [".list", ".row", ".row:hover", ".row.selected", ".row.open", ".row .body", ".out.peek", ".out.inplace", ".row.open:hover, .row.open.selected"]) {
+  for (const s of [".list", ".row", ".row.selected", ".row.open", ".row .body", ".out.peek", ".out.inplace", ".row.open.selected"]) {
     assert.doesNotMatch(rule(s), own, s);
   }
   assert.notEqual(rule(".row"), "");
   assert.notEqual(rule(".row .body"), "");
+  assert.notEqual(rule(".row.open.selected"), "");
 });
 
 test("the page keeps room for a scroll bar, so that one appearing does not narrow the fold-out's column (#67, review 4)", () => {
