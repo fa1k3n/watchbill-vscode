@@ -29,8 +29,9 @@ test("the fold-out in place has no box of its own: no border, no fill, no shadow
   assert.doesNotMatch(rule(".out"), /background|border|box-shadow/);
 });
 
-test("hover and selection colour the whole block, as the fold-out lies inside the row", () => {
-  assert.match(rule(".row:hover"), /background: var\(--vscode-list-hoverBackground\)/);
+// The pointer colours nothing since #143: panel_list.test.ts.
+test("the selection colours the whole block, as the fold-out lies inside the row", () => {
+  assert.match(rule(".row.selected"), /background: var\(--vscode-list-inactiveSelectionBackground\)/);
   const selected = rule(".row.selected .out.inplace");
   assert.notEqual(selected, "");
   assert.doesNotMatch(selected, /background/);
@@ -61,8 +62,9 @@ test("a guide line runs from under the row's icon down beside the fold-out, cent
 
 // The owner, 2026-12-03, after the build of PR #68 at 05817f2 on the NUC (#67, its [target] comment): the guide line is
 // grey, solid and 1 px, as the lines between the fold-out's parts, so that it and the line across the foot read as one
-// "L". It brightens a little when the row is hovered or selected, as VS Code's active indent guide does. Colour is on
-// the icon alone. This replaces the guide line in the icon's colour, 2 px and dashed (after the build at 37c9dc7).
+// "L". It brightens a little when the row is selected, as VS Code's active indent guide does, and no longer when it is
+// hovered (the owner, 2026-12-17, #143). Colour is on the icon alone. This replaces the guide line in the icon's colour,
+// 2 px and dashed (after the build at 37c9dc7).
 
 const quiet = "var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35)))";
 const guideParts = (): string[] => [rule(".row.open .state::after"), rule(".out.inplace::before"), rule(".out.inplace::after")];
@@ -78,9 +80,9 @@ test("the guide line is grey: the colour of the lines between the fold-out's par
   assert.doesNotMatch(html, /:has\(> \.state\.(needs|unread)\)/);
 });
 
-test("the guide line brightens a little on a row hovered or selected, to VS Code's active indent guide colour", () => {
+test("the guide line brightens a little on a row selected, to VS Code's active indent guide colour", () => {
   // VS Code draws the indent guide of the active element in tree.indentGuidesStroke, brighter than the rest.
-  assert.ok(rule(".row.open:hover, .row.open.selected").includes(`--guide: var(--vscode-tree-indentGuidesStroke, ${quiet});`));
+  assert.ok(rule(".row.open.selected").includes(`--guide: var(--vscode-tree-indentGuidesStroke, ${quiet});`));
 });
 
 test("the guide line is solid and 1 px, under the icon and beside the fold-out", () => {
