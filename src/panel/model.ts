@@ -30,6 +30,8 @@ export interface Row {
   /** How long the plan has waited or run, said; null where no field of `wb` holds a time. */
   waited: string | null;
   action: Action | null;
+  /** The tooltip of the action's button: the step in words and its command (#106); null where there is no action. */
+  step: string | null;
   /** The wait in seconds, for the order of a group. */
   waitSeconds: number | null;
   /** The second the wait began (since 1970), for the page to count on its own clock; null where none is known. */
@@ -286,6 +288,7 @@ function rowOf(plan: Plan, now: number): Row {
     waitSeconds: since === null ? null : Math.max(0, now - since),
     reason: null as string | null,
     action: null as Action | null,
+    step: null as string | null,
     runs: (plan.running ?? []).length > 0,
   };
   const row = (

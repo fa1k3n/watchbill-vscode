@@ -384,7 +384,7 @@ test("the extension writes the hash to the clipboard and says Copied with its sh
 
 test("the Next command breaks only between its words: each word is one unit that does not break (#67, review 1)", () => {
   const { out } = openRow();
-  const a = all(ddOf(out, "Next")).find((n) => n.tag === "a")!;
+  const a = all(ddOf(out, "Next")).find((n) => has(n, "next"))!;
   const next = row.foldOut.next!;
   assert.ok(next.includes(" "), next);
   const words = a.children.filter((n) => has(n, "part"));
@@ -392,7 +392,7 @@ test("the Next command breaks only between its words: each word is one unit that
     words.map((n) => n.text),
     next.split(" "),
   );
-  // Between the words a plain space, where the line may break; the link reads as the command.
+  // Between the words a plain space, where the line may break; the text reads as the command.
   assert.deepEqual(
     a.children.filter((n) => n.tag === "#text").map((n) => n.text),
     next.split(" ").slice(1).map(() => " "),
@@ -402,8 +402,6 @@ test("the Next command breaks only between its words: each word is one unit that
   Object.assign(words[0], { scrollWidth: 90, clientWidth: 40 });
   (words[0].onmouseenter as () => void)();
   assert.equal(words[0].title, words[0].text);
-  // A word is an inline block, which takes no underline from the link unless it is asked to.
-  assert.match(rule(".out .next .part"), /text-decoration: inherit/);
 });
 
 test("Rounds are drawn as parts, one a role with its round, each comma held to the part before it (#67, review 2)", () => {
