@@ -91,6 +91,28 @@ test("#103: line 2, cut with an ellipsis in a narrow panel, shows whole on hover
   assert.equal(says.title, "");
 });
 
+// The first look at PR #139, f2: wb writes `since` null where the session's start holds no time.
+
+test("#103: a session with no since leaves it out of line 2, and the card has no age, not one from 1970", () => {
+  const line = { ...SECOND, running: [{ ...SECOND.running[0], since: null }] };
+  const row = rowOf(line);
+  assert.equal(row.says, "Running: tester round 1 · claude-sonnet-5");
+  // Nor the time of a round in `rounds[]`, which is when that round was stamped.
+  assert.deepEqual([row.since, row.waited, row.waitSeconds], [null, null, null]);
+  assert.equal(opened(line).$$(".age").length, 0);
+});
+
+test("#103: of two sessions, the age is of the one whose since is known", () => {
+  const line = { ...SECOND, running: [{ ...session("coder", 1, NOW), since: null }, session("tester", 1, at(12, 8, 7))] };
+  assert.equal(rowOf(line).waited, "3m");
+});
+
+test("#103: a card with no known since comes after those with one, not first as the longest wait", () => {
+  const unknown = { ...FIRST, number: "39-watchdog", name: null, running: [{ ...FIRST.running[0], since: null }] };
+  const panel = buildPanel(parseStatus(together([unknown, SECOND])), seconds(NOW));
+  assert.deepEqual(panel.groups[0]!.rows.map((r) => r.number), [PLAN, "39-watchdog"]);
+});
+
 // Last session
 
 test("#103: Last session is never a round that runs; it is left out where no round has ended", () => {
