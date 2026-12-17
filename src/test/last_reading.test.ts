@@ -95,9 +95,9 @@ test("a read that fails keeps the reading shown before it, with its age", () => 
 
 // The owner, 2026-12-04 (#64): an action on a row acts at once, also while a new read runs; `wb` refuses what no longer
 // holds. Copying a hash is at once too.
-test("Answer, Accept, Next, the gear's menu and copy act at once, also while a read runs: nothing waits for the read", () => {
+test("Answer, Start, Accept, the gear's menu and copy act at once, also while a read runs: nothing waits for the read", () => {
   const view = readFileSync(join(__dirname, "..", "..", "src", "panel", "view.ts"), "utf8");
-  for (const fn of ["act", "copy", "jobStatus"]) {
+  for (const fn of ["act", "copy", "copyCommand", "jobStatus"]) {
     const body = new RegExp(`\\n  (?:private )?(?:async )?${fn}\\(([\\s\\S]*?)\\n  \\}`).exec(view)?.[1] ?? "";
     assert.ok(body.includes("this.loaded"), fn);
     assert.doesNotMatch(body, /await|settled|whenFresh/, fn);

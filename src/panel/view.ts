@@ -8,7 +8,7 @@ import { FOLDER_KEY, fromKept, keepShowDone, KEY, keptFor, Showing, SHOW_DONE_KE
 import { existsSync } from "node:fs";
 import { Loaded, loadPanel, readingView, statusBarOf } from "./load";
 import { WelcomeKeys } from "./welcome";
-import { Action, buildPanel, Count, filterRows, hashOf, Panel, statusCounts, statusItemName, StripItem } from "./model";
+import { Action, buildPanel, commandOf, Count, filterRows, hashOf, Panel, statusCounts, statusItemName, StripItem } from "./model";
 import { Notice } from "./notice";
 import { Moves, Reader, spinning } from "./reading";
 import { Status } from "../wb/status";
@@ -131,6 +131,8 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
         this.act(m.number);
       } else if (m.type === "copy") {
         this.copy(m.number, m.job, m.shown);
+      } else if (m.type === "copyCommand") {
+        this.copyCommand(m.number, m.shown);
       } else if (m.type === "select") {
         this.select(m.number);
       } else if (m.type === "roles") {
@@ -503,6 +505,24 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     }
     void Promise.resolve(vscode.env.clipboard.writeText(hash)).then(
       () => vscode.window.setStatusBarMessage(`Copied ${hash.slice(0, 12)}`, 2000),
+      (err: unknown) => this.say(err),
+    );
+  }
+
+  /**
+   * Copies the command of a row's next step (#106), as `copy` does a hash: the last reading's, never the webview's word,
+   * and nothing where the plan has moved on since the page showed it. It runs nothing.
+   */
+  private copyCommand(number: unknown, shown: unknown): void {
+    if (this.loaded?.state !== "shown") {
+      return;
+    }
+    const command = commandOf(this.loaded.panel, number, shown);
+    if (command === null) {
+      return;
+    }
+    void Promise.resolve(vscode.env.clipboard.writeText(command)).then(
+      () => vscode.window.setStatusBarMessage("Copied the command", 2000),
       (err: unknown) => this.say(err),
     );
   }

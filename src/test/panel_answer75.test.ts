@@ -134,9 +134,9 @@ const shown = (names: string[]) => {
 const A = (kind: string): string => (/^[aeiou]/.test(kind) ? "an" : "a");
 // One row of each kind of action, from the golden files of wb.
 const KINDS = [
-  { kind: "answer", file: "waiting_on_a_person", icon: "question", name: /^Answer \d+ questions?$/ },
-  { kind: "start", file: "in_the_flow", icon: "play", name: /^Start coder$/ },
-  { kind: "accept", file: "plan_to_accept", icon: "check", name: /^Accept$/ },
+  { kind: "answer", file: "waiting_on_a_person", icon: "question", name: /^Answer \d+ questions?$/, step: /^Answer \d+ questions? \(wb answer \S+\)$/ },
+  { kind: "start", file: "in_the_flow", icon: "play", name: /^Start coder$/, step: /^Start the coder \(wb start coder \S+\)$/ },
+  { kind: "accept", file: "plan_to_accept", icon: "check", name: /^Accept$/, step: /^Accept the plan \(wb accept \S+\)$/ },
 ];
 const rowOfKind = (p: ReturnType<typeof shown>, icon: string): Node =>
   all(p.root).find((n) => has(n, "row") && all(n).some((c) => has(c, icon)))!;
@@ -148,8 +148,9 @@ for (const k of KINDS) {
     assert.ok(row, `the row has a ${k.icon} button`);
     const button = all(row).find((n) => has(n, k.icon))!;
     assert.equal(button.tag, "button");
-    assert.match(button.title as string, k.name);
-    assert.equal(button.attrs["aria-label"], button.title);
+    assert.match(button.attrs["aria-label"], k.name);
+    // #106: its tooltip is the step in words and the command.
+    assert.match(button.title as string, k.step);
     assert.equal(all(row).find((n) => has(n, "act")), undefined, "no pill");
     assert.ok(all(button).find((n) => n.tag === "svg"), "the icon is drawn");
   });

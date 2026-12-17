@@ -289,8 +289,8 @@ export interface Page {
   scroll(target?: El): void;
   /** The person goes to another part of VS Code: the page's window loses the focus. */
   blur(): void;
-  /** The page's window, for a test that sets its size. */
-  window: { innerHeight: number; scrollX: number; scrollY: number };
+  /** The page's window, for a test that sets its size, or whether text is marked on the page (#106). */
+  window: { innerHeight: number; scrollX: number; scrollY: number; selected: boolean };
 }
 
 /**
@@ -317,6 +317,8 @@ export function page(saved?: unknown): Page {
     innerHeight: 600,
     scrollX: 0,
     scrollY: 0,
+    selected: false,
+    getSelection: () => ({ isCollapsed: !window.selected }),
     addEventListener: (type: string, f: any) => {
       if (type === "message") messageListeners.push(f);
       if (type === "scroll") scrollListeners.push(f);

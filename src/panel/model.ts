@@ -33,6 +33,8 @@ export interface Row {
   /** How long the plan has waited or run, said; null where no field of `wb` holds a time. */
   waited: string | null;
   action: Action | null;
+  /** The tooltip of the action's button: the step in words and its command (#106); null where there is no action. */
+  step: string | null;
   /** The wait in seconds, for the order of a group. */
   waitSeconds: number | null;
   /** The second the wait began (since 1970), for the page to count on its own clock; null where none is known. */
@@ -155,6 +157,20 @@ function titleOf(plan: Plan): string {
     return plan.jobs?.[0]?.name ?? plan.number;
   }
   return plan.number;
+}
+
+/**
+ * The tooltip of an action's button (#106): the step in words, then its command, from `argsOf` as the one that runs. A
+ * plan named by its hash is cut to 7 digits here alone: the fold-out has the command whole. A session that is done has no
+ * command to name: its terminal comes forward (#104).
+ */
+function stepOf(number: string, action: Action, text: string): string {
+  if (action.kind === "session") {
+    return "Show session";
+  }
+  const words = action.kind === "start" ? `Start the ${action.role}` : action.kind === "accept" ? "Accept the plan" : text;
+  const plan = isHash(number) && number.length > 7 ? `${number.slice(0, 7)}…` : number;
+  return `${words} (${["wb", ...argsOf(plan, action)].join(" ")})`;
 }
 
 /** When the plan began to wait or run, in seconds since 1970: a running session's `since`, else its last round's time. */
@@ -318,8 +334,9 @@ function rowOf(plan: Plan, now: number): Row {
       last: lastOf(plan),
       next: action && action.kind !== "session" ? ["wb", ...argsOf(plan.number, action)].join(" ") : null,
     };
+    const step = action ? stepOf(plan.number, action, text) : null;
     const tone = category === "needs_you" ? "needs" : category === "not_read" ? "unread" : null;
-    return { ...base, category, chip: { text, blocks }, says, said: says, questions: null, stage: stageOf(plan), icon, tone, foldOut, ...more };
+    return { ...base, category, chip: { text, blocks }, says, said: says, questions: null, stage: stageOf(plan), icon, tone, step, foldOut, ...more };
   };
 
   if (plan.not_read !== null && plan.not_read !== undefined) {
@@ -511,6 +528,15 @@ export function hashOf(panel: Panel, number: unknown, index: unknown, shown: unk
   const row = panel.groups.flatMap((g) => g.rows).find((r) => r.number === number);
   const hash = row?.foldOut.jobs[index]?.hash;
   return hash !== undefined && hash.startsWith(shown) ? hash : null;
+}
+
+/**
+ * The command of a row's next step, to copy (#106): the last reading's, never the webview's word, and only where it is
+ * still the one the webview showed. A plan that moved on since copies none.
+ */
+export function commandOf(panel: Panel, number: unknown, shown: unknown): string | null {
+  const command = panel.groups.flatMap((g) => g.rows).find((r) => r.number === number)?.foldOut.next ?? null;
+  return command !== null && command === shown ? command : null;
 }
 
 /**

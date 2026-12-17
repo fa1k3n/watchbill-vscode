@@ -123,7 +123,6 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .row.selected .out.inplace { color: var(--vscode-list-inactiveSelectionForeground, var(--vscode-foreground)); }
   .list:focus-within .row.selected .out.inplace { color: var(--vscode-list-activeSelectionForeground); }
   .row.selected .out.inplace code, .row.selected .out.inplace .badge { background: transparent; }
-  .row.selected .out.inplace .next { color: inherit; text-decoration: underline; }
   .out dt { opacity: .7; }
   .out dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   .out dd svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 3px; }
@@ -138,10 +137,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .out .copy:hover { color: var(--vscode-foreground); background: var(--vscode-toolbar-hoverBackground); }
   .out .copy:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
   .row.selected .out.inplace .copy { color: inherit; }
-  .out .next { font-family: var(--vscode-editor-font-family); font-size: 11px; color: var(--vscode-textLink-foreground); text-decoration: none; cursor: pointer; }
-  .out .next .part { text-decoration: inherit; }
-  .out .next:hover { color: var(--vscode-textLink-activeForeground); text-decoration: underline; }
-  .out .next:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
+  .out .next { font-family: var(--vscode-editor-font-family); font-size: 11px; }
   .line { margin: 12px 0; }
   .top > .line { margin-top: 0; }
   .read { margin: 0 0 4px; font-size: 11px; color: var(--vscode-descriptionForeground); }
@@ -268,7 +264,23 @@ export function panelHtml(nonce: string, cspSource: string): string {
     return svg;
   }
 
-  // The fold-out of a row (#61): what wb status gives of the job, and Next, the command of its action, as a link.
+  // VS Code's codicon copy, always shown, is the button, as in VS Code's hovers: a click on it, or Enter or Space, sends
+  // the message (#67, #106). The message says what the page shows, and the extension copies from its last reading.
+  function copyButton(name, title, number, key, message) {
+    const button = el("span", "copy");
+    button.setAttribute("role", "button");
+    button.setAttribute("aria-label", name);
+    button.title = title;
+    button.tabIndex = 0;
+    button.append(codicon(COPY));
+    const copy = (e) => { e.preventDefault(); e.stopPropagation(); vscode.postMessage(message); };
+    button.onclick = copy;
+    button.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") copy(e); };
+    mark(button, number, key);
+    return button;
+  }
+
+  // The fold-out of a row (#61): what wb status gives of the job, and Next, the command of its action, as text.
   function fillFoldOut(box, r) {
     const d = r.foldOut;
     const head = el("div", "head");
@@ -292,21 +304,11 @@ export function panelHtml(nonce: string, cspSource: string): string {
     // Each job is one unit: its name, cut where it is too wide, held to its hash, and the comma after them (#67).
     const jobs = [];
     d.jobs.forEach((j, i) => {
-      // VS Code's codicon copy, right after the hash and always shown, is the button, as in VS Code's hovers: a click
-      // on it, or Enter or Space, copies the whole hash (#67). The page names the row, the job's index and the short
-      // hash it shows, and the extension takes the hash from its last reading.
+      // Right after the hash, the icon that copies it whole (#67): the page names the row, the job's index and the short
+      // hash it shows.
       const short = j.hash.slice(0, 12);
       const hash = el("code", "hash", short);
-      const button = el("span", "copy");
-      button.setAttribute("role", "button");
-      button.setAttribute("aria-label", "Copy hash " + short);
-      button.title = "Copy hash";
-      button.tabIndex = 0;
-      button.append(codicon(COPY));
-      const copy = (e) => { e.preventDefault(); e.stopPropagation(); vscode.postMessage({ type: "copy", number: r.number, job: i, shown: short }); };
-      button.onclick = copy;
-      button.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") copy(e); };
-      mark(button, r.number, "copy " + i);
+      const button = copyButton("Copy hash " + short, "Copy hash", r.number, "copy " + i, { type: "copy", number: r.number, job: i, shown: short });
       const unit = el("span", "unit");
       if (j.name) {
         const name = el("span", "part", j.name);
@@ -329,17 +331,17 @@ export function panelHtml(nonce: string, cspSource: string): string {
       branch = parts([name, d.unpushed + " not pushed"]);
     }
     part([["Stage", d.stage], ["Rounds", d.rounds ? parts(d.rounds, ",") : null], ["Branch", branch], ["Jobs", d.jobs.length > 0 ? jobs : null]]);
-    let link = null;
+    let next = null;
     if (d.next) {
-      // The page sends the row's number alone: the extension types the row's action, from what wb printed.
-      const next = el("a", "next");
-      next.append(...words(d.next));
-      next.href = "#";
-      next.onclick = (e) => { e.preventDefault(); e.stopPropagation(); vscode.postMessage({ type: "act", number: r.number }); };
-      mark(next, r.number, "next");
-      link = next;
+      // Text, to read: the step is started by the icon on the row, its one control (#106). The copy icon is one unit with
+      // the last word, so that it never starts a line.
+      next = el("span", "next");
+      const all = words(d.next);
+      const unit = el("span", "unit");
+      unit.append(all.pop(), copyButton("Copy command", "Copy command", r.number, "copy command", { type: "copyCommand", number: r.number, shown: d.next }));
+      next.append(...all, unit);
     }
-    part([["Last session", d.last ? parts(d.last) : null], ["Next", link]]);
+    part([["Last session", d.last ? parts(d.last) : null], ["Next", next]]);
   }
   // Text cut with an ellipsis shows whole on hover; text that fits has no tooltip (#67).
   function cutTitle(e, whole) {
@@ -784,7 +786,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
         if (r.subtitle) where.append(svgOf(BRANCH), el("span", "", r.subtitle));
         line3.append(where);
         if (r.action) {
-          // The action is an icon, drawn as the gear and always shown; its name is the action in words (#75).
+          // The action is an icon, drawn as the gear and always shown; its name is the action in words (#75), and its tooltip the step and its command (#106).
           const kind = r.action.kind;
           // A session that is done: its terminal comes forward, where the person exits it (#104).
           const session = kind === "session";
@@ -792,7 +794,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
           const cls = session ? "terminal" : kind === "answer" ? "question" : kind === "start" ? "play" : "check";
           const b = el("button", cls);
           b.setAttribute("aria-label", name);
-          b.title = name;
+          b.title = r.step;
           b.append(session ? codicon(TERMINAL, 24) : codicon(kind === "answer" ? QUESTION : kind === "start" ? PLAY : CHECK));
           b.onclick = (e) => { e.stopPropagation(); vscode.postMessage({ type: "act", number: r.number }); };
           mark(b, r.number, "act");

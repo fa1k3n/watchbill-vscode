@@ -34,6 +34,7 @@ test("#104: a plan whose session wb gives as done needs you, says to exit the se
   assert.equal(row.icon, "person");
   assert.equal(row.tone, "needs");
   assert.deepEqual(row.action, { kind: "session" });
+  assert.equal(row.step, "Show session", "the tooltip names no command, since it runs none (#106)");
   assert.equal(row.runs, true);
   assert.equal(count(panel, "needs_you"), 1);
   assert.equal(count(panel, "running"), 0);
