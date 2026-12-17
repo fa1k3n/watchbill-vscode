@@ -496,11 +496,6 @@ function calmOf(status: Status, strip: StripItem[], anyRow: boolean): [string, s
   return count("running") > 0 ? ["Nothing needs you.", "What runs is listed below."] : ["All quiet.", "Nothing runs and nothing needs you."];
 }
 
-/** The one notification: the count needing the person turned from none to some, and the setting is on. */
-export function shouldNotify(before: number | null, now: number, enabled: boolean): boolean {
-  return enabled && before === 0 && now > 0;
-}
-
 /**
  * The whole hash of a job, by its row's number and its index in the fold-out (#67): a click on a hash in the webview
  * names these two, and the short hash it shows. The hash copied is the one of the last reading, never a word of the
