@@ -8,7 +8,7 @@ import { FOLDER_KEY, fromKept, keepShowDone, KEY, keptFor, Showing, SHOW_DONE_KE
 import { existsSync } from "node:fs";
 import { Loaded, loadPanel, readingView, statusBarOf } from "./load";
 import { WelcomeKeys } from "./welcome";
-import { Action, buildPanel, commandOf, Count, filterRows, Panel, planToCopy, shortPlan, statusCounts, statusItemName, StripItem, withTerminals } from "./model";
+import { Action, buildPanel, commandOf, Count, filterRows, Panel, planToCopy, sessionRuns, shortPlan, statusCounts, statusItemName, StripItem, withTerminals } from "./model";
 import { Notice } from "./notice";
 import { Moves, Reader, spinning } from "./reading";
 import { Status } from "../wb/status";
@@ -218,7 +218,8 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
       loaded = { ...loaded, panel: this.panelOf(loaded.status) };
     }
     if (loaded.state === "shown") {
-      terminalsRead?.();
+      const read = loaded.panel;
+      terminalsRead?.((job) => sessionRuns(read, job));
       this.showing.end(loaded.status);
       void Promise.resolve(this.state.update(KEY, loaded.kept)).catch(() => {});
       void Promise.resolve(this.state.update(FOLDER_KEY, where.folder)).catch(() => {});
@@ -375,6 +376,13 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   /** A job's terminal was made or closed, or a command in it started or ended: the cards follow, and `wb` is not asked (#140). */
   terminalsChanged(): void {
     this.post();
+  }
+
+  /** The person closed `terminal`. Where it was a job's, the session in it ended with it, so `wb` is read again (#140). */
+  terminalClosed(terminal: vscode.Terminal): void {
+    if (this.runtime?.jobs.closed(terminal)) {
+      void this.refresh();
+    }
   }
 
   /**

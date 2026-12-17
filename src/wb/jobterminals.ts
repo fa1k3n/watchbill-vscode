@@ -116,7 +116,7 @@ export interface TerminalAt {
   open: boolean;
   /** A command runs in it. */
   busy: boolean;
-  /** What ran in it ended, or it was closed, since the last reading that is shown began. */
+  /** What ran in it ended, or it was closed, and the reading shown may still name its session. */
   ended: boolean;
 }
 
@@ -135,8 +135,11 @@ export class JobTerminals<T extends JobTerminalLike = JobTerminalLike, L = unkno
    * cache: after a reload it is empty, and no tab is made.
    */
   private readonly closedHere = new Set<string>();
-  /** The jobs, by folder, whose command here ended since the last reading shown began, which may still name it (#140). */
-  private readonly endedHere = new Set<string>();
+  /**
+   * The jobs, by folder, whose command here ended, while the reading shown may still name its session (#140); `closed`
+   * where it ended as its terminal was closed. Each end is a mark of its own, so that a reading clears only those it knows.
+   */
+  private readonly endedHere = new Map<string, { folder: string | undefined; closed: boolean }>();
 
   constructor(
     private readonly kit: {
@@ -181,12 +184,22 @@ export class JobTerminals<T extends JobTerminalLike = JobTerminalLike, L = unkno
   }
 
   /**
-   * A reading of `wb` begins; call what is given when it is shown. It knows of what ended before it began, so that a
-   * session it still names does not run in this window (#140).
+   * A reading of `wb` begins; call what is given when it is shown, with whether it names a session of a job. It knows of
+   * what ended in its repository before it began, so that a session it still names does not run in this window (#140).
+   * Where the terminal was closed, `wb` still takes the work back and names the session meanwhile: that mark stays until
+   * a reading names none.
    */
-  reading(): () => void {
-    const before = [...this.endedHere];
-    return () => before.forEach((key) => this.endedHere.delete(key));
+  reading(): (runs: (job: string) => boolean) => void {
+    const folder = this.kit.folder();
+    const before = [...this.endedHere].filter(([, mark]) => mark.folder === folder);
+    return (runs) => {
+      for (const [key, mark] of before) {
+        const [job] = JSON.parse(key) as [string];
+        if (this.endedHere.get(key) === mark && !(mark.closed && runs(job))) {
+          this.endedHere.delete(key);
+        }
+      }
+    };
   }
 
   /**
@@ -238,7 +251,7 @@ export class JobTerminals<T extends JobTerminalLike = JobTerminalLike, L = unkno
     const stage = entry.stage;
     entry.busy = false;
     entry.stage = undefined;
-    this.endedHere.add(JobTerminals.key(entry.job, entry.folder));
+    this.endedHere.set(JobTerminals.key(entry.job, entry.folder), { folder: entry.folder, closed: false });
     this.kit.changed?.();
     if (stage && exitCode !== undefined && exitCode !== 0) {
       const line = `wb start ${stage.role} ${stage.job} failed with exit status ${exitCode}.`;
@@ -259,7 +272,7 @@ export class JobTerminals<T extends JobTerminalLike = JobTerminalLike, L = unkno
     this.entries.delete(terminal);
     this.closedHere.add(key);
     if (entry.busy) {
-      this.endedHere.add(key);
+      this.endedHere.set(key, { folder: entry.folder, closed: true });
     }
     this.kit.changed?.();
     return true;

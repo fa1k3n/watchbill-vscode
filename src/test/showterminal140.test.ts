@@ -236,7 +236,7 @@ test("#140 f1: a reading leaves the focus on Show terminal of a row not selected
   const p = shown("here");
   // As a browser: an element with no box takes no focus. The icon has one on a row with the focus, or while it is `shown`.
   const focus = El.prototype.focus;
-  t.mock.method(El.prototype, "focus", function (this: El) {
+  t.mock.method(El.prototype as { focus(): void }, "focus", function (this: El) {
     if (!this.classes().includes("tab") || this.classes().includes("shown")) {
       focus.call(this);
     }
@@ -249,6 +249,13 @@ test("#140 f1: a reading leaves the focus on Show terminal of a row not selected
 });
 
 // The view: what it sends the page follows the terminals, with no reading of wb for it
+
+/** Lets every read that can end do so. */
+async function settle(): Promise<void> {
+  for (let i = 0; i < 20; i++) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
 
 async function viewOf() {
   const { PanelView } = await import("../panel/view");
@@ -309,7 +316,7 @@ test("#140: the view tells the page at once as a plan's terminal is made and clo
   assert.equal(mark(), null);
   send({ type: "terminal", number: "41" });
   assert.equal(said.length, 1);
-  await view.refresh();
+  await settle();
   assert.ok(wb.reads > reads, "wb is read again as the terminal closes");
   wb.plan = running("41");
   await view.refresh();
@@ -326,7 +333,7 @@ test("#140 f6: the close of a job's terminal alone asks wb again", async () => {
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(wb.reads, reads);
   view.terminalClosed(made[0] as never);
-  for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+  await settle();
   assert.equal(wb.reads, reads + 1);
   view.dispose();
 });
@@ -338,7 +345,7 @@ test("#140 f6: a round that ends while a reading runs is not said to run elsewhe
   let open: () => void = () => {};
   wb.gate = new Promise((resolve) => (open = resolve));
   const read = view.refresh();
-  for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+  await settle();
   jobs.ended(made[0], 0, io);
   open();
   await read;

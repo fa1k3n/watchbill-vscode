@@ -103,6 +103,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   /* Show terminal, on the row hovered, selected or with the focus, as VS Code's lists show a row's actions (#140). */
   .tab { display: none; }
   .row:hover .tab, .row.selected .tab, .row:focus-within .tab { display: inline-flex; }
+  .row .tab.shown { display: inline-flex; }
   /* The branch is cut before the stage, where the words take their room. */
   .line3 .where:has(+ .elsewhere) > span:first-child { flex: none; }
   .line3 .elsewhere { flex: 0 1 auto; min-width: 0; max-width: 65%; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -649,7 +650,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
     let peekAgain = null;
     draw((r, row) => { if (r.number === peekWas) peekAgain = [r, row]; });
     keep = null;
-    if (refocus) refocus.focus();
+    // An icon the row shows only with the focus must be shown to take it (#140): then the row's focus shows it.
+    if (refocus) { refocus.classList.toggle("shown", true); refocus.focus(); refocus.classList.toggle("shown", false); }
     refocus = null;
     if (scroller) scroller.scrollTop = scrolled;
     placeRoles();

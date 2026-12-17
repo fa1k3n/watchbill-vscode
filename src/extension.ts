@@ -274,10 +274,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.workspace.onDidGrantWorkspaceTrust(() => void panel.refresh()),
     vscode.window.onDidCloseTerminal((t) => {
       terminals.closed(t);
-      // The session in it ended with it: what wb says now shows at once, as where a stage ends (#140).
-      if (jobs.closed(t)) {
-        void panel.refresh();
-      }
+      panel.terminalClosed(t);
     }),
     // Only reads, so it answers in a notification, as VS Code answers a short read (#56).
     vscode.commands.registerCommand("watchbill.showVersion", async () => {
