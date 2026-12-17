@@ -8,7 +8,8 @@ import { FOLDER_KEY, fromKept, keepShowDone, KEY, keptFor, Showing, SHOW_DONE_KE
 import { existsSync } from "node:fs";
 import { Loaded, loadPanel, readingView, statusBarOf } from "./load";
 import { WelcomeKeys } from "./welcome";
-import { Action, buildPanel, Count, filterRows, hashOf, Panel, shouldNotify, statusCounts, statusItemName, StripItem } from "./model";
+import { Action, buildPanel, Count, filterRows, hashOf, Panel, statusCounts, statusItemName, StripItem } from "./model";
+import { Notice } from "./notice";
 import { Moves, Reader, spinning } from "./reading";
 import { Status } from "../wb/status";
 import { RoleItem } from "./roles";
@@ -32,8 +33,8 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   private view: vscode.WebviewView | undefined;
   /** What is shown now. */
   private loaded: Seen | undefined;
-  /** The last complete read, for the one notification. */
-  private lastRead: Loaded | undefined;
+  /** When the one notification is given, from the reads that ended (#105). */
+  private readonly notice = new Notice();
   /** The reading shown, and its age (#64). */
   private readonly showing = new Showing();
   private watchKey = "";
@@ -161,7 +162,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     this.moves.moved();
     this.showing.clear();
     this.listed.clear();
-    this.lastRead = undefined;
+    this.notice.moved();
     this.restore(undefined);
     return this.refresh();
   }
@@ -181,7 +182,6 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   private async read(): Promise<void> {
     const current = this.moves.start();
     const where = this.where();
-    const before = this.lastRead;
     const shownBefore = this.loaded;
     const sofar = (status: Status) => {
       if (current()) {
@@ -213,8 +213,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     } else {
       this.showing.clear();
     }
-    this.lastRead = loaded;
-    this.show(before, loaded);
+    this.show(loaded);
   }
 
   /** The status read so far: the rows it names take their places, the others stay, and the counts follow (#64). */
@@ -302,12 +301,10 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   }
 
   /** A read ended. The one notification: the state turned from nothing needing the person to something that does. */
-  private show(before: Loaded | undefined, now: Loaded): void {
+  private show(now: Loaded): void {
     this.display(now);
     const bar = statusBarOf(now);
-    const count = now.state === "shown" ? filterRows(now.panel, "needs_you").length : 0;
-    const was = before?.state === "shown" ? filterRows(before.panel, "needs_you").length : null;
-    if (shouldNotify(was, count, vscode.workspace.getConfiguration("watchbill").get<boolean>("notifyWhenNeedsYou", true))) {
+    if (this.notice.ended(now, vscode.workspace.getConfiguration("watchbill").get<boolean>("notifyWhenNeedsYou", true))) {
       void vscode.window.showInformationMessage(`Watchbill: ${bar.text.replace(/^wb: /, "")} (${bar.reasons.join(", ")}).`);
     }
     if (now.state === "shown") {

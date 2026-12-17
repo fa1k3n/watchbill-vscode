@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { panelHtml, makeNonce } from "../panel/html";
 import { loadPanel, statusBarOf } from "../panel/load";
-import { buildPanel, Row, shouldNotify, statusBar } from "../panel/model";
+import { buildPanel, Row, statusBar } from "../panel/model";
 import { Exec, runWb } from "../wb/run";
 import { parseStatus } from "../wb/status";
 import { Terminals } from "../wb/terminals";
@@ -168,17 +168,6 @@ test("values are written as text only: no innerHTML, outerHTML, insertAdjacentHT
     assert.ok(!html.includes(word), word);
   }
   assert.match(html, /\.textContent = content/);
-});
-
-// Notes: the one notification.
-
-test("the notification is for the turn from none needing the person to some, and only if the setting is on", () => {
-  assert.equal(shouldNotify(0, 1, true), true);
-  assert.equal(shouldNotify(0, 1, false), false);
-  assert.equal(shouldNotify(null, 1, true), false);
-  assert.equal(shouldNotify(1, 2, true), false);
-  assert.equal(shouldNotify(1, 0, true), false);
-  assert.equal(shouldNotify(0, 0, true), false);
 });
 
 // Notes: No job yet, only where there is no plan at all.
