@@ -99,6 +99,7 @@ function setup() {
   const typed: string[] = [];
   const ran: string[][] = [];
   const other: TerminalLike = { sendText: (t: string) => void typed.push(t), show: () => {} };
+  const at = { folder: "/work/brake" };
   const jobs = new JobTerminals({
     create: () => {
       const t = new Tab();
@@ -106,7 +107,7 @@ function setup() {
       return t;
     },
     location: "editor",
-    folder: () => "/work/brake",
+    folder: () => at.folder,
     now: () => new Date(2026, 11, 17, 10, 5),
     log: () => {},
   });
@@ -116,7 +117,7 @@ function setup() {
   };
   const io = { log: () => {}, fail: () => {}, progress: <T>(task: () => Promise<T>) => task(), exec };
   const rt = { terminals: new Terminals(() => other), jobs, io } as unknown as Runtime;
-  return { rt, jobs, tabs, typed, ran };
+  return { rt, jobs, tabs, typed, ran, at };
 }
 
 test("#104: the action brings the session's terminal forward with the focus; it types nothing and runs no wb", async () => {
@@ -131,10 +132,54 @@ test("#104: the action brings the session's terminal forward with the focus; it 
   assert.deepEqual([typed, ran], [[], []]);
 });
 
-test("#104: where the session runs outside this window, the action says so, and makes no terminal", async () => {
+// The session may run elsewhere, though this window has a tab of the plan (the review of PR #138, f1); and the reading may
+// be old, the session exited since. Then no tab is shown or made, and the one line says what holds in both.
+const ELSEWHERE = {
+  message: "3: this window knows no terminal where a session of it runs. If one still runs, exit it in the terminal where it was started.",
+};
+const press = (rt: Runtime) => actOn(rt, trusted, "3", rowOf(done()).action!, () => {});
+
+test("#104: where this window never had a terminal of the plan, the action says so, and makes none", async () => {
   const { rt, tabs } = setup();
-  await assert.rejects(actOn(rt, trusted, "3", rowOf(done()).action!, () => {}), /runs outside this window/);
+  await assert.rejects(press(rt), ELSEWHERE);
   assert.equal(tabs.length, 0);
+});
+
+test("#104: where the plan's tab is idle, the action does not show it, and says so", async () => {
+  const { rt, jobs, tabs } = setup();
+  jobs.ended(jobs.start("tester", "3") as Tab, 0, { log: () => {}, fail: () => {} });
+  tabs[0].shown = [];
+  await assert.rejects(press(rt), ELSEWHERE);
+  assert.deepEqual([tabs.length, tabs[0].shown], [1, []]);
+});
+
+test("#104: where the person closed the plan's tab, the action makes none again, and says so", async () => {
+  const { rt, jobs, tabs } = setup();
+  jobs.closed(jobs.start("tester", "3") as Tab);
+  await assert.rejects(press(rt), ELSEWHERE);
+  assert.equal(tabs.length, 1);
+});
+
+test("#104: a session in the tab of another repository's plan of the same name is not shown", async () => {
+  const { rt, jobs, tabs, at } = setup();
+  jobs.start("planner", "3");
+  tabs[0].shown = [];
+  at.folder = "/work/other";
+  await assert.rejects(press(rt), ELSEWHERE);
+  assert.deepEqual([tabs.length, tabs[0].shown], [1, []]);
+});
+
+test("#104: Show session and the selection of the row stay as they were: an idle tab is shown, a closed one made again", () => {
+  const { jobs, tabs } = setup();
+  const tab = jobs.start("tester", "3") as Tab;
+  jobs.ended(tab, 0, { log: () => {}, fail: () => {} });
+  tab.shown = [];
+  jobs.showSession("3", true);
+  jobs.select("3", true);
+  assert.deepEqual(tab.shown, [undefined, true]);
+  jobs.closed(tab);
+  jobs.showSession("3", true);
+  assert.equal(tabs.length, 2);
 });
 
 // The page

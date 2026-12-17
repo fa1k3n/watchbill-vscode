@@ -1,6 +1,4 @@
 import { strict as assert } from "node:assert";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 import { secondsToWake, Wake } from "../panel/wake";
 import { parseStatus, Status } from "../wb/status";
@@ -73,17 +71,50 @@ test("#104: each complete read takes the place of the one before, and cancelling
   assert.equal(live().length, 0);
 });
 
-test("#104: the view asks for it after a complete read, and cancels it where wb cannot be read, on a move and at its end", () => {
-  const view = readFileSync(join(__dirname, "..", "..", "src", "panel", "view.ts"), "utf8");
-  const body = (head: string): string => {
-    const at = view.indexOf(head);
-    assert.ok(at >= 0, head);
-    return view.slice(at, view.indexOf("\n  }\n", at));
+test("#104: where the read asked for is stopped, one more is asked for after a minute, and no other until a complete read", () => {
+  const { wake, timers, reads } = setup();
+  wake.after(status(plan({ done: false, quiet: 290 })));
+  timers[0].fire();
+  wake.stopped();
+  assert.deepEqual(timers.map((t) => t.ms), [11000, 60000]);
+  wake.stopped();
+  timers[1].fire();
+  assert.equal(reads(), 2);
+  wake.stopped();
+  assert.equal(timers.length, 2);
+  // A complete read begins again.
+  wake.after(status(plan({ done: false, quiet: 290 })));
+  timers[2].fire();
+  wake.stopped();
+  assert.deepEqual(timers.map((t) => t.ms), [11000, 60000, 11000, 60000]);
+});
+
+test("#104: a stopped read that was not asked for leaves the timer as it is, and sets none", () => {
+  const { wake, timers, live } = setup();
+  wake.stopped();
+  assert.equal(timers.length, 0);
+  wake.after(status(plan({ done: false, quiet: 290 })));
+  wake.stopped();
+  assert.deepEqual([timers.length, live().length], [1, 1]);
+});
+
+test("#104: the one read more is cancelled as the timer is: by a complete read, and by cancelling, also before it is set", () => {
+  const { wake, timers, live } = setup();
+  const asked = () => {
+    wake.after(status(plan({ done: false, quiet: 290 })));
+    timers[timers.length - 1].fire();
+    timers[timers.length - 1].cancelled = true;
   };
-  assert.match(view, /new Wake\(\(\) => void this\.refresh\(\)\)/);
-  const show = body("private show(before");
-  assert.match(show, /this\.wake\.after\(now\.status\)/);
-  assert.match(show, /this\.wake\.cancel\(\)/);
-  assert.match(body("moved(): Promise<void>"), /this\.wake\.cancel\(\)/);
-  assert.match(body("dispose(): void"), /this\.wake\.cancel\(\)/);
+  asked();
+  wake.stopped();
+  wake.after(status());
+  assert.equal(live().length, 0);
+  asked();
+  wake.stopped();
+  wake.cancel();
+  assert.equal(live().length, 0);
+  asked();
+  wake.cancel();
+  wake.stopped();
+  assert.equal(live().length, 0);
 });

@@ -50,6 +50,9 @@ export class Wake {
     }
   }
 
+  /** A read was stopped before it was complete, with no refusal of `wb`. */
+  stopped(): void {}
+
   cancel(): void {
     this.stop?.();
     this.stop = undefined;
