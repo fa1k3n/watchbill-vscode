@@ -1,0 +1,197 @@
+import { strict as assert } from "node:assert";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import * as model from "../panel/model";
+import { Panel, Row } from "../panel/model";
+import { parseStatus } from "../wb/status";
+import { Line, planOf, together } from "./golden";
+import { El, page, Page } from "./page";
+
+// #103, the owner on 2026-12-12: while a round runs its card shows it as running, once, and "Last session" names only a
+// round that has ended; the copy button gives the plan, and a job's hash is only in the job's hover. `wb` stamps a round
+// as it starts, so `rounds[]` holds the running round too; its `end` is "unknown" for many an ended round as well, so
+// only `running[]` says that a round runs. The plans are made up from wb's example files.
+
+/** A time on the person's own clock, so that the tests hold in every time zone. */
+const at = (day: number, hour: number, minute: number): Date => new Date(2026, 11, day, hour, minute);
+const seconds = (d: Date): number => d.getTime() / 1000;
+const NOW = at(12, 8, 10);
+
+const PLAN = "edf57dd3fb0c4be1a2d3c4b5a6978877665544ff";
+const JOB = "3f9a1c2b7e01aa55aa55aa55aa55aa55aa55aa55";
+const round = (role: string, n: number, time: Date, model: string | null = "claude-opus-5-5"): Line => ({
+  role,
+  round: n,
+  model,
+  ran: null,
+  time: time.toISOString(),
+  end: "unknown",
+  started: "person",
+});
+const session = (role: string, n: number, since: Date): Line => ({ role, round: n, runner: null, since: seconds(since), quiet: 4 });
+const plan = (more: Line): Line => ({ ...planOf("running"), number: PLAN, name: "can-log", branch: "issue-51-can-log", jobs: [{ name: "can-log", hash: JOB }], rounds: [], running: [], ...more });
+
+const FIRST = plan({ rounds: [round("planner", 1, at(12, 8, 7))], running: [session("planner", 1, at(12, 8, 7))] });
+const SECOND = plan({
+  rounds: [round("planner", 1, at(12, 7, 1)), round("tester", 1, at(12, 8, 7), "claude-sonnet-5")],
+  running: [session("tester", 1, at(12, 8, 7))],
+});
+
+const panelOf = (line: Line, now = NOW): Panel => model.buildPanel(parseStatus(together([line])), seconds(now));
+const rowOf = (line: Line, now = NOW): Row => panelOf(line, now).groups[0]!.rows[0]!;
+
+/** The page with the plan's row folded out. */
+function opened(line: Line): Page {
+  const p = page({ folded: [], open: [line.number] });
+  p.post({ state: "shown", panel: panelOf(line), watch: [] });
+  return p;
+}
+const labels = (p: Page): string[] => p.$$(".inplace dt").map((e) => e.textContent);
+/** The value beside a label of the fold-out. */
+function fact(p: Page, label: string): El {
+  const i = labels(p).indexOf(label);
+  assert.notEqual(i, -1, `the fold-out has no ${label}`);
+  return p.$$(".inplace dd")[i]!;
+}
+
+// The running round, on line 2
+
+test("#103: a running card's line 2 says the role and round, the model and since when, as the owner wrote it", () => {
+  assert.equal(rowOf(FIRST).says, "Running: planner round 1 · claude-opus-5-5 · since 08:07");
+  assert.equal(rowOf(FIRST).said, rowOf(FIRST).says);
+  assert.equal(rowOf(FIRST).chip.text, "planner round 1 running");
+});
+
+test("#103: the model is that of the running round's own entry of rounds[], left out where there is none", () => {
+  assert.equal(rowOf(SECOND).says, "Running: tester round 1 · claude-sonnet-5 · since 08:07");
+  const unstamped = { ...SECOND, rounds: [SECOND.rounds[0]] };
+  assert.equal(rowOf(unstamped).says, "Running: tester round 1 · since 08:07");
+  const next = { ...FIRST, running: [session("planner", 2, at(12, 8, 7))] };
+  assert.equal(rowOf(next).says, "Running: planner round 2 · since 08:07");
+  const noModel = { ...FIRST, rounds: [round("planner", 1, at(12, 8, 7), null)] };
+  assert.equal(rowOf(noModel).says, "Running: planner round 1 · since 08:07");
+});
+
+test("#103: a round running since another day says the day too, by the person's clock", () => {
+  assert.match(rowOf(FIRST, at(13, 0, 1)).says, / · since 12-12 08:07$/);
+  assert.match(rowOf(FIRST, at(12, 23, 59)).says, / · since 08:07$/);
+  // The same day of another month is another day.
+  assert.match(model.buildPanel(parseStatus(together([FIRST])), seconds(new Date(2027, 0, 12, 8, 10))).groups[0]!.rows[0]!.says, / · since 12-12 08:07$/);
+});
+
+test("#103: line 2, cut with an ellipsis in a narrow panel, shows whole on hover; where it fits it has no tooltip", () => {
+  const p = opened(FIRST);
+  const says = p.$(".says");
+  says.scrollWidth = 300;
+  says.clientWidth = 150;
+  p.hover(says);
+  assert.equal(says.title, "Running: planner round 1 · claude-opus-5-5 · since 08:07");
+  says.scrollWidth = 150;
+  p.hover(says);
+  assert.equal(says.title, "");
+});
+
+// Last session
+
+test("#103: Last session is never a round that runs; it is left out where no round has ended", () => {
+  assert.equal(rowOf(FIRST).foldOut.last, null);
+  const p = opened(FIRST);
+  assert.ok(!labels(p).includes("Last session"));
+  // Rounds stays as it is, and the running round is named nowhere else in the fold-out.
+  assert.equal(fact(p, "Rounds").textContent, "planner 1");
+  assert.doesNotMatch(p.$(".inplace").textContent, /planner round 1/);
+});
+
+test("#103: while a round runs, Last session is the last round before it", () => {
+  assert.deepEqual(rowOf(SECOND).foldOut.last, ["planner round 1", "claude-opus-5-5", "12-12 07:01"]);
+  const both = { ...SECOND, running: [session("tester", 1, at(12, 8, 7)), session("planner", 1, at(12, 7, 1))] };
+  assert.equal(rowOf(both).foldOut.last, null);
+});
+
+// A guard: it passes before the change, and holds that `end` is not read.
+test("#103: an ended round whose end is unknown is still the last session: only running[] says that a round runs", () => {
+  assert.equal(SECOND.rounds[1].end, "unknown");
+  assert.deepEqual(rowOf({ ...SECOND, running: [] }).foldOut.last, ["tester round 1", "claude-sonnet-5", "12-12 08:07"]);
+});
+
+// The copy button gives the plan
+
+test("#103: the fold-out's first fact is Plan, a hash by its first 12 digits, with the one copy button", () => {
+  const p = opened(FIRST);
+  assert.equal(labels(p)[0], "Plan");
+  assert.equal(fact(p, "Plan").textContent, PLAN.slice(0, 12));
+  const copies = p.$$(".inplace .copy");
+  assert.equal(copies.length, 1);
+  assert.ok(fact(p, "Plan").contains(copies[0]));
+  assert.equal(copies[0]!.attrs["aria-label"], "Copy plan");
+  assert.equal(copies[0]!.title, "Copy plan");
+  assert.equal(copies[0]!.attrs.role, "button");
+  assert.equal(copies[0]!.tabIndex, 0);
+});
+
+test("#103: a plan not named by a hash shows whole on the Plan line", () => {
+  const p = opened(plan({ number: "42-debounce-of-the-brake" }));
+  assert.equal(fact(p, "Plan").textContent, "42-debounce-of-the-brake");
+});
+
+test("#103: a click, Enter or Space on the copy button posts the row and what was shown, never the whole hash or a job", () => {
+  const p = opened(FIRST);
+  const copy = p.$(".inplace .copy");
+  const want = { type: "copy", number: PLAN, shown: PLAN.slice(0, 12) };
+  const ev = p.click(copy);
+  assert.equal(ev.stopped, true, "the click does not also select the row");
+  assert.deepEqual(p.sent.at(-1), want);
+  const before = p.sent.length;
+  p.key(copy, "a");
+  assert.equal(p.sent.length, before);
+  p.key(copy, "Enter");
+  p.key(copy, " ");
+  assert.deepEqual(p.sent.slice(before), [want, want]);
+});
+
+test("#103: what is copied is the plan's whole number in the last reading, only where it starts with what was shown", () => {
+  const planToCopy = (model as Record<string, unknown>).planToCopy as (panel: Panel, number: unknown, shown: unknown) => string | null;
+  assert.equal(typeof planToCopy, "function");
+  const panel = panelOf(FIRST);
+  assert.equal(planToCopy(panel, PLAN, PLAN.slice(0, 12)), PLAN);
+  assert.equal(planToCopy(panel, PLAN, JOB.slice(0, 12)), null);
+  assert.equal(planToCopy(panel, "43-other", "43-other"), null);
+  for (const bad of [undefined, null, "", 3, [PLAN]]) {
+    assert.equal(planToCopy(panel, PLAN, bad), null, String(bad));
+    assert.equal(planToCopy(panel, bad, PLAN.slice(0, 12)), null, String(bad));
+  }
+});
+
+test("#103: the extension copies by the row's number and what was shown, and no message names a job's place", () => {
+  const view = readFileSync(join(__dirname, "..", "..", "src", "panel", "view.ts"), "utf8");
+  assert.match(view, /this\.copy\(m\.number, m\.shown\)/);
+  assert.match(view, /planToCopy\(this\.loaded\.panel, number, shown\)/);
+  assert.match(view, /vscode\.env\.clipboard\.writeText\(plan\)/);
+});
+
+// The jobs
+
+test("#103: a job shows its name alone; its hash is only in its hover, with the whole name", () => {
+  const p = opened(plan({ jobs: [{ name: "debounce", hash: JOB }, { name: "filter", hash: "a41f3c07be92aa55" }] }));
+  const jobs = fact(p, "Jobs");
+  assert.equal(jobs.textContent, "debounce, filter");
+  assert.deepEqual(
+    jobs.querySelectorAll(".part").map((e) => e.title),
+    ["debounce · 3f9a1c2b7e01", "filter · a41f3c07be92"],
+  );
+  assert.equal(jobs.querySelectorAll(".copy").length, 0);
+});
+
+test("#103: a job with no name says so, quietly, with its hash on hover", () => {
+  const p = opened(plan({ jobs: [{ name: null, hash: JOB }] }));
+  const [job] = fact(p, "Jobs").querySelectorAll(".part");
+  assert.equal(job!.textContent, "no name");
+  assert.ok(job!.classes().includes("quiet"));
+  assert.equal(job!.title, "3f9a1c2b7e01");
+});
+
+// A guard: it passes before the change, and holds what #126 gave the issue's second bullet.
+test("#103: the card's title is the plan's name, not its hash, where wb gives it", () => {
+  assert.equal(opened(plan({ name: "brakes" })).$(".title").textContent, "brakes");
+});
