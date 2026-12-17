@@ -46,9 +46,18 @@ test("#105: a read in which wb could not read the plan gives no second notice", 
   assert.deepEqual(notices(...reads), [false, true, false, false, false, false]);
 });
 
-test("#105: a plan not read still counts as needing the person, so another that comes gives no notice", () => {
-  const reads = [read(agents("1"), agents("2")), read(yours("1"), agents("2")), read(notRead("1"), agents("2")), read(notRead("1"), yours("2"))];
-  assert.deepEqual(notices(...reads), [false, true, false, false]);
+test("#105: a plan not read silences no other plan: another that comes gives its notice, each time it comes (PR #137, f1)", () => {
+  const both = read(agents("1"), agents("2"));
+  const quiet = read(notRead("1"), agents("2"));
+  const second = read(notRead("1"), yours("2"));
+  const reads = [both, read(yours("1"), agents("2")), quiet, second, second, quiet, second];
+  assert.deepEqual(notices(...reads), [false, true, false, true, false, false, true]);
+});
+
+test("#105: a plan read again as the person's gives no notice of its own, but another that comes with it does", () => {
+  const before = [read(agents("1"), agents("2")), read(yours("1"), agents("2")), read(notRead("1"), agents("2"))];
+  assert.deepEqual(notices(...before, read(yours("1"), agents("2")), read(yours("1"), yours("2"))), [false, true, false, false, false]);
+  assert.deepEqual(notices(...before, read(yours("1"), yours("2"))), [false, true, false, true]);
 });
 
 test("#105: a plan not read that was not the person's gives its notice when it comes to them", () => {
