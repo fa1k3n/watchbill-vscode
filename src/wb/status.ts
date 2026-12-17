@@ -26,12 +26,12 @@ export interface Round {
   time: string;
 }
 
-/** A session that runs now; `since` is in seconds since 1970. */
+/** A session that runs now; `since` is in seconds since 1970, null where its start holds no time. */
 export interface Running {
   role: string;
   round: number;
   runner: string | null;
-  since: number;
+  since: number | null;
   quiet: number | null;
 }
 

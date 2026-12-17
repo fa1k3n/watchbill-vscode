@@ -162,11 +162,15 @@ function titleOf(plan: Plan): string {
   return plan.number;
 }
 
-/** When the plan began to wait or run, in seconds since 1970: a running session's `since`, else its last round's time. */
+/**
+ * When the plan began to wait or run, in seconds since 1970: a running session's `since`, else its last round's time. Where
+ * sessions run and `wb` gives a time for none of them, it is not known (#103).
+ */
 function sinceOf(plan: Plan): number | null {
   const running = plan.running ?? [];
   if (running.length > 0) {
-    return Math.min(...running.map((r) => r.since));
+    const known = running.map((r) => r.since).filter((s) => s !== null);
+    return known.length > 0 ? Math.min(...known) : null;
   }
   const last = plan.rounds?.[plan.rounds.length - 1];
   if (last) {
@@ -292,10 +296,10 @@ function lastOf(plan: Plan): string[] | null {
   return [`${r.role} round ${r.round}`, r.model, shortTime(r.time)].filter((x): x is string => !!x);
 }
 
-/** Line 2 of a running card: the round, its model where `rounds` holds one for it, and since when it runs (#103). */
+/** Line 2 of a running card: the round, its model where `rounds` holds one for it, and since when, where `wb` says (#103). */
 function runningSays(plan: Plan, r: Running, now: number): string {
   const model = (plan.rounds ?? []).find((x) => sameRound(x, r))?.model;
-  return [`Running: ${r.role} round ${r.round}`, model, `since ${sinceTime(r.since, now)}`].filter((x) => x).join(" · ");
+  return [`Running: ${r.role} round ${r.round}`, model, r.since === null ? null : `since ${sinceTime(r.since, now)}`].filter((x) => x).join(" · ");
 }
 
 /** The values of `waits_for.reason` the extension knows (`wb`'s example files); null and "" are no reason (#91). */
