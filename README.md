@@ -125,4 +125,4 @@ npm run package
 
 ## Licences
 
-The extension is under Apache-2.0. The chevrons, the gear and the copy icon of the panel's rows are paths of VS Code's codicons (microsoft/vscode-codicons), © Microsoft Corporation, under CC BY 4.0.
+The extension is under Apache-2.0. The chevrons, the gear, the copy icon and the terminal icon of the panel's rows are paths of VS Code's codicons (microsoft/vscode-codicons), © Microsoft Corporation, under CC BY 4.0.

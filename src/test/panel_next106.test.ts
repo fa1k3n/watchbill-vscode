@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { panelHtml } from "../panel/html";
 import { argsOf } from "../panel/commands";
-import { buildPanel, commandOf, type Row } from "../panel/model";
+import { buildPanel, commandOf, type Command, type Row } from "../panel/model";
 import { parseStatus } from "../wb/status";
 import { Line, planOf, together } from "./golden";
 import { type El, page, type Page } from "./page";
@@ -52,7 +52,7 @@ test("#106: a name that is no hash, and a hash of 7 digits, are whole in the too
 test("#106: the command in the tooltip is the one the action runs", () => {
   for (const { file } of KINDS) {
     const row = rowOf(planOf(file));
-    const command = ["wb", ...argsOf(row.number, row.action!)].join(" ");
+    const command = ["wb", ...argsOf(row.number, row.action as Command)].join(" ");
     assert.ok(row.step?.endsWith(`(${command})`), `${row.step} names ${command}`);
     assert.equal(row.foldOut.next, command);
   }

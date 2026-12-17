@@ -13,6 +13,7 @@ import { Notice } from "./notice";
 import { Moves, Reader, spinning } from "./reading";
 import { Status } from "../wb/status";
 import { RoleItem } from "./roles";
+import { Wake } from "./wake";
 
 export const VIEW_ID = "watchbill.panel";
 
@@ -24,8 +25,8 @@ const KINDS: StripItem["key"][] = ["needs_you", "running", "not_started", "not_r
 
 /**
  * The side panel, its status bar items, and the one notification when the state turns to needs you. It is read
- * again on a command, on a change of a path `wb status` names in `watch`, and when the panel is shown. Never on a
- * timer. Nothing is kept but the last reading, which the next one replaces: in the extension's storage for this
+ * again on a command, on a change of a path `wb status` names in `watch`, when the panel is shown, and once when a
+ * running session may have become done by time alone, as `wb` asks of a client (#104). Never on an interval. Nothing is kept but the last reading, which the next one replaces: in the extension's storage for this
  * workspace, so that it is shown at once on opening, with its age, while a new read runs (#64). Its loss changes nothing
  * shown after the next read.
  */
@@ -53,6 +54,9 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   runtime: Omit<Runtime, "terminals"> | undefined;
   /** Many paths change at once; one reading follows. */
   private readonly throttle = new Throttle(1000, () => void this.refresh());
+
+  /** The one read for when a running session may have become done, which changes no path of `watch` (#104). */
+  private readonly wake = new Wake(() => void this.refresh());
 
   /** True where no folder holds a git repository: the status bar's items are hidden (#81). */
   private hiddenBar: boolean;
@@ -162,6 +166,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
    */
   moved(): Promise<void> {
     this.moves.moved();
+    this.wake.cancel();
     this.showing.clear();
     this.listed.clear();
     this.notice.moved();
@@ -199,6 +204,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
       }
       this.showing.end(null);
       this.restore(shownBefore);
+      this.wake.stopped();
       throw err;
     }
     if (!current()) {
@@ -311,6 +317,9 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     }
     if (now.state === "shown") {
       this.watch(now.watch);
+      this.wake.after(now.status);
+    } else {
+      this.wake.cancel();
     }
   }
 
@@ -381,7 +390,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
 
   /**
    * Runs the action of the row the webview names: Start in the job's terminal (#85), Accept as a process, Answer typed
-   * (#79). What runs comes from the reading shown, never from the webview. A Start selects the job's row (#85).
+   * (#79); a session that is done has its terminal brought forward (#104). What runs comes from the reading shown, never from the webview. A Start selects the job's row (#85).
    * It acts at once, also while a read runs, and `wb` refuses what no longer holds (the owner, 2026-12-04, #64).
    */
   private act(number: string): void {
@@ -598,6 +607,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   }
 
   dispose(): void {
+    this.wake.cancel();
     this.watchers.forEach((w) => w.dispose());
     for (const item of this.counts.values()) {
       item.dispose();
