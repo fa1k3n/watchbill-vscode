@@ -2,13 +2,13 @@ import * as vscode from "vscode";
 import { Throttle } from "../wb/throttle";
 import { Terminals } from "../wb/terminals";
 import { Where, WbRefusal } from "../wb/run";
-import { activeJob, actOn, openRoles, revealJob, Runtime, startRole, typeStatus } from "./commands";
+import { activeJob, actOn, openRoles, revealJob, Runtime, showTerminal, startRole, typeStatus } from "./commands";
 import { makeNonce, panelHtml } from "./html";
 import { FOLDER_KEY, fromKept, keepShowDone, KEY, keptFor, Showing, SHOW_DONE_KEY, showDoneOf } from "./last";
 import { existsSync } from "node:fs";
 import { Loaded, loadPanel, readingView, statusBarOf } from "./load";
 import { WelcomeKeys } from "./welcome";
-import { Action, buildPanel, commandOf, Count, filterRows, Panel, planToCopy, shortPlan, statusCounts, statusItemName, StripItem } from "./model";
+import { Action, buildPanel, commandOf, Count, filterRows, Panel, planToCopy, shortPlan, statusCounts, statusItemName, StripItem, withTerminals } from "./model";
 import { Notice } from "./notice";
 import { Moves, Reader, spinning } from "./reading";
 import { Status } from "../wb/status";
@@ -135,6 +135,8 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
         this.copyCommand(m.number, m.shown);
       } else if (m.type === "select") {
         this.select(m.number);
+      } else if (m.type === "terminal") {
+        this.showTerminal(m.number);
       } else if (m.type === "roles") {
         this.roles(m.number);
       } else if (m.type === "start") {
@@ -190,6 +192,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     const current = this.moves.start();
     const where = this.where();
     const shownBefore = this.loaded;
+    const terminalsRead = this.runtime?.jobs.reading();
     const sofar = (status: Status) => {
       if (current()) {
         this.partly(status);
@@ -215,6 +218,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
       loaded = { ...loaded, panel: this.panelOf(loaded.status) };
     }
     if (loaded.state === "shown") {
+      terminalsRead?.();
       this.showing.end(loaded.status);
       void Promise.resolve(this.state.update(KEY, loaded.kept)).catch(() => {});
       void Promise.resolve(this.state.update(FOLDER_KEY, where.folder)).catch(() => {});
@@ -368,15 +372,24 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     });
   }
 
-  /** Sends the page what is shown, and the second the last reading was read while it is shown (#64). */
+  /** A job's terminal was made or closed, or a command in it started or ended: the cards follow, and `wb` is not asked (#140). */
+  terminalsChanged(): void {
+    this.post();
+  }
+
+  /**
+   * Sends the page what is shown, each row with what this window knows of its terminal (#140), and the second the last
+   * reading was read while it is shown (#64).
+   */
   private post(): void {
     if (!this.view || !this.loaded) {
       return;
     }
     const seen = this.loaded;
+    const jobs = this.runtime?.jobs;
     void this.view.webview.postMessage(
       seen.state === "shown"
-        ? { state: "shown", panel: seen.panel, watch: seen.watch, readAt: this.showing.readAt }
+        ? { state: "shown", panel: jobs ? withTerminals(seen.panel, (job) => jobs.at(job)) : seen.panel, watch: seen.watch, readAt: this.showing.readAt }
         : { state: seen.state, kind: seen.kind, line: seen.line },
     );
   }
@@ -477,6 +490,18 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     }
     try {
       revealJob(this.runtime.jobs, this.shownPanel(), job, "tab");
+    } catch (err) {
+      this.say(err);
+    }
+  }
+
+  /** "Show terminal", the icon of a card (#140): the plan's terminal, with the focus; says where it is gone. Runs nothing. */
+  private showTerminal(job: unknown): void {
+    if (!this.runtime) {
+      return;
+    }
+    try {
+      showTerminal(this.runtime.jobs, this.shownPanel(), job);
     } catch (err) {
       this.say(err);
     }

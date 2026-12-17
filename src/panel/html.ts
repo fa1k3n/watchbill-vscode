@@ -100,6 +100,12 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .gear svg { width: 16px; height: 16px; }
   .question svg, .play svg, .check svg, .terminal svg { width: 16px; height: 16px; }
   .chevron svg { width: 16px; height: 16px; }
+  /* Show terminal, on the row hovered, selected or with the focus, as VS Code's lists show a row's actions (#140). */
+  .tab { display: none; }
+  .row:hover .tab, .row.selected .tab, .row:focus-within .tab { display: inline-flex; }
+  /* The branch is cut before the stage, where the words take their room. */
+  .line3 .where:has(+ .elsewhere) > span:first-child { flex: none; }
+  .line3 .elsewhere { flex: 0 1 auto; min-width: 0; max-width: 65%; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .badge { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 16px; line-height: 16px; min-width: 22px; text-align: center; font-family: var(--vscode-editor-font-family); font-size: 11px; padding: 0 4px; border-radius: 3px; background: var(--vscode-textCodeBlock-background); color: inherit; }
   .badge.bad { background: transparent; color: var(--vscode-errorForeground); border: 1px solid var(--vscode-errorForeground); }
   .badge.bad .glyph { display: inline-block; transform: translateY(0.2em); }
@@ -256,6 +262,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
   const CHECK = "M13.6572 3.13573C13.8583 2.9465 14.175 2.95614 14.3643 3.15722C14.5535 3.35831 14.5438 3.675 14.3428 3.86425L5.84277 11.8642C5.64597 12.0494 5.33756 12.0446 5.14648 11.8535L1.64648 8.35351C1.45121 8.15824 1.45121 7.84174 1.64648 7.64647C1.84174 7.45121 2.15825 7.45121 2.35351 7.64647L5.50976 10.8027L13.6572 3.13573Z";
   // Path from microsoft/vscode-codicons at 07e1e11163078a39a6bc74db97f3981394e0bd8e (terminal), (c) Microsoft Corporation, CC BY 4.0; drawn on 24 by 24.
   const TERMINAL = "M18.75 1.5H5.25C3.1815 1.5 1.5 3.183 1.5 5.25V18.75C1.5 20.8185 3.1815 22.5 5.25 22.5H18.75C20.8185 22.5 22.5 20.8185 22.5 18.75V5.25C22.5 3.183 20.8185 1.5 18.75 1.5ZM21 18.75C21 19.9905 19.9905 21 18.75 21H5.25C4.0095 21 3 19.9905 3 18.75V5.25C3 4.0095 4.0095 3 5.25 3H18.75C19.9905 3 21 4.0095 21 5.25V18.75ZM10.281 13.281L5.781 17.781C5.634 17.928 5.442 18 5.25 18C5.058 18 4.866 17.9265 4.719 17.781C4.4265 17.4885 4.4265 17.013 4.719 16.7205L8.688 12.7515L4.719 8.7825C4.4265 8.49 4.4265 8.0145 4.719 7.722C5.0115 7.4295 5.487 7.4295 5.7795 7.722L10.2795 12.222C10.572 12.5145 10.572 12.99 10.2795 13.2825L10.281 13.281ZM19.5 17.25C19.5 17.664 19.164 18 18.75 18H11.25C10.836 18 10.5 17.664 10.5 17.25C10.5 16.836 10.836 16.5 11.25 16.5H18.75C19.164 16.5 19.5 16.836 19.5 17.25Z";
+  // What a card says where its round runs outside this window (#140): never where, as the extension cannot know.
+  const ELSEWHERE = "runs in another terminal";
   function codicon(path, size = 16) {
     const svg = svgOf(path);
     svg.setAttribute("viewBox", "0 0 " + size + " " + size);
@@ -720,7 +728,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
         row.setAttribute("aria-level", "2");
         row.setAttribute("aria-selected", String(selected === r.number));
         // The letters of wb status -s are read with the name, as the icon is not.
-        row.setAttribute("aria-label", [r.title + ", " + r.foldOut.letters, r.said, r.stage, r.subtitle].filter((x) => x).join(", "));
+        row.setAttribute("aria-label", [r.title + ", " + r.foldOut.letters, r.said, r.terminal === "elsewhere" ? ELSEWHERE : null, r.stage, r.subtitle].filter((x) => x).join(", "));
         row.setAttribute("aria-expanded", String(isOpen));
         // A click selects this row alone, drawn solid; opening it in the editor is the job's page (#2).
         // The extension brings the job's terminal forward, as the Explorer brings a file's editor forward (#85).
@@ -777,6 +785,21 @@ export function panelHtml(nonce: string, cspSource: string): string {
         if (r.stage) where.append(el("span", "", r.stage + (r.subtitle ? " \u00B7" : "")));
         if (r.subtitle) where.append(svgOf(BRANCH), el("span", "", r.subtitle));
         line3.append(where);
+        // The plan's terminal in this window (#140), before the action, so that the icons always shown stay in place as
+        // it shows. Where its round runs outside this window, words stand in its place.
+        if (r.terminal === "here") {
+          const tab = el("button", "terminal tab");
+          tab.setAttribute("aria-label", "Show terminal");
+          tab.title = "Show terminal";
+          tab.append(codicon(TERMINAL, 24));
+          tab.onclick = (e) => { e.stopPropagation(); vscode.postMessage({ type: "terminal", number: r.number }); };
+          mark(tab, r.number, "terminal");
+          line3.append(tab);
+        } else if (r.terminal === "elsewhere") {
+          const words = el("span", "elsewhere", ELSEWHERE);
+          cutTitle(words, ELSEWHERE);
+          line3.append(words);
+        }
         if (r.action) {
           // The action is an icon, drawn as the gear and always shown; its name is the action in words (#75), and its tooltip the step and its command (#106).
           const kind = r.action.kind;

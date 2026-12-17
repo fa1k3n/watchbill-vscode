@@ -236,6 +236,14 @@ export function revealJob<T extends JobTerminalLike>(jobs: JobTerminals<T>, pane
   }
 }
 
+/** "Show terminal" of a card (#140): the plan's terminal comes forward. Nothing where the reading shown has no such row. */
+export function showTerminal<T extends JobTerminalLike>(jobs: JobTerminals<T>, panel: Panel | undefined, job: unknown): void {
+  const named = jobIn(panel, job);
+  if (named !== undefined) {
+    jobs.show(named);
+  }
+}
+
 /** The job whose row a terminal made active selects, as the Explorer selects the active editor's file (#85, f5). */
 export function activeJob<T extends JobTerminalLike>(jobs: JobTerminals<T>, panel: Panel | undefined, terminal: T | undefined): string | undefined {
   return jobIn(panel, jobs.jobOf(terminal));
