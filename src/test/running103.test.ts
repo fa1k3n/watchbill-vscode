@@ -214,3 +214,30 @@ test("#103: a job with no name says so, quietly, with its hash on hover", () => 
 test("#103: the card's title is the plan's name, not its hash, where wb gives it", () => {
   assert.equal(opened(plan({ name: "brakes" })).$(".title").textContent, "brakes");
 });
+
+// With main's #104 and #106: what neither side's tests held. They pass on the merge of the two.
+
+const isDone = (line: Line): Line => ({ ...line, running: line.running.map((r: Line) => ({ ...r, quiet: 600, done: true })) });
+
+test("#103, #104: a done session with no since has no age; its card comes after those with one that need you, before one that runs", () => {
+  const unknown: Line = { ...isDone(FIRST), number: "39-watchdog", name: null };
+  unknown.running = [{ ...unknown.running[0], since: null }];
+  const known = { ...isDone(FIRST), number: "42-debounce", name: null };
+  const rows = buildPanel(parseStatus(together([SECOND, unknown, known])), seconds(NOW)).groups[0]!.rows;
+  assert.deepEqual(rows.map((r) => r.number), ["42-debounce", "39-watchdog", PLAN]);
+  assert.equal(rows[1]!.says, "Done: exit the session to bring its work back");
+  assert.deepEqual([rows[1]!.since, rows[1]!.waited], [null, null]);
+});
+
+test("#103, #106: the plan and the command each have their copy icon, and each sends its own message; a done card has the plan's alone", () => {
+  const p = opened({ ...planOf("in_the_flow"), number: PLAN });
+  const copies = p.$$(".inplace .copy");
+  assert.deepEqual(copies.map((c) => c.title), ["Copy plan", "Copy command"]);
+  const before = p.sent.length;
+  copies.forEach((c) => p.click(c));
+  assert.deepEqual(p.sent.slice(before), [
+    { type: "copy", number: PLAN, shown: PLAN.slice(0, 12) },
+    { type: "copyCommand", number: PLAN, shown: `wb start coder ${PLAN}` },
+  ]);
+  assert.deepEqual(opened(isDone(FIRST)).$$(".inplace .copy").map((c) => c.title), ["Copy plan"]);
+});
