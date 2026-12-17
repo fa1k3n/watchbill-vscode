@@ -10,7 +10,10 @@ export type Category = "needs_you" | "running" | "not_started" | "not_read" | "d
 export type GroupKey = "plans" | "not_read";
 
 /** What a button types: `wb start <role> <job>`, `wb accept <job>`, `wb answer <job>`. */
-export type Action = { kind: "start"; role: string } | { kind: "accept" } | { kind: "answer" };
+export type Command = { kind: "start"; role: string } | { kind: "accept" } | { kind: "answer" };
+
+/** What a card's button does: a command of `wb`, or the job's terminal brought forward, which runs none (#104). */
+export type Action = Command | { kind: "session" };
 
 export interface Row {
   /** The plan's name, which is the job a button names. */
@@ -23,7 +26,7 @@ export interface Row {
   subtitle: string | null;
   category: Category;
   chip: { text: string; blocks: boolean };
-  /** What the person is to do, in a word, where the plan blocks: `answer`, `accept`, `needs you`. */
+  /** What the person is to do, in a few words, where the plan blocks: `answer`, `accept`, `needs you`, `exit the session`. */
   reason: string | null;
   /** `wb`'s own words, where it could not read the plan. */
   detail: string | null;
@@ -71,7 +74,7 @@ export interface FoldOut {
   rounds: string[] | null;
   /** The last round as its parts: its role and round, its model where `wb` gives one, its time; null where none ran. */
   last: string[] | null;
-  /** The command the row's action types, as it would be typed; null where the row has no action. */
+  /** The command the row's action types, as it would be typed; null where the row has no action, or one that runs no command. */
   next: string | null;
 }
 
@@ -230,11 +233,18 @@ function meaningOf(plan: Plan): string {
   return [plan.stage, why].filter((x) => x).join(", ");
 }
 
+/** Whether `wb` gives a session of the plan as done, waiting for the person to exit it (#104): its word, never worked out from `quiet`. */
+const isSessionDone = (plan: Plan): boolean => (plan.running ?? []).some((r) => r.done === true);
+
 /**
  * What holds of a plan no person must move, in place of the words of move, which go (the owner, fa1k3n/watchbill#787,
- * #108): a session runs, a role is next and ready to start, or no role is next.
+ * #108): a session runs, a role is next and ready to start, or no role is next. `wb` keeps the move the agent's while a
+ * session that is done waits to be exited (#104).
  */
 function agentSays(plan: Plan): string {
+  if (isSessionDone(plan)) {
+    return "a session is done and waits for you to exit it";
+  }
   if ((plan.running ?? []).length > 0) {
     return "running";
   }
@@ -306,7 +316,7 @@ function rowOf(plan: Plan, now: number): Row {
       jobs: (plan.jobs ?? []).map((j) => ({ name: j.name, hash: j.hash })),
       rounds: roundsOf(plan),
       last: lastOf(plan),
-      next: action ? ["wb", ...argsOf(plan.number, action)].join(" ") : null,
+      next: action && action.kind !== "session" ? ["wb", ...argsOf(plan.number, action)].join(" ") : null,
     };
     const tone = category === "needs_you" ? "needs" : category === "not_read" ? "unread" : null;
     return { ...base, category, chip: { text, blocks }, says, said: says, questions: null, stage: stageOf(plan), icon, tone, foldOut, ...more };
@@ -344,6 +354,13 @@ function rowOf(plan: Plan, now: number): Row {
     const chip = n ? `Needs you: ${n.role}${n.round === null ? "" : ` round ${n.round}`}` : "Needs you";
     const says = n ? `Needs you: ${n.role}${n.round === null ? "" : `, round ${n.round}`}` : "Needs you";
     return row("needs_you", chip, true, says, "person", { reason: "needs you" });
+  }
+  // The session is done and quiet, and its work comes back when the person exits it (#104).
+  if (isSessionDone(plan)) {
+    return row("needs_you", "Exit the session", true, "Done: exit the session to bring its work back", "person", {
+      reason: "exit the session",
+      action: { kind: "session" },
+    });
   }
   const running = plan.running ?? [];
   if (running.length > 0) {

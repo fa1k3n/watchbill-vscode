@@ -3,10 +3,10 @@ import { readStarts } from "../wb/start";
 import { NO_ROLE, RoleItem, roleMenu, RolesAnswer } from "./roles";
 import { JobTerminalLike, JobTerminals } from "../wb/jobterminals";
 import { Terminals } from "../wb/terminals";
-import { Action, Panel, sessionRuns } from "./model";
+import { Action, Command, Panel, sessionRuns } from "./model";
 
 /** The arguments of `wb` that an action runs. Each value is quoted as one word of the shell. */
-export function argsOf(job: string, action: Action): string[] {
+export function argsOf(job: string, action: Command): string[] {
   switch (action.kind) {
     case "start":
       return ["start", action.role, job];
@@ -32,7 +32,7 @@ export interface Runtime {
  * Answer is typed into a terminal, where `wb` asks the person each question, until the answer panel of #5. Refuses, and
  * runs nothing, in a workspace that is not trusted, in a Flatpak VS Code, and for a value that cannot be typed safely.
  */
-export async function doAction(rt: Runtime, where: Where, job: string, action: Action): Promise<void> {
+export async function doAction(rt: Runtime, where: Where, job: string, action: Command): Promise<void> {
   checkWhere(where);
   const args = argsOf(job, action);
   switch (action.kind) {
@@ -90,8 +90,16 @@ export async function initialise(where: Where, ui: InitUi, io: Io): Promise<void
   await runVisible(["init", "--yes"], where, io);
 }
 
-/** Runs `action` as `doAction` does; a Start whose stage is typed then selects its job's row (#85). */
+/**
+ * Runs `action` as `doAction` does; a Start whose stage is typed then selects its job's row (#85). The action of a session
+ * that is done runs nothing: it brings the job's terminal forward with the focus, as "Show session" does, and throws
+ * where this window has none (#104).
+ */
 export async function actOn(rt: Runtime, where: Where, job: string, action: Action, select: (job: string) => void): Promise<void> {
+  if (action.kind === "session") {
+    rt.jobs.showSession(job, true);
+    return;
+  }
   await doAction(rt, where, job, action);
   if (action.kind === "start") {
     select(job);

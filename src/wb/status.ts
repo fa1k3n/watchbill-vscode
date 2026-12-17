@@ -33,6 +33,8 @@ export interface Running {
   runner: string | null;
   since: number;
   quiet: number | null;
+  /** Whether the session is done and waits for the person to exit it, by `wb`'s word (fa1k3n/watchbill#770); absent before `wb` 0.15.0. */
+  done?: boolean;
 }
 
 export interface Plan {

@@ -71,7 +71,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .line3 .where { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 3px; opacity: .7; overflow: hidden; white-space: nowrap; }
   .line3 .where span { overflow: hidden; text-overflow: ellipsis; }
   .gear { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
-  .question, .play, .check { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
+  .question, .play, .check, .terminal { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
   /* The ▶ and its ▾ are one split button, as VS Code's own (Source Control's Commit, Run and Debug's start) (#114). */
   .roles { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 20px; margin-left: -6px; padding: 0; border: 0; border-radius: 0 3px 3px 0; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
   /* The line between the two parts, as VS Code's split buttons draw it (the review of PR #116, f6). */
@@ -94,11 +94,11 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .rolemenu button.next { font-weight: 600; }
   .rolemenu .mark { margin-left: auto; font-weight: 400; opacity: .7; }
   .chevron { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 18px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
-  .row.selected .gear, .row.selected .question, .row.selected .play, .row.selected .check, .row.selected .chevron { color: inherit; }
-  .gear:hover, .question:hover, .play:hover, .check:hover, .chevron:hover { background: var(--vscode-toolbar-hoverBackground); }
-  .gear:focus-visible, .question:focus-visible, .play:focus-visible, .check:focus-visible, .chevron:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
+  .row.selected .gear, .row.selected .question, .row.selected .play, .row.selected .check, .row.selected .terminal, .row.selected .chevron { color: inherit; }
+  .gear:hover, .question:hover, .play:hover, .check:hover, .terminal:hover, .chevron:hover { background: var(--vscode-toolbar-hoverBackground); }
+  .gear:focus-visible, .question:focus-visible, .play:focus-visible, .check:focus-visible, .terminal:focus-visible, .chevron:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
   .gear svg { width: 16px; height: 16px; }
-  .question svg, .play svg, .check svg { width: 16px; height: 16px; }
+  .question svg, .play svg, .check svg, .terminal svg { width: 16px; height: 16px; }
   .chevron svg { width: 16px; height: 16px; }
   .badge { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 16px; line-height: 16px; min-width: 22px; text-align: center; font-family: var(--vscode-editor-font-family); font-size: 11px; padding: 0 4px; border-radius: 3px; background: var(--vscode-textCodeBlock-background); color: inherit; }
   .badge.bad { background: transparent; color: var(--vscode-errorForeground); border: 1px solid var(--vscode-errorForeground); }
@@ -259,6 +259,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
   const QUESTION = "M8 11C8.41421 11 8.75 11.3358 8.75 11.75C8.75 12.1642 8.41421 12.5 8 12.5C7.58579 12.5 7.25 12.1642 7.25 11.75C7.25 11.3358 7.58579 11 8 11ZM8 4C9.262 4 10.25 4.988 10.25 6.25C10.25 7.333 9.68352 7.89852 9.22852 8.35352C8.82052 8.76052 8.5 9.082 8.5 9.75C8.5 10.026 8.276 10.25 8 10.25C7.724 10.25 7.5 10.026 7.5 9.75C7.5 8.667 8.06648 8.10148 8.52148 7.64648C8.92948 7.23948 9.25 6.918 9.25 6.25C9.25 5.538 8.712 5 8 5C7.288 5 6.75 5.538 6.75 6.25C6.75 6.526 6.526 6.75 6.25 6.75C5.974 6.75 5.75 6.526 5.75 6.25C5.75 4.988 6.738 4 8 4ZM8 1C11.86 1 15 4.14 15 8C15 11.86 11.86 15 8 15C4.14 15 1 11.86 1 8C1 4.14 4.14 1 8 1ZM8 2C4.691 2 2 4.691 2 8C2 11.309 4.691 14 8 14C11.309 14 14 11.309 14 8C14 4.691 11.309 2 8 2Z";
   const PLAY = "M4.74514 3.06414C4.41183 2.87665 4 3.11751 4 3.49993V12.5002C4 12.8826 4.41182 13.1235 4.74512 12.936L12.7454 8.43601C13.0852 8.24486 13.0852 7.75559 12.7454 7.56443L4.74514 3.06414ZM3 3.49993C3 2.35268 4.2355 1.63011 5.23541 2.19257L13.2357 6.69286C14.2551 7.26633 14.2551 8.73415 13.2356 9.30759L5.23537 13.8076C4.23546 14.37 3 13.6474 3 12.5002V3.49993Z";
   const CHECK = "M13.6572 3.13573C13.8583 2.9465 14.175 2.95614 14.3643 3.15722C14.5535 3.35831 14.5438 3.675 14.3428 3.86425L5.84277 11.8642C5.64597 12.0494 5.33756 12.0446 5.14648 11.8535L1.64648 8.35351C1.45121 8.15824 1.45121 7.84174 1.64648 7.64647C1.84174 7.45121 2.15825 7.45121 2.35351 7.64647L5.50976 10.8027L13.6572 3.13573Z";
+  // Path from microsoft/vscode-codicons at 07e1e11163078a39a6bc74db97f3981394e0bd8e (terminal), (c) Microsoft Corporation, CC BY 4.0; drawn on 24 by 24.
+  const TERMINAL = "M18.75 1.5H5.25C3.1815 1.5 1.5 3.183 1.5 5.25V18.75C1.5 20.8185 3.1815 22.5 5.25 22.5H18.75C20.8185 22.5 22.5 20.8185 22.5 18.75V5.25C22.5 3.183 20.8185 1.5 18.75 1.5ZM21 18.75C21 19.9905 19.9905 21 18.75 21H5.25C4.0095 21 3 19.9905 3 18.75V5.25C3 4.0095 4.0095 3 5.25 3H18.75C19.9905 3 21 4.0095 21 5.25V18.75ZM10.281 13.281L5.781 17.781C5.634 17.928 5.442 18 5.25 18C5.058 18 4.866 17.9265 4.719 17.781C4.4265 17.4885 4.4265 17.013 4.719 16.7205L8.688 12.7515L4.719 8.7825C4.4265 8.49 4.4265 8.0145 4.719 7.722C5.0115 7.4295 5.487 7.4295 5.7795 7.722L10.2795 12.222C10.572 12.5145 10.572 12.99 10.2795 13.2825L10.281 13.281ZM19.5 17.25C19.5 17.664 19.164 18 18.75 18H11.25C10.836 18 10.5 17.664 10.5 17.25C10.5 16.836 10.836 16.5 11.25 16.5H18.75C19.164 16.5 19.5 16.836 19.5 17.25Z";
   function codicon(path, size = 16) {
     const svg = svgOf(path);
     svg.setAttribute("viewBox", "0 0 " + size + " " + size);
@@ -784,12 +786,14 @@ export function panelHtml(nonce: string, cspSource: string): string {
         if (r.action) {
           // The action is an icon, drawn as the gear and always shown; its name is the action in words (#75).
           const kind = r.action.kind;
-          const name = kind === "answer" ? r.chip.text : kind === "start" ? "Start " + r.action.role : "Accept";
-          const cls = kind === "answer" ? "question" : kind === "start" ? "play" : "check";
+          // A session that is done: its terminal comes forward, where the person exits it (#104).
+          const session = kind === "session";
+          const name = session ? "Show session" : kind === "answer" ? r.chip.text : kind === "start" ? "Start " + r.action.role : "Accept";
+          const cls = session ? "terminal" : kind === "answer" ? "question" : kind === "start" ? "play" : "check";
           const b = el("button", cls);
           b.setAttribute("aria-label", name);
           b.title = name;
-          b.append(codicon(kind === "answer" ? QUESTION : kind === "start" ? PLAY : CHECK));
+          b.append(session ? codicon(TERMINAL, 24) : codicon(kind === "answer" ? QUESTION : kind === "start" ? PLAY : CHECK));
           b.onclick = (e) => { e.stopPropagation(); vscode.postMessage({ type: "act", number: r.number }); };
           mark(b, r.number, "act");
           line3.append(b);
