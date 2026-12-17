@@ -156,6 +156,16 @@ function titleOf(plan: Plan): string {
   return plan.number;
 }
 
+/**
+ * The tooltip of an action's button (#106): the step in words, then its command, from `argsOf` as the one that runs. A
+ * plan named by its hash is cut to 7 digits here alone: the fold-out has the command whole.
+ */
+function stepOf(number: string, action: Action, text: string): string {
+  const words = action.kind === "start" ? `Start the ${action.role}` : action.kind === "accept" ? "Accept the plan" : text;
+  const plan = isHash(number) && number.length > 7 ? `${number.slice(0, 7)}…` : number;
+  return `${words} (${["wb", ...argsOf(plan, action)].join(" ")})`;
+}
+
 /** When the plan began to wait or run, in seconds since 1970: a running session's `since`, else its last round's time. */
 function sinceOf(plan: Plan): number | null {
   const running = plan.running ?? [];
@@ -288,7 +298,6 @@ function rowOf(plan: Plan, now: number): Row {
     waitSeconds: since === null ? null : Math.max(0, now - since),
     reason: null as string | null,
     action: null as Action | null,
-    step: null as string | null,
     runs: (plan.running ?? []).length > 0,
   };
   const row = (
@@ -311,8 +320,9 @@ function rowOf(plan: Plan, now: number): Row {
       last: lastOf(plan),
       next: action ? ["wb", ...argsOf(plan.number, action)].join(" ") : null,
     };
+    const step = action ? stepOf(plan.number, action, text) : null;
     const tone = category === "needs_you" ? "needs" : category === "not_read" ? "unread" : null;
-    return { ...base, category, chip: { text, blocks }, says, said: says, questions: null, stage: stageOf(plan), icon, tone, foldOut, ...more };
+    return { ...base, category, chip: { text, blocks }, says, said: says, questions: null, stage: stageOf(plan), icon, tone, step, foldOut, ...more };
   };
 
   if (plan.not_read !== null && plan.not_read !== undefined) {
