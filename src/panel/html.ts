@@ -137,8 +137,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .out .copy:hover { color: var(--vscode-foreground); background: var(--vscode-toolbar-hoverBackground); }
   .out .copy:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
   .row.selected .out.inplace .copy { color: inherit; }
-  /* A click marks the whole command, also the part of a hash cut with an ellipsis (#106). */
-  .out .next { font-family: var(--vscode-editor-font-family); font-size: 11px; -webkit-user-select: all; user-select: all; }
+  .out .next { font-family: var(--vscode-editor-font-family); font-size: 11px; }
   .line { margin: 12px 0; }
   .top > .line { margin-top: 0; }
   .read { margin: 0 0 4px; font-size: 11px; color: var(--vscode-descriptionForeground); }
@@ -263,6 +262,22 @@ export function panelHtml(nonce: string, cspSource: string): string {
     return svg;
   }
 
+  // VS Code's codicon copy, always shown, is the button, as in VS Code's hovers: a click on it, or Enter or Space, sends
+  // the message (#67, #106). The message says what the page shows, and the extension copies from its last reading.
+  function copyButton(name, title, number, key, message) {
+    const button = el("span", "copy");
+    button.setAttribute("role", "button");
+    button.setAttribute("aria-label", name);
+    button.title = title;
+    button.tabIndex = 0;
+    button.append(codicon(COPY));
+    const copy = (e) => { e.preventDefault(); e.stopPropagation(); vscode.postMessage(message); };
+    button.onclick = copy;
+    button.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") copy(e); };
+    mark(button, number, key);
+    return button;
+  }
+
   // The fold-out of a row (#61): what wb status gives of the job, and Next, the command of its action, as text.
   function fillFoldOut(box, r) {
     const d = r.foldOut;
@@ -287,21 +302,11 @@ export function panelHtml(nonce: string, cspSource: string): string {
     // Each job is one unit: its name, cut where it is too wide, held to its hash, and the comma after them (#67).
     const jobs = [];
     d.jobs.forEach((j, i) => {
-      // VS Code's codicon copy, right after the hash and always shown, is the button, as in VS Code's hovers: a click
-      // on it, or Enter or Space, copies the whole hash (#67). The page names the row, the job's index and the short
-      // hash it shows, and the extension takes the hash from its last reading.
+      // Right after the hash, the icon that copies it whole (#67): the page names the row, the job's index and the short
+      // hash it shows.
       const short = j.hash.slice(0, 12);
       const hash = el("code", "hash", short);
-      const button = el("span", "copy");
-      button.setAttribute("role", "button");
-      button.setAttribute("aria-label", "Copy hash " + short);
-      button.title = "Copy hash";
-      button.tabIndex = 0;
-      button.append(codicon(COPY));
-      const copy = (e) => { e.preventDefault(); e.stopPropagation(); vscode.postMessage({ type: "copy", number: r.number, job: i, shown: short }); };
-      button.onclick = copy;
-      button.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") copy(e); };
-      mark(button, r.number, "copy " + i);
+      const button = copyButton("Copy hash " + short, "Copy hash", r.number, "copy " + i, { type: "copy", number: r.number, job: i, shown: short });
       const unit = el("span", "unit");
       if (j.name) {
         const name = el("span", "part", j.name);
@@ -326,9 +331,13 @@ export function panelHtml(nonce: string, cspSource: string): string {
     part([["Stage", d.stage], ["Rounds", d.rounds ? parts(d.rounds, ",") : null], ["Branch", branch], ["Jobs", d.jobs.length > 0 ? jobs : null]]);
     let next = null;
     if (d.next) {
-      // Text, to read or copy: the step is started by the icon on the row, its one control (#106).
+      // Text, to read: the step is started by the icon on the row, its one control (#106). The copy icon is one unit with
+      // the last word, so that it never starts a line.
       next = el("span", "next");
-      next.append(...words(d.next));
+      const all = words(d.next);
+      const unit = el("span", "unit");
+      unit.append(all.pop(), copyButton("Copy command", "Copy command", r.number, "copy command", { type: "copyCommand", number: r.number, shown: d.next }));
+      next.append(...all, unit);
     }
     part([["Last session", d.last ? parts(d.last) : null], ["Next", next]]);
   }
@@ -365,8 +374,6 @@ export function panelHtml(nonce: string, cspSource: string): string {
   function foldOut(r, cls) {
     const box = el("div", cls);
     fillFoldOut(box, r);
-    // The click that ends marking text here does not reach the row, which would draw again and lose what is marked (#106).
-    box.onclick = (e) => { if (!window.getSelection().isCollapsed) e.stopPropagation(); };
     return box;
   }
   // On a folded row under the pointer for half a second, the same fold-out is laid over the rows below, and they do not

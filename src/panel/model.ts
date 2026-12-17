@@ -519,7 +519,8 @@ export function hashOf(panel: Panel, number: unknown, index: unknown, shown: unk
  * still the one the webview showed. A plan that moved on since copies none.
  */
 export function commandOf(panel: Panel, number: unknown, shown: unknown): string | null {
-  throw new Error(["not built yet", panel.sessions, number, shown].join(" "));
+  const command = panel.groups.flatMap((g) => g.rows).find((r) => r.number === number)?.foldOut.next ?? null;
+  return command !== null && command === shown ? command : null;
 }
 
 /**
