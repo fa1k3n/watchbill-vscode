@@ -8,7 +8,8 @@ import { Line, planOf, together } from "./golden";
 import { El, page, Page } from "./page";
 
 // #103, the owner on 2026-12-12: while a round runs its card shows it as running, once, and "Last session" names only a
-// round that has ended; the copy button gives the plan, and a job's hash is only in the job's hover. `wb` stamps a round
+// round that has ended; the copy button gives the plan, and a job's hash is only in a hover. On 2026-12-17 (q1 and q2 of
+// the issue): the Jobs line is the count, with the hashes in its hover, and a done round has ended. `wb` stamps a round
 // as it starts, so `rounds[]` holds the running round too; its `end` is "unknown" for many an ended round as well, so
 // only `running[]` says that a round runs. The plans are made up from wb's example files.
 
@@ -191,23 +192,33 @@ test("#103: the extension copies by the row's number and what was shown, and no 
 
 // The jobs
 
-test("#103: a job shows its name alone; its hash is only in its hover, with the whole name", () => {
-  const p = opened(plan({ jobs: [{ name: "debounce", hash: JOB }, { name: "filter", hash: "a41f3c07be92aa55" }] }));
-  const jobs = fact(p, "Jobs");
-  assert.equal(jobs.textContent, "debounce, filter");
-  assert.deepEqual(
-    jobs.querySelectorAll(".part").map((e) => e.title),
-    ["debounce · 3f9a1c2b7e01", "filter · a41f3c07be92"],
-  );
-  assert.equal(jobs.querySelectorAll(".copy").length, 0);
+test("#103: the Jobs line is the count, with the jobs' short hashes in its hover, on wb's own examples", () => {
+  const want: [string, string, string][] = [
+    ["named", "1 job", "568fb5ac1d29"],
+    ["no_file", "2 jobs", "6890264c5344, c39520cb0050"],
+    ["stale", "2 jobs", "6890264c5344, c39520cb0050"],
+  ];
+  for (const [name, count, hashes] of want) {
+    const p = opened(planOf(name));
+    const jobs = fact(p, "Jobs");
+    assert.equal(jobs.textContent, count, name);
+    assert.deepEqual(jobs.querySelectorAll(".part").map((e) => e.title), [hashes], name);
+    assert.equal(jobs.querySelectorAll(".copy").length, 0, name);
+    assert.doesNotMatch(p.$(".inplace").textContent, /no name/, name);
+  }
 });
 
-test("#103: a job with no name says so, quietly, with its hash on hover", () => {
-  const p = opened(plan({ jobs: [{ name: null, hash: JOB }] }));
-  const [job] = fact(p, "Jobs").querySelectorAll(".part");
-  assert.equal(job!.textContent, "no name");
-  assert.ok(job!.classes().includes("quiet"));
-  assert.equal(job!.title, "3f9a1c2b7e01");
+test("#103: a job's name, where wb would give one, does not change the Jobs line", () => {
+  const p = opened(plan({ jobs: [{ name: "debounce", hash: JOB }, { name: null, hash: "a41f3c07be92aa55" }] }));
+  const [jobs] = fact(p, "Jobs").querySelectorAll(".part");
+  assert.equal(jobs!.textContent, "2 jobs");
+  assert.equal(jobs!.title, "3f9a1c2b7e01, a41f3c07be92");
+});
+
+// A guard: it passes before the change.
+test("#103: a plan for which wb gives no jobs has no Jobs line", () => {
+  assert.ok(!labels(opened(planOf("in_the_flow"))).includes("Jobs"));
+  assert.ok(!labels(opened(plan({ jobs: null }))).includes("Jobs"));
 });
 
 // A guard: it passes before the change, and holds what #126 gave the issue's second bullet.
@@ -240,4 +251,13 @@ test("#103, #106: the plan and the command each have their copy icon, and each s
     { type: "copyCommand", number: PLAN, shown: `wb start coder ${PLAN}` },
   ]);
   assert.deepEqual(opened(isDone(FIRST)).$$(".inplace .copy").map((c) => c.title), ["Copy plan"]);
+});
+
+test("#103, #104: the round of a session that is done is the Last session; one that runs never is", () => {
+  assert.deepEqual(rowOf(isDone(FIRST)).foldOut.last, ["planner round 1", "claude-opus-5-5", "12-12 08:07"]);
+  assert.deepEqual(rowOf(isDone(SECOND)).foldOut.last, ["tester round 1", "claude-sonnet-5", "12-12 08:07"]);
+  assert.match(fact(opened(isDone(SECOND)), "Last session").textContent, /^tester round 1/);
+  const running = [session("tester", 1, at(12, 8, 7)), { ...session("planner", 1, at(12, 7, 1)), quiet: 600, done: true }];
+  assert.deepEqual(rowOf({ ...SECOND, running }).foldOut.last, ["planner round 1", "claude-opus-5-5", "12-12 07:01"]);
+  assert.equal(rowOf({ ...FIRST, running: [{ ...FIRST.running[0], done: false }] }).foldOut.last, null);
 });

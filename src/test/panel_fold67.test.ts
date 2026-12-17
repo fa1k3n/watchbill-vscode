@@ -422,16 +422,11 @@ test("Rounds are drawn as parts, one a role with its round, each comma held to t
   assert.equal(dd.text, "tester 1, planner 4");
 });
 
-test("a job's name is kept with the comma after it in one unit, and the plan with its copy icon (#67, review 2; #103)", () => {
+test("the jobs are one part, their count, and the plan is kept in one unit with its copy icon (#67, review 2; #103)", () => {
   const { out } = openRow();
   const kinds = (u: Node) => u.children.map((c) => (has(c, "part") ? "part" : has(c, "copy") ? "copy" : c.text));
   const dd = ddOf(out, "Jobs");
-  assert.deepEqual(dd.children.filter((n) => has(n, "unit")).map(kinds), [["part", ","]]);
-  assert.deepEqual(
-    dd.children.map((n) => n.text),
-    ["debounce,", " ", "filter"],
-  );
-  assert.equal(dd.text, "debounce, filter");
+  assert.deepEqual(dd.children.map((n) => [has(n, "part"), n.text]), [[true, "2 jobs"]]);
   assert.deepEqual(ddOf(out, "Plan").children.map(kinds), [["part", "copy"]]);
   // The plan gives way, cut with an ellipsis, before its copy icon does.
   assert.match(rule(".out .unit .part"), /min-width: 0/);

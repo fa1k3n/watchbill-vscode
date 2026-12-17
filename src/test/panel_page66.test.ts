@@ -663,8 +663,7 @@ test("the copy icon after the plan posts the row and what is shown, never the wh
 
 test("with two jobs there is still one copy icon of the plan and none of a job; the other is the command's (#103, #106)", () => {
   const p = page({ folded: [], open: [HASHED] });
-  const panel = hashedPanel();
-  panel.groups[0]!.rows[0]!.foldOut.jobs.push({ name: "pads", hash: "a41f3c07be92" + "0".repeat(28) });
+  const panel = buildPanel(parseStatus(together([{ ...planOf("named_by_its_job"), number: HASHED, jobs: planOf("no_file").jobs }])), 0);
   p.post({ state: "shown", panel, watch: [] });
   const copies = p.$$(".out .copy");
   assert.deepEqual(copies.map((c) => c.title), ["Copy plan", "Copy command"]);
