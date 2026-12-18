@@ -103,11 +103,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .gear svg { width: 16px; height: 16px; }
   .question svg, .play svg, .check svg, .terminal svg { width: 16px; height: 16px; }
   .chevron svg { width: 16px; height: 16px; }
-  /* Show terminal, on the row hovered, selected or with the focus, as VS Code's lists show a row's actions (#140). */
-  .tab { display: none; }
-  .row:hover .tab, .row.selected .tab, .row:focus-within .tab { display: inline-flex; }
-  .row .tab.shown { display: inline-flex; }
-  /* The branch is cut before the stage, where the words take their room. */
+  /* The stage is not cut beside the words of a terminal elsewhere, which take the room left. Show terminal (#140) is
+     always shown on a card that has one (#155). */
   .line3 .where:has(+ .elsewhere) > span:first-child { flex: none; }
   .line3 .elsewhere { flex: 0 1 auto; min-width: 0; max-width: 65%; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .badge { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 16px; line-height: 16px; min-width: 22px; text-align: center; font-family: var(--vscode-editor-font-family); font-size: 11px; padding: 0 4px; border-radius: 3px; background: var(--vscode-textCodeBlock-background); color: inherit; }
@@ -172,7 +169,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   function matches(r) {
     if (kind && r.category !== kind) return false;
     const t = text.trim().toLowerCase();
-    return !t || [r.number, r.title, r.subtitle, r.says, r.chip.text].some((s) => s && s.toLowerCase().includes(t));
+    return !t || [r.number, r.title, r.branch, r.says, r.chip.text].some((s) => s && s.toLowerCase().includes(t));
   }
 
   ${formatWait.toString()}
@@ -619,8 +616,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
     const scrolled = scroller ? scroller.scrollTop : 0;
     draw();
     keep = null;
-    // An icon the row shows only with the focus must be shown to take it (#140): then the row's focus shows it.
-    if (refocus) { refocus.classList.toggle("shown", true); refocus.focus(); refocus.classList.toggle("shown", false); }
+    if (refocus) refocus.focus();
     refocus = null;
     if (scroller) scroller.scrollTop = scrolled;
     placeRoles();
@@ -697,7 +693,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
         row.setAttribute("aria-level", "2");
         row.setAttribute("aria-selected", String(selected === r.number));
         // The letters of wb status -s are read with the name, as the icon is not.
-        row.setAttribute("aria-label", [r.title + ", " + r.foldOut.letters, r.said, r.terminal === "elsewhere" ? ELSEWHERE : null, r.stage, r.subtitle].filter((x) => x).join(", "));
+        row.setAttribute("aria-label", [r.title + ", " + r.foldOut.letters, r.said, r.terminal === "elsewhere" ? ELSEWHERE : null, r.stage].filter((x) => x).join(", "));
         row.setAttribute("aria-expanded", String(isOpen));
         // A click selects this row alone, drawn solid; opening it in the editor is the job's page (#2).
         // The extension brings the job's terminal forward, as the Explorer brings a file's editor forward (#85).
@@ -742,17 +738,16 @@ export function panelHtml(nonce: string, cspSource: string): string {
         const says = el("div", "says", r.says);
         cutTitle(says, r.says);
         body.append(says);
-        // Line 3, quiet: the stage and the branch; on the right the person's action and the gear.
+        // Line 3, quiet: the stage alone, so that it is not cut; the branch is in the details (#155). On the right the
+        // person's action and the gear.
         const line3 = el("div", "line3");
         const where = el("span", "where");
         if (r.stage) {
           // The stage word alone takes the row's green, where the plan is accepted and ready to go on (#150).
           const stage = el("span", "");
           stage.append(el("span", "stage" + (r.tone === "ready" ? " ready" : ""), r.stage));
-          if (r.subtitle) stage.append(document.createTextNode(" \u00B7"));
           where.append(stage);
         }
-        if (r.subtitle) where.append(svgOf(BRANCH), el("span", "", r.subtitle));
         line3.append(where);
         // The plan's terminal in this window (#140), before the action, so that the icons always shown stay in place as
         // it shows. Where its round runs outside this window, words stand in its place.

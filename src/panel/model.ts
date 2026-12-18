@@ -23,8 +23,8 @@ export interface Row {
   title: string;
   /** The plan's name, where `wb` gives one (fa1k3n/watchbill#810, #126); null where it gives the hash alone. */
   name: string | null;
-  /** The plan's branch, where it has one. */
-  subtitle: string | null;
+  /** The plan's branch, where it has one: the filter finds a plan by it; the card shows it in its details alone (#155). */
+  branch: string | null;
   category: Category;
   chip: { text: string; blocks: boolean };
   /** What the person is to do, in a few words, where the plan blocks: `answer`, `accept`, `needs you`, `exit the session`. */
@@ -337,7 +337,7 @@ function rowOf(plan: Plan, now: number): Row {
     number: plan.number,
     title: titleOf(plan),
     name: typeof plan.name === "string" && plan.name !== "" ? plan.name : null,
-    subtitle: plan.branch,
+    branch: plan.branch,
     detail: null as string | null,
     since,
     badge: badgeOf(plan),
