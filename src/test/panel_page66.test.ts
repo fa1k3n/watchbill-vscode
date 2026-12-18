@@ -34,12 +34,6 @@ const NOT_READ = "7";
 const list = (p: Page) => p.$(".list");
 const has = (e: El, cls: string) => e.classes().includes(cls);
 const chevron = (p: Page, number: string) => p.row(number).querySelector(".chevron")!;
-const peek = (p: Page) => p.$(".peek");
-/** The pointer comes onto the row and rests there for half a second. */
-const rest = (p: Page, number: string) => {
-  p.hover(p.row(number));
-  p.advance(500);
-};
 
 // The list as a tree
 
@@ -193,11 +187,6 @@ test("a click on the empty area clears the selection; a click on a row, a header
   assert.ok(!has(p.row(RUNNING), "selected"), "a control: its own row is not selected");
   p.click(p.$(".search"));
   assert.ok(has(p.row(ACCEPT), "selected"), "the frame of the filter box: the row that was selected stays");
-  p.click(p.row(ACCEPT));
-  p.hover(p.row(RUNNING));
-  p.advance(500);
-  p.click(p.$(".peek"));
-  assert.ok(has(p.row(ACCEPT), "selected"), "the hover fold-out, which lies outside the rows");
   p.click(list(p));
   assert.equal(p.$$(".selected").length, 0, "the empty area");
 });
@@ -256,14 +245,6 @@ test("the contextmenu on the tree with no row selected opens nothing, and one fr
   assert.equal(p.menus.length, 2, "the page raised nothing more");
 });
 
-test("opening the menu closes the hover fold-out", () => {
-  const p = shown(["plan_to_accept"]);
-  rest(p, ACCEPT);
-  assert.equal(peek(p).hidden, false);
-  p.click(p.row(ACCEPT).querySelector(".gear")!);
-  assert.equal(peek(p).hidden, true);
-});
-
 // The person's action
 
 test("the action icon on a row posts the row's number and nothing else, for each kind of action", () => {
@@ -291,83 +272,6 @@ test("Next, in the fold-out, is text (#106): a click on it runs nothing, and sel
   assert.equal(next.textContent, "wb accept 184");
   p.click(next);
   assert.deepEqual(p.sent.filter((m) => m.type !== "ready"), [{ type: "select", number: ACCEPT }]);
-});
-
-// The hover fold-out
-
-test("a row under the pointer for half a second shows the fold-out over the rows below; not a moment sooner", () => {
-  const p = shown(["plan_to_accept"]);
-  assert.equal(peek(p).hidden, true);
-  p.hover(p.row(ACCEPT));
-  p.advance(499);
-  assert.equal(peek(p).hidden, true);
-  p.advance(1);
-  assert.equal(peek(p).hidden, false);
-  assert.match(peek(p).textContent, /accept/i);
-});
-
-test("the pointer leaving the row before the half second has passed shows nothing", () => {
-  const p = shown(["plan_to_accept"]);
-  p.hover(p.row(ACCEPT));
-  p.advance(300);
-  p.leave(p.row(ACCEPT));
-  p.advance(1000);
-  assert.equal(peek(p).hidden, true);
-});
-
-test("the hover fold-out goes when the pointer leaves the row, but not when it moves onto the fold-out", () => {
-  const p = shown(["plan_to_accept"]);
-  rest(p, ACCEPT);
-  p.leave(p.row(ACCEPT), peek(p));
-  assert.equal(peek(p).hidden, false, "onto the fold-out");
-  p.leave(peek(p));
-  assert.equal(peek(p).hidden, true, "off the fold-out");
-  rest(p, ACCEPT);
-  p.leave(p.row(ACCEPT), null);
-  assert.equal(peek(p).hidden, true, "off the row");
-});
-
-test("the hover fold-out goes when the page scrolls", () => {
-  const p = shown(["plan_to_accept"]);
-  rest(p, ACCEPT);
-  p.scroll();
-  assert.equal(peek(p).hidden, true);
-});
-
-test("the hover fold-out lies under the row where it fits, else above it where it fits there, else under it", () => {
-  // The row's place and the fold-out's height are the browser's; the page's own window is 600 high.
-  const at = (top: number, bottom: number, height: number) => {
-    const p = shown(["plan_to_accept"]);
-    p.window.scrollY = 0;
-    p.row(ACCEPT).rect = { left: 10, top, right: 310, bottom, width: 300, height: bottom - top };
-    peek(p).layoutHeight = height;
-    rest(p, ACCEPT);
-    return peek(p).style.top;
-  };
-  // Below the row it is lifted by 5, so that its text lies where the open fold-out's does.
-  assert.equal(at(100, 160, 120), "155px");
-  assert.equal(at(400, 460, 140), "455px");
-  assert.equal(at(400, 460, 160), "240px");
-  assert.equal(at(300, 360, 300), "0px");
-  assert.equal(at(100, 160, 500), "155px");
-});
-
-test("the hover fold-out is inset from the row's left and as wide as the row less its insets, in the page's own scroll", () => {
-  const p = shown(["plan_to_accept"]);
-  p.window.scrollX = 4;
-  p.window.scrollY = 20;
-  p.row(ACCEPT).rect = { left: 10, top: 100, right: 310, bottom: 160, width: 300, height: 60 };
-  rest(p, ACCEPT);
-  assert.equal(peek(p).style.left, "37px");
-  assert.equal(peek(p).style.width, "276px");
-  assert.equal(peek(p).style.top, "175px");
-});
-
-test("a hover that shows survives a redraw by a new reading, on the same row", () => {
-  const p = shown(["plan_to_accept", "running"]);
-  rest(p, ACCEPT);
-  p.post(reading(["plan_to_accept", "running"]));
-  assert.equal(peek(p).hidden, false);
 });
 
 // What is kept

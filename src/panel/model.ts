@@ -127,20 +127,6 @@ export interface Bar {
   hidden?: boolean;
 }
 
-/**
- * The top of a row's hover fold-out (#61), in the view's own pixels: under the row where it fits, else above it where it
- * fits there, else under it. Run in the webview as it is, so it uses nothing from outside.
- */
-export function peekTop(rowTop: number, rowBottom: number, height: number, viewHeight: number): number {
-  if (rowBottom + height <= viewHeight) {
-    return rowBottom;
-  }
-  if (rowTop - height >= 0) {
-    return rowTop - height;
-  }
-  return rowBottom;
-}
-
 /** A wait in minutes, then hours and minutes, then days and hours. */
 export function formatWait(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));

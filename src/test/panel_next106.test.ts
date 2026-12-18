@@ -59,23 +59,19 @@ test("#106: the command in the tooltip is the one the action runs", () => {
   assert.equal(rowOf(planOf("running")).step, null, "no action, no tooltip");
 });
 
-test("#106: Next is text in the fold-out, in place and on hover: no link, no tab stop of its own, and a click on it runs nothing", () => {
-  const open = shown(planOf("plan_to_accept"), true);
-  const hover = shown(planOf("plan_to_accept"));
-  hover.hover(hover.$(".row"));
-  hover.advance(500);
-  for (const [where, p] of [["in place", open], ["on hover", hover]] as const) {
-    const next = p.$(".out .next");
-    assert.equal(next.textContent, "wb accept 184", where);
-    assert.equal(next.tag, "span", where);
-    assert.equal(next.href, "", where);
-    assert.equal(next.onclick, undefined, where);
-    assert.equal(next.tabIndex, -1, where);
-    assert.equal(next.dataset.keep, undefined, where);
-    p.click(next);
-    assert.deepEqual(p.sent.filter((m) => m.type === "act"), [], where);
-    assert.equal(p.$$(".out a").length, 0, where);
-  }
+// The hover fold-out went with #145: the fold-out is only in place.
+test("#106: Next is text in the fold-out: no link, no tab stop of its own, and a click on it runs nothing", () => {
+  const p = shown(planOf("plan_to_accept"), true);
+  const next = p.$(".out .next");
+  assert.equal(next.textContent, "wb accept 184");
+  assert.equal(next.tag, "span");
+  assert.equal(next.href, "");
+  assert.equal(next.onclick, undefined);
+  assert.equal(next.tabIndex, -1);
+  assert.equal(next.dataset.keep, undefined);
+  p.click(next);
+  assert.deepEqual(p.sent.filter((m) => m.type === "act"), []);
+  assert.equal(p.$$(".out a").length, 0);
 });
 
 test("#106: no rule gives Next a link's look", () => {
@@ -120,11 +116,7 @@ test("#106 f2: a click, Enter or Space on the copy icon sends the row's number a
   assert.deepEqual(p.sent.filter((m) => m.type !== "ready"), [message, message, message]);
 });
 
-test("#106 f2: the copy icon is in the hover too, and a row with no next step has none", () => {
-  const p = shown(planOf("plan_to_accept"));
-  p.hover(p.$(".row"));
-  p.advance(500);
-  assert.ok(copyOf(p));
+test("#106 f2: a row with no next step has no Next and no copy icon of a command", () => {
   assert.equal(shown(planOf("running"), true).$$(".out .next").length, 0);
 });
 
