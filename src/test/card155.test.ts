@@ -57,15 +57,58 @@ test("#155: the filter still finds a plan by its branch", () => {
   assert.deepEqual(p.$$(".row").map((r) => r.dataset.number), ["184"]);
 });
 
-test("#155: the page draws no branch on line 3 and no rule cuts a branch before the stage", () => {
-  assert.doesNotMatch(html, /Line 3, quiet: the stage and the branch/);
-  assert.doesNotMatch(html, /The branch is cut before the stage/);
-  assert.doesNotMatch(html, /svgOf\(BRANCH\), el\("span", "", r\./, "line 3 draws no branch");
+// The page's CSS rules, each its selector and its declarations, comments left out.
+function rulesOf(page: string): { selector: string; decls: Map<string, string> }[] {
+  const style = page.slice(page.indexOf("<style"), page.indexOf("</style>")).replace(/^<style[^>]*>/, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  const out: { selector: string; decls: Map<string, string> }[] = [];
+  for (const m of style.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const decls = new Map<string, string>();
+    for (const d of m[2]!.split(";")) {
+      const at = d.indexOf(":");
+      if (at > 0) decls.set(d.slice(0, at).trim(), d.slice(at + 1).trim());
+    }
+    out.push({ selector: m[1]!.trim().replace(/\s+/g, " "), decls });
+  }
+  return out;
+}
+const reaches = (selector: string, cls: string): boolean => new RegExp(`\\.${cls}(?![\\w-])`).test(selector);
+
+// The rules that would hide Show terminal: any rule whose selector reaches its classes and hides, at any state.
+function hidesShowTerminal(page: string): string[] {
+  return rulesOf(page)
+    .filter((r) => reaches(r.selector, "tab") || reaches(r.selector, "terminal"))
+    .filter((r) => r.decls.get("display") === "none" || r.decls.get("visibility") === "hidden" || /^0(\.0*)?$/.test(r.decls.get("opacity") ?? ""))
+    .map((r) => r.selector);
+}
+
+// The rules that would cut the stage: a rule on the stage's place that clips or ellipsises, or lets it shrink.
+function cutsTheStage(page: string): string[] {
+  return rulesOf(page)
+    .filter((r) => reaches(r.selector, "where") || reaches(r.selector, "stage"))
+    .filter((r) => r.decls.has("text-overflow") || r.decls.get("overflow") === "hidden" || r.decls.get("min-width") === "0")
+    .map((r) => r.selector);
+}
+
+test("#155: the stage is never cut: no rule on it clips, ellipsises or lets it shrink, on every card", () => {
+  assert.deepEqual(cutsTheStage(html), []);
+  const whole = rulesOf(html).find((r) => r.selector === ".line3 .where > span");
+  assert.equal(whole?.decls.get("flex"), "none", "the stage keeps its width on every card, not only beside the words of a terminal elsewhere");
+  assert.deepEqual(rulesOf(html).filter((r) => /\.where svg/.test(r.selector)).map((r) => r.selector), [], "no rule for a branch icon that is no longer drawn");
 });
 
-test("#155: Show terminal always shows on a card that has one: no rule hides it, nor shows it only on hover, selection or focus", () => {
-  assert.doesNotMatch(html, /\.tab \{ display: none; \}/);
-  assert.doesNotMatch(html, /\.row:hover \.tab/);
-  assert.doesNotMatch(html, /\.row:focus-within \.tab/);
-  assert.doesNotMatch(html, /\.tab\.shown/);
+test("#155: the check of the stage's rules finds the rules that cut it before #155", () => {
+  const before = `<style>.line3 .where { flex: 1; min-width: 0; overflow: hidden; } .line3 .where span { overflow: hidden; text-overflow: ellipsis; }</style>`;
+  assert.deepEqual(cutsTheStage(before), [".line3 .where", ".line3 .where span"]);
+});
+
+test("#155: Show terminal always shows on a card that has one: no rule that reaches it hides it, at any state", () => {
+  assert.deepEqual(hidesShowTerminal(html), []);
+});
+
+test("#155: the check of Show terminal's rules finds the rule of #140 that hid it, and others written another way", () => {
+  const before = `<style>/* #140 */ .tab { display: none; }
+  .row:hover .tab, .row.selected .tab { display: inline-flex; }
+  .row:not(:hover) .terminal { visibility: hidden; }
+  .row .terminal.tab { opacity: 0; } .tabs { display: none; }</style>`;
+  assert.deepEqual(hidesShowTerminal(before), [".tab", ".row:not(:hover) .terminal", ".row .terminal.tab"]);
 });
