@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { agoOf } from "./last";
-import { formatWait, GROUP_KEYS, peekTop } from "./model";
+import { formatWait, GROUP_KEYS } from "./model";
 import { NO_ROLE } from "./roles";
 
 /** A nonce for the page's content security policy: 16 random bytes. */
@@ -113,9 +113,6 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .out .head { display: flex; align-items: center; gap: 8px; padding: 4px 0 8px; }
   .out .quiet { opacity: .8; font-size: 11px; }
   .out dl { display: grid; grid-template-columns: minmax(84px, max-content) 1fr; gap: 3px 8px; margin: 0; padding: 8px 0; }
-  .out.peek { box-sizing: border-box; position: absolute; z-index: 3; margin: 0; padding: 0 4px 0 26px; background: var(--vscode-editorHoverWidget-background); color: var(--vscode-editorHoverWidget-foreground); border: 1px solid var(--vscode-editorHoverWidget-border); border-radius: 3px; box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent); }
-  .out.peek[hidden] { display: none; }
-  .out.peek dl { border-top: 1px solid var(--vscode-editorHoverWidget-border); }
   .out.inplace { box-sizing: border-box; position: relative; flex-basis: calc(100% - 42px); margin-left: 42px; margin-top: 2px; background: none; border: 0; border-radius: 0; box-shadow: none; color: inherit; }
   .row.open { --guide: var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35))); }
   .row.open.selected { --guide: var(--vscode-tree-indentGuidesStroke, var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35)))); }
@@ -177,8 +174,6 @@ export function panelHtml(nonce: string, cspSource: string): string {
   ${formatWait.toString()}
 
   ${agoOf.toString()}
-
-  ${peekTop.toString()}
 
   // The waits count on this page's own clock from the second each began; nothing here asks wb.
   const tick = () => {
@@ -376,34 +371,6 @@ export function panelHtml(nonce: string, cspSource: string): string {
     fillFoldOut(box, r);
     return box;
   }
-  // On a folded row under the pointer for half a second, the same fold-out is laid over the rows below, and they do not
-  // move. It is made once, and goes when the pointer leaves. Its text lies where the open fold-out's does, from the
-  // row's name to the row's padding, and its box's left edge where the guide line is when open: opening it only takes
-  // the box away and draws the guide line (#67).
-  const PEEK_LEFT = 23;
-  const PEEK_RIGHT = 1;
-  // Below the row, lifted so that its text starts as high as the open fold-out's.
-  const PEEK_LIFT = 5;
-  const peek = el("div", "out peek");
-  peek.hidden = true;
-  let hoverTimer = null, peekNumber = null;
-  function hidePeek() { clearTimeout(hoverTimer); hoverTimer = null; peek.hidden = true; }
-  function showPeek(r, row) {
-    // A row folded out in place shows no hover: folding it out closes the hover, and a redraw does not bring it back (#73).
-    if (open.has(r.number)) return;
-    peekNumber = r.number;
-    peek.replaceChildren();
-    fillFoldOut(peek, r);
-    const at = row.getBoundingClientRect();
-    peek.style.left = (at.left + window.scrollX + PEEK_LEFT) + "px";
-    peek.style.width = Math.max(0, at.width - PEEK_LEFT - PEEK_RIGHT) + "px";
-    peek.hidden = false;
-    // Under the row where it fits, else above it, as the card was; measured once it is laid out at its width.
-    const below = peekTop(at.top, at.bottom, peek.offsetHeight, window.innerHeight);
-    peek.style.top = (below === at.bottom ? below - PEEK_LIFT : below) + window.scrollY + "px";
-  }
-  peek.onmouseleave = hidePeek;
-  window.addEventListener("scroll", hidePeek, true);
   function toggle(number) {
     if (open.has(number)) open.delete(number); else open.add(number);
     keepState();
@@ -621,11 +588,10 @@ export function panelHtml(nonce: string, cspSource: string): string {
   };
   // As the Extensions view's gear: VS Code's menu of the row opens under it, from the row's data-vscode-context.
   function openMenu(gear) {
-    hidePeek();
     const at = gear.getBoundingClientRect();
     gear.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: at.left, clientY: at.bottom }));
   }
-  root.append(top, search, list, peek, roleMenuEl);
+  root.append(top, search, list, roleMenuEl);
   // A click on the empty area, not on a row, a group header or a control, clears the selection, as the Explorer does.
   // The selection is never kept in the webview's state, so nothing of it survives a clear.
   function clearSelection() { if (selected === null) return; selected = null; render(); }
@@ -645,20 +611,16 @@ export function panelHtml(nonce: string, cspSource: string): string {
     refocus = null;
     const scroller = document.scrollingElement;
     const scrolled = scroller ? scroller.scrollTop : 0;
-    const peekWas = peek.hidden ? null : peekNumber;
-    let peekAgain = null;
-    draw((r, row) => { if (r.number === peekWas) peekAgain = [r, row]; });
+    draw();
     keep = null;
     // An icon the row shows only with the focus must be shown to take it (#140): then the row's focus shows it.
     if (refocus) { refocus.classList.toggle("shown", true); refocus.focus(); refocus.classList.toggle("shown", false); }
     refocus = null;
     if (scroller) scroller.scrollTop = scrolled;
     placeRoles();
-    if (peekAgain) showPeek(peekAgain[0], peekAgain[1]);
   }
 
-  function draw(drawn) {
-    hidePeek();
+  function draw() {
     let rolesButton = null;
     top.replaceChildren();
     list.replaceChildren();
@@ -734,12 +696,6 @@ export function panelHtml(nonce: string, cspSource: string): string {
         // A click selects this row alone, drawn solid; opening it in the editor is the job's page (#2).
         // The extension brings the job's terminal forward, as the Explorer brings a file's editor forward (#85).
         row.onclick = () => { selected = r.number; render(); list.focus(); vscode.postMessage({ type: "select", number: r.number }); };
-        row.onmouseenter = () => {
-          clearTimeout(hoverTimer);
-          if (open.has(r.number)) return;
-          hoverTimer = setTimeout(() => showPeek(r, row), 500);
-        };
-        row.onmouseleave = (e) => { if (!peek.contains(e.relatedTarget)) hidePeek(); };
         const state = el("span", "state" + (r.tone ? " " + r.tone : ""));
         const stateIcon = codicon(ICONS[r.icon] || ICONS.other);
         // VS Code's sync~spin: the icon of a session that runs turns, unless the person asks for reduced motion.
@@ -854,7 +810,6 @@ export function panelHtml(nonce: string, cspSource: string): string {
         // Folded out by its icon: in place, under the row, as one block with it, and the rows below move down.
         if (isOpen) row.append(foldOut(r, "out inplace"));
         list.append(row);
-        drawn(r, row);
       }
     }
     // The ▾ open is no longer drawn (its row went, or was filtered out or folded): its menu closes.
