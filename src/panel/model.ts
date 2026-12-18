@@ -52,8 +52,11 @@ export interface Row {
   stage: string | null;
   /** The icon of the state, on the left of the row, in place of the badge of letters (#61). */
   icon: Icon;
-  /** The one colour of the row, on its icon: what needs the person, or what is not read; null for none. */
-  tone: "needs" | "unread" | null;
+  /**
+   * The one colour of the row, on its icon: what needs the person, what is not read, or an accepted plan ready to go on,
+   * whose stage word is in its colour too (#150); null for none.
+   */
+  tone: "needs" | "unread" | "ready" | null;
   /** What the row's fold-out shows (#61). */
   foldOut: FoldOut;
   /** Whether `wb status` names a session of the plan under `running` (#85). */
@@ -65,7 +68,7 @@ export interface Row {
   terminal?: "here" | "elsewhere" | null;
 }
 
-export type Icon = "question" | "accept" | "person" | "look" | "running" | "next" | "waits" | "unread" | "done" | "other";
+export type Icon = "question" | "accept" | "person" | "look" | "running" | "next" | "ready" | "waits" | "unread" | "done" | "other";
 
 /** What the fold-out of a row shows: only what `wb status --format json` gives, and the command of its action. */
 export interface FoldOut {
@@ -218,6 +221,9 @@ const STAGE_WORDS: Record<string, string> = {
   reviewed: "Reviewed",
   fixed: "Fixed",
 };
+
+/** The stages from Accepted on, in `wb`'s order (`STEPS` in `src/status.rs` of watchbill): a plan the person has accepted. */
+const ACCEPTED_STAGES = new Set(["accepted", "tested", "built", "reviewed", "fixed"]);
 
 /** A plan `wb` read whose move is no one's: it is done (`wb`'s JSON lists it last, `done.json`). */
 const isDone = (plan: Plan): boolean => (plan.not_read === null || plan.not_read === undefined) && (plan.move === null || plan.move === undefined);
@@ -418,7 +424,12 @@ function rowOf(plan: Plan, now: number): Row {
       return row("other", "No next role", false, "No next role", "other");
     }
     const role = plan.waits_for.role;
-    return row("not_started", `Next: ${role}`, false, `Next: ${role}, not started`, "next", { action: { kind: "start", role } });
+    // An accepted plan ready to go on: the agent's move, a role next, no round running, nothing for the person (#150).
+    const ready = ACCEPTED_STAGES.has(plan.stage ?? "");
+    return row("not_started", `Next: ${role}`, false, `Next: ${role}, not started`, ready ? "ready" : "next", {
+      action: { kind: "start", role },
+      ...(ready ? { tone: "ready" as const } : {}),
+    });
   }
   // A reason the extension does not know is the person's move, said by wb's word, with no action guessed for it (#91).
   const reason = plan.waits_for?.reason;

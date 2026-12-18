@@ -52,21 +52,24 @@ test("each state has its icon, in place of the badge of letters", () => {
     ["needs_person_no_question", "person"],
     ["named_by_its_job", "look"],
     ["running", "running"],
-    ["in_the_flow", "next"],
+    ["in_the_flow", "ready"],
     ["waits", "waits"],
     ["not_read", "unread"],
   ];
   for (const [name, icon] of icons) {
     assert.equal(rowOf(planOf(name)).icon, icon, name);
   }
+  // A role next before the plan is accepted is not started, and not green (#150).
+  assert.equal(rowOf({ ...planOf("in_the_flow"), stage: "planned" }).icon, "next");
 });
 
-test("colour is only for what needs the person (amber) and what is not read (red)", () => {
+test("colour is only for what needs the person (amber), what is not read (red) and an accepted plan ready to go on (green, #150)", () => {
   for (const name of ["waiting_on_a_person", "plan_to_accept", "needs_person_no_question", "named_by_its_job"]) {
     assert.equal(rowOf(planOf(name)).tone, "needs", name);
   }
   assert.equal(rowOf(planOf("not_read")).tone, "unread");
-  for (const name of ["running", "in_the_flow", "waits"]) {
+  assert.equal(rowOf(planOf("in_the_flow")).tone, "ready");
+  for (const name of ["running", "waits"]) {
     assert.equal(rowOf(planOf(name)).tone, null, name);
   }
 });
