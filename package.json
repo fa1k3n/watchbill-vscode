@@ -125,6 +125,11 @@
         "category": "Watchbill"
       },
       {
+        "command": "watchbill.removePlan",
+        "title": "Remove plan…",
+        "category": "Watchbill"
+      },
+      {
         "command": "watchbill.planWithWb",
         "title": "Plan with wb",
         "category": "Watchbill"
@@ -238,6 +243,11 @@
           "command": "watchbill.addJob",
           "when": "webviewId == 'watchbill.panel' && webviewSection == 'job' && !done",
           "group": "2_plan@1"
+        },
+        {
+          "command": "watchbill.removePlan",
+          "when": "webviewId == 'watchbill.panel' && webviewSection == 'job' && !done",
+          "group": "9_remove@1"
         }
       ],
       "view/item/context": [
@@ -348,6 +358,10 @@
         },
         {
           "command": "watchbill.addJob",
+          "when": "false"
+        },
+        {
+          "command": "watchbill.removePlan",
           "when": "false"
         },
         {

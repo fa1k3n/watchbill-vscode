@@ -5,7 +5,7 @@ import { handshake, versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
 import { terminalName } from "./panel/model";
 import { WELCOME_ID } from "./panel/load";
-import { actOn, initialise, readTab } from "./panel/commands";
+import { actOn, initialise, readTab, removePlan } from "./panel/commands";
 import { PlanDocuments } from "./panel/plandocs";
 import { PLAN_SCHEME } from "./panel/planshow";
 import { addIssueToPlan, addJob, addSelectionToPlan, newPlan, openPlans, planIssue, sendSelection, TrackerSource } from "./panel/takein";
@@ -91,7 +91,7 @@ export function activate(context: vscode.ExtensionContext): void {
     return { trusted: vscode.workspace.isTrusted, flatpak: isFlatpak(), folder, noRepository: folder === undefined };
   };
   const terminals = new Terminals(
-    () => vscode.window.createTerminal(terminalOptions(where())),
+    (folder) => vscode.window.createTerminal(terminalOptions({ folder })),
     (line) => output.appendLine(line),
     () => where().folder,
   );
@@ -226,6 +226,23 @@ export function activate(context: vscode.ExtensionContext): void {
         const ui = takeUi(`Add a job to ${plan}`, where().folder, await readSelection(where().folder));
         await addJob(ui, where(), takeIo, panel.shownPanel(), context?.job, tracker);
       }),
+    ),
+    // A plan's card: Remove plan…, last in its menu (#99). A modal dialog first, as Git's Delete Branch; then a process.
+    vscode.commands.registerCommand("watchbill.removePlan", (context?: { job?: unknown }) =>
+      taking(() =>
+        removePlan(
+          where(),
+          panel.shownPanel(),
+          context?.job,
+          {
+            confirm: (m, options, ...buttons) => vscode.window.showWarningMessage(m, options, ...buttons),
+            inform: (m, ...buttons) => vscode.window.showInformationMessage(m, ...buttons),
+          },
+          takeIo,
+          terminals,
+          () => handshake(where()),
+        ),
+      ),
     ),
     // The issue view of a forge's extension, where one of src/wb/forges.ts is installed (#122): its row's own object is
     // given, and the remotes of the repository wb runs in, from VS Code's Git extension (#124, f8).

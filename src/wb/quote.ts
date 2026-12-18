@@ -22,9 +22,9 @@ export function quote(value: string): string {
   return "'" + value.replace(/'/g, "'\\''") + "'";
 }
 
-/** The line typed for `wb` with `args`: the program, then each value quoted. */
-export function commandLine(args: readonly string[]): string {
-  return ["wb", ...args.map(quote)].join(" ");
+/** The line typed for `wb` with `args`, or for `program` where it is given (#99): the program, then each value quoted. */
+export function commandLine(args: readonly string[], program = "wb"): string {
+  return [program, ...args.map(quote)].join(" ");
 }
 
 /** A character that would break the one line of a command in the Output channel: a control character, U+2028, U+2029. */
