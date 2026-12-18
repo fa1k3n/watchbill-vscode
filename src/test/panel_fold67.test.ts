@@ -27,57 +27,30 @@ const sides = (block: string): number[] => {
   return [t, r, b, l];
 };
 
-// The row: its padding, the icon's width, the gap; the fold-out in place: its margin and the guide line's left.
+// The row: its padding, the icon's width, the gap; the fold-out in place: its margin.
 const rowPad = sides(rule(".row"));
 const stateWidth = num(/(?:^|[ ;])width: (\d+)px/, rule(".state"));
 const gap = num(/gap: 0 (\d+)px/, rule(".row"));
 const inplaceLeft = num(/margin-left: (\d+)px/, rule(".out.inplace"));
-const guideLeft = num(/left: -(\d+)px/, rule(".out.inplace::before"));
-// The hover's box: its offset from the row's left and right edges, its border, its padding.
-const peekLeft = num(/const PEEK_LEFT = (\d+);/, html);
-const peekRight = num(/const PEEK_RIGHT = (\d+);/, html);
-const peekBorder = num(/border: (\d+)px solid var\(--vscode-editorHoverWidget-border\)/, rule(".out.peek"));
-const peekPad = sides(rule(".out.peek"));
-
-test("hover and open start their text at the same x: the left edge of the row's name", () => {
+test("open, the fold-out starts its text at the left edge of the row's name", () => {
   const name = rowPad[3] + stateWidth + gap;
   assert.equal(rowPad[3] + inplaceLeft, name);
-  assert.equal(peekLeft + peekBorder + peekPad[3], name);
 });
 
-test("the hover's box has its left edge where the guide line is when the row is open", () => {
-  assert.equal(peekLeft, rowPad[3] + inplaceLeft - guideLeft);
-  assert.match(html, /peek\.style\.left = \(at\.left \+ window\.scrollX \+ PEEK_LEFT\) \+ "px"/);
-});
-
-test("hover and open have the same width of text: both end where the row's padding begins", () => {
-  // Open: the row's content less the margin, so its right edge is the row's right less its padding.
+test("open, the fold-out's text ends where the row's padding begins", () => {
+  // The row's content less the margin, so its right edge is the row's right less its padding.
   assert.match(rule(".out.inplace"), new RegExp(`flex-basis: calc\\(100% - ${inplaceLeft}px\\)`));
-  assert.equal(peekRight + peekBorder + peekPad[1], rowPad[1]);
-  assert.match(html, /peek\.style\.width = Math\.max\(0, at\.width - PEEK_LEFT - PEEK_RIGHT\) \+ "px"/);
 });
 
-test("hover and open lay out their parts alike: the padding of the head and the parts is shared, never the box's own", () => {
+test("the fold-out's head and parts carry the padding, never the box's own", () => {
   assert.notEqual(rule(".out .head"), "");
   assert.notEqual(rule(".out dl"), "");
-  for (const s of [".out.peek .head", ".out.peek dl", ".out.inplace .head", ".out.inplace dl"]) {
+  for (const s of [".out.inplace .head", ".out.inplace dl"]) {
     assert.doesNotMatch(rule(s), /padding/, s);
   }
-  // The hover's box has no padding of its own above or below: its text starts as high as the open fold-out's.
-  assert.equal(peekPad[0], 0);
-  assert.equal(peekPad[2], 0);
 });
 
-test("below the row, the hover's box is lifted so that its text lies where the open fold-out's does", () => {
-  const lift = num(/const PEEK_LIFT = (\d+);/, html);
-  // Open, the fold-out starts its margin below the row's text; folded, the row ends its padding below it.
-  const marginTop = num(/margin-top: (\d+)px/, rule(".out.inplace"));
-  assert.equal(lift, rowPad[2] - marginTop + peekBorder);
-  assert.match(html, /const below = peekTop\(at\.top, at\.bottom, peek\.offsetHeight, window\.innerHeight\);/);
-  assert.match(html, /peek\.style\.top = \(below === at\.bottom \? below - PEEK_LIFT : below\) \+ window\.scrollY \+ "px"/);
-});
-
-test("more room above and below the lines between the fold-out's groups, the same in hover and open", () => {
+test("more room above and below the lines between the fold-out's groups", () => {
   const head = sides(rule(".out .head"));
   const part = sides(rule(".out dl"));
   assert.ok(head[2] >= 7 && head[2] <= 8, `head bottom ${head[2]}`);
@@ -431,19 +404,6 @@ test("the jobs are one part, their count, and the plan is kept in one unit with 
   // The plan gives way, cut with an ellipsis, before its copy icon does.
   assert.match(rule(".out .unit .part"), /min-width: 0/);
   assert.match(rule(".out .copy"), /flex: none/);
-});
-
-test("the row sets no text size or spacing of its own, which the hover, a child of the page, would not share (#67, review 3)", () => {
-  // The hover's fold-out inherits its text from the page's body, the open one from the row: a font size, line height or
-  // spacing set on the row, its body, the list or one fold-out alone would make the two lay out their text apart, while
-  // the tests of their geometry still passed. Text sizes are set on the parts of the fold-out, which both share.
-  const own = /(?:^|[ ;])(font|font-size|font-family|line-height|letter-spacing|word-spacing): /;
-  for (const s of [".list", ".row", ".row.selected", ".row.open", ".row .body", ".out.peek", ".out.inplace", ".row.open.selected"]) {
-    assert.doesNotMatch(rule(s), own, s);
-  }
-  assert.notEqual(rule(".row"), "");
-  assert.notEqual(rule(".row .body"), "");
-  assert.notEqual(rule(".row.open.selected"), "");
 });
 
 test("the page keeps room for a scroll bar, so that one appearing does not narrow the fold-out's column (#67, review 4)", () => {
