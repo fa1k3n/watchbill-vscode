@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { actOn, Runtime, showPlan, PlanTabs, PlanUi } from "../panel/commands";
+import { actOn, readTab, Runtime, showPlan, PlanTabs, PlanUi } from "../panel/commands";
 import { buildPanel } from "../panel/model";
 import { addressOf, PLAN_LANGUAGE, PLAN_SCHEME, tabOf, type PlanAddress } from "../panel/planshow";
 import { Exec, Io, setCommandLog, WbRefusal } from "../wb/run";
@@ -54,12 +54,12 @@ function setup(shown: { code: number; stdout?: string; stderr?: string } | Error
     },
     exec,
   };
-  const open = new Set<string>();
+  const open = new Map<string, string>();
   const opened: { address: PlanAddress; text: string }[] = [];
   const asked: { message: string; options: { modal?: boolean; detail?: string }; buttons: string[] }[] = [];
   let answer: string | undefined = "Accept";
   const tabs: PlanTabs = {
-    isOpen: (folder, plan) => open.has(`${folder}\n${plan}`),
+    shown: (folder, plan) => open.get(`${folder}\n${plan}`),
     open: async (address, text) => {
       order.push("open");
       opened.push({ address, text });
@@ -96,7 +96,8 @@ function setup(shown: { code: number; stdout?: string; stderr?: string } | Error
     opened,
     asked,
     tabs,
-    setOpen: (plan: string) => open.add(`/repo\n${plan}`),
+    /** A tab of the plan is open, holding `text`, as wb printed it when the tab was opened or read again. */
+    setOpen: (plan: string, text = PRINTED) => open.set(`/repo\n${plan}`, text),
     answer: (a: string | undefined) => (answer = a),
   };
 }
@@ -177,11 +178,21 @@ test("#149: Accept's question cancelled runs no wb accept; the tab stays", async
   assert.equal(opened.length, 1);
 });
 
-test("#149: Accept on a plan whose tab is open runs wb accept at once, as before: the person has the plan before them", async () => {
-  const { rt, order, setOpen } = setup();
+test("#149: Accept on a plan whose tab is open, and shows what wb prints now, asks nothing: the person has the plan before them", async () => {
+  const { rt, order, setOpen, asked } = setup();
   setOpen("183");
   await actOn(rt, trusted, "183", { kind: "accept" }, () => {});
-  assert.deepEqual(order, ["progress", "wb accept 183"]);
+  assert.deepEqual(order, ["progress", "wb plan show 183", "progress", "wb accept 183"]);
+  assert.deepEqual(asked, []);
+});
+
+test("#149 f2: Accept on a plan whose tab is open but no longer shows what wb prints gives the tab the new text and asks", async () => {
+  const { rt, order, setOpen, opened, asked } = setup();
+  setOpen("183", "plan 183\nstate: written, an older round\n");
+  await actOn(rt, trusted, "183", { kind: "accept" }, () => {});
+  assert.deepEqual(order, ["progress", "wb plan show 183", "open", "ask", "progress", "wb accept 183"]);
+  assert.deepEqual(opened.map((o) => o.text), [PRINTED]);
+  assert.equal(asked.length, 1);
 });
 
 test("#149: a tab of the same plan in another repository is not this one's", async () => {
@@ -253,9 +264,9 @@ test("#149: the tab opens read-only, as YAML, from the text it is given, and a r
 
   // The tab is open: the refresh reads it again, and VS Code is told it changed.
   stub.tabs = [shown[0].uri];
-  assert.equal(docs.isOpen("/repo", "183"), true);
-  assert.equal(docs.isOpen("/other", "183"), false);
-  assert.equal(docs.isOpen("/repo", "184"), false);
+  assert.equal(docs.shown("/repo", "183"), "the first text\n");
+  assert.equal(docs.shown("/other", "183"), undefined);
+  assert.equal(docs.shown("/repo", "184"), undefined);
   const changed: string[] = [];
   docs.onDidChange((uri) => changed.push(uri.toString()));
   text = "plan 183\nstate: accepted\n";
@@ -276,6 +287,58 @@ test("#149: a tab VS Code restores after a reload reads wb plan show again; wher
   assert.match(await failing.provideTextDocumentContent(uriOf(`watchbill-plan:${tab.path}?${tab.query}`)), /^wb plan show 183 failed/);
   docs.dispose();
   failing.dispose();
+});
+
+test("#149 f1: a tab whose read failed shows no plan, so Accept counts it as not open", async () => {
+  const { PlanDocuments } = await import("../panel/plandocs");
+  stub.reset();
+  const tab = tabOf({ folder: "/repo", plan: "183", name: "brakes" });
+  const uri = `watchbill-plan:${tab.path}?${tab.query}`;
+  stub.tabs = [uri];
+  const failing = new PlanDocuments(async () => undefined);
+  await failing.provideTextDocumentContent(uriOf(uri));
+  assert.equal(failing.shown("/repo", "183"), undefined);
+  await failing.refresh();
+  assert.equal(failing.shown("/repo", "183"), undefined);
+  failing.dispose();
+});
+
+test("#149 f6: a tab VS Code opens again, as after a reload, is coloured as YAML; another document is not touched", async () => {
+  const { PlanDocuments } = await import("../panel/plandocs");
+  stub.reset();
+  const languages: string[] = [];
+  stub.onLanguage = (uri, language) => languages.push(`${uri} ${language}`);
+  const docs = new PlanDocuments(async () => "plan 183\n");
+  const tab = tabOf({ folder: "/repo", plan: "183", name: "brakes" });
+  await docs.opened({ uri: uriOf(`watchbill-plan:${tab.path}?${tab.query}`), languageId: "plaintext" } as never);
+  await docs.opened({ uri: uriOf(`watchbill-plan:${tab.path}?${tab.query}`), languageId: "yaml" } as never);
+  await docs.opened({ uri: uriOf("file:/repo/a.txt"), languageId: "plaintext" } as never);
+  assert.deepEqual(languages, [`watchbill-plan:${tab.path}?${tab.query} yaml`]);
+  docs.dispose();
+});
+
+// f4, f5: a tab VS Code asks for, after a reload or by ↻, is read only as Show the plan reads it
+
+test("#149 f4 f5: a tab is read again only in the repository shown, of a plan of the reading shown, where wb may run", async () => {
+  const panel = panelOf(named("183", "brakes"));
+  const address = { folder: "/repo", plan: "183", name: "brakes" };
+  const cases: [string, Parameters<typeof readTab>[1], Parameters<typeof readTab>[2], PlanAddress][] = [
+    ["another repository", trusted, panel, { ...address, folder: "/other" }],
+    ["not trusted", { ...trusted, trusted: false }, panel, address],
+    ["no reading shown", trusted, undefined, address],
+    ["a plan the reading does not hold", trusted, panel, { ...address, plan: "-x" }],
+  ];
+  for (const [why, where, shown, a] of cases) {
+    const { io, calls, failed } = setup();
+    const lines: string[] = [];
+    assert.equal(await readTab(a, where, shown, io, (line) => lines.push(line)), undefined, why);
+    assert.deepEqual(calls, [], why);
+    assert.deepEqual(failed, [], `${why}: no notification`);
+    assert.equal(lines.length, 1, `${why}: one line in the Output channel`);
+  }
+  const { io, calls } = setup();
+  assert.equal(await readTab(address, trusted, panel, io, () => {}), PRINTED);
+  assert.deepEqual(calls, [{ args: ["plan", "show", "183"], cwd: "/repo" }]);
 });
 
 // The card
