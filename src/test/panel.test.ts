@@ -218,11 +218,11 @@ test("in a group the jobs that block come first, then the longest wait; a plan w
   );
 });
 
-test("a plan named for itself shows its name, and under it its branch", () => {
+test("a plan named for itself shows its name, and keeps its branch for the filter and the details (#155)", () => {
   const plan = planOf("in_the_flow");
   const r = row(panelOf(together([plan])), plan.number);
   assert.equal(r.title, "183");
-  assert.equal(r.subtitle, plan.branch);
+  assert.equal(r.branch, plan.branch);
 });
 
 test("a plan named by its hash (7 or more hex digits alone) shows its first job's name", () => {
