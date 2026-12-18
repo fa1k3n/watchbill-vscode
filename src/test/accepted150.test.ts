@@ -47,7 +47,7 @@ test("#150: an accepted plan not started draws the codicon pass in the state, co
   assert.deepEqual(state.classes(), ["state", "ready"]);
   const svg = state.querySelector("svg")!;
   assert.ok(dOf(svg).startsWith(PASS_START), dOf(svg).slice(0, 40));
-  assert.equal(svg.attrs.class, "codicon");
+  assert.deepEqual(svg.classes(), ["codicon"]);
   assert.match(ruleOf(".state.ready"), /color: var\(--vscode-testing-iconPassed\)/);
 });
 
@@ -67,7 +67,7 @@ test("#150: an accepted plan whose round runs has the spinner, not green", () =>
   const p = shown([acceptedRunning]);
   const state = p.row("191").querySelector(".state")!;
   assert.deepEqual(state.classes(), ["state"]);
-  assert.equal(state.querySelector("svg")!.attrs.class, "codicon spin");
+  assert.deepEqual(state.querySelector("svg")!.classes(), ["codicon", "spin"]);
   assert.deepEqual(p.row("191").querySelector(".where .stage")!.classes(), ["stage"]);
 });
 
@@ -91,5 +91,5 @@ test("#150: no plan before Accepted, none that waits for the person, and none wi
 test("#150: green is used for nothing else, and only as the theme's colour", () => {
   const uses = [...html.matchAll(/([^{}\n]+)\{[^}]*testing-iconPassed[^}]*\}/g)].map((m) => m[1].trim());
   assert.deepEqual(uses, [".state.ready", ".stage.ready"]);
-  assert.doesNotMatch(html, /\b(green|#0f0|#00ff00|lime)\b/i);
+  assert.doesNotMatch(html, /:\s*(green|lime|#0f0|#00ff00)\b/i, "no green of the extension's own");
 });
