@@ -111,7 +111,8 @@ export const PUSH = "Push to origin";
  * Output channel, a failure said with "Show Output", and `wb` read again after; the row goes at that read. Where `wb`
  * removed it and does not push a removal itself (before 0.14.0, fa1k3n/watchbill#790), as `wb --version` says, a
  * notification says the removal is local, and its button types `git push origin refs/watchbill/plans/<plan>` in a
- * terminal of the extension's own, never in one where a session runs.
+ * terminal of the extension's own in the folder of the removal, never in one where a session runs. A version that
+ * cannot be read then is said as every failure.
  */
 export async function removePlan(
   where: Where,
@@ -137,8 +138,11 @@ export async function removePlan(
   let pushes: boolean;
   try {
     pushes = atLeast(await version(), PUSHES_REMOVAL);
-  } catch {
-    // A version that cannot be read is said where it is read; the removal is said by what `wb` wrote.
+  } catch (err) {
+    // Said as every failure: whether the removal reached origin is not known (the review of PR #153, f3).
+    const said = err instanceof Error ? err.message : String(err);
+    io.log(said);
+    io.fail(`Plan ${shown} is removed, but whether the removal reached origin is not known: wb --version failed. ${said}`);
     return;
   }
   if (pushes) {
@@ -149,8 +153,10 @@ export async function removePlan(
     PUSH,
   );
   if (pressed === PUSH) {
+    // In the folder the removal ran in, though the panel may have moved to another repository since (#88; the review
+    // of PR #153, f1); `where` is that folder's.
     checkWhere(where);
-    terminals.type(["push", "origin", `refs/watchbill/plans/${plan}`], "git");
+    terminals.type(["push", "origin", `refs/watchbill/plans/${plan}`], "git", where.folder);
   }
 }
 

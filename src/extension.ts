@@ -89,7 +89,7 @@ export function activate(context: vscode.ExtensionContext): void {
     return { trusted: vscode.workspace.isTrusted, flatpak: isFlatpak(), folder, noRepository: folder === undefined };
   };
   const terminals = new Terminals(
-    () => vscode.window.createTerminal(terminalOptions(where())),
+    (folder) => vscode.window.createTerminal(terminalOptions({ folder })),
     (line) => output.appendLine(line),
     () => where().folder,
   );

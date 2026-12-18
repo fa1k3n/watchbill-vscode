@@ -19,7 +19,8 @@ export class Terminals<T extends TerminalLike = TerminalLike> {
   private readonly made = new Map<T, string | undefined>();
 
   constructor(
-    private readonly make: () => T,
+    /** Makes a terminal in the folder given (#99). */
+    private readonly make: (folder: string | undefined) => T,
     /** Where the line of each command typed is written: the Output channel (#58). */
     private readonly log?: (line: string) => void,
     /** The folder a terminal made now is made in: the repository shown (#88). */
@@ -28,14 +29,14 @@ export class Terminals<T extends TerminalLike = TerminalLike> {
 
   /**
    * Types `wb` with `args`, or `program` where it is given, as the push of a plan's removal (#99), each value quoted,
-   * and returns the terminal. Types nothing if a value cannot be quoted.
+   * and returns the terminal. Types nothing if a value cannot be quoted. It is typed in the repository shown, or in
+   * `folder` where it is given: the push goes to the repository the removal ran in (the review of PR #153, f1).
    */
-  type(args: string[], program = "wb"): T {
+  type(args: string[], program = "wb", folder: string | undefined = this.folder()): T {
     const line = commandLine(args, program);
-    const folder = this.folder();
     let terminal = [...this.idle].find((t) => this.made.get(t) === folder);
     if (!terminal) {
-      terminal = this.make();
+      terminal = this.make(folder);
       this.all.add(terminal);
       this.made.set(terminal, folder);
     }
