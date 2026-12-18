@@ -242,14 +242,18 @@ test("#99: where wb pushes the removal itself (0.14.0 or later, fa1k3n/watchbill
   }
 });
 
-test("#99: where the version cannot be read after the removal, no notification is shown", async () => {
+test("#99 f3: where the version cannot be read after the removal, that is said as a failure, and no push is offered", async () => {
   const s = setup();
   const failing = async (): Promise<Version> => {
-    throw new WbRefusal("unknown-version", "no version");
+    throw new WbRefusal("unknown-version", "wb --version printed no version this extension knows.");
   };
   await removePlan(trusted, panelOf(PLAN), PLAN, s.ui, s.io, s.terminals, failing);
   assert.equal(s.calls.length, 1);
   assert.deepEqual(s.told, []);
+  assert.deepEqual(s.failed, [
+    `Plan ${PLAN} is removed, but whether the removal reached origin is not known: wb --version failed. wb --version printed no version this extension knows.`,
+  ]);
+  assert.ok(s.log.includes("wb --version printed no version this extension knows."), "the reason is in the Output channel");
 });
 
 test("#99: in a workspace VS Code does not trust, nothing is asked and nothing runs", async () => {
@@ -274,4 +278,36 @@ test("#99: nothing is asked and nothing runs where the reading shown has no row 
   await removePlan(trusted, undefined, PLAN, s.ui, s.io, s.terminals, s.readVersion);
   assert.deepEqual(s.asked, []);
   assert.deepEqual(s.calls, []);
+});
+
+test("#99 f1: Push to origin types in the folder of the removal, though the panel has moved to another repository", async () => {
+  const s = setup({ push: "Push to origin" });
+  let shown = "/repo";
+  const made: { folder: string | undefined; terminal: Fake }[] = [];
+  const terminals = new Terminals(
+    (folder?: string) => {
+      const terminal = new Fake();
+      made.push({ folder, terminal });
+      return terminal;
+    },
+    undefined,
+    () => shown,
+  );
+  // An idle terminal of the extension's own in the other repository, which the push must not take.
+  shown = "/other";
+  terminals.ended(terminals.type(["status"]));
+  shown = "/repo";
+  const ui: RemoveUi = {
+    ...s.ui,
+    // The person moves to a file of the other repository before pressing the button (#88).
+    inform: async () => {
+      shown = "/other";
+      return "Push to origin";
+    },
+  };
+  await removePlan(trusted, panelOf(PLAN), PLAN, ui, s.io, terminals, s.readVersion);
+  assert.equal(made.length, 2);
+  assert.equal(made[1].folder, "/repo", "a terminal is made in the folder the removal ran in");
+  assert.deepEqual(made[1].terminal.sent, [`git 'push' 'origin' 'refs/watchbill/plans/${PLAN}'`]);
+  assert.deepEqual(made[0].terminal.sent, ["wb 'status'"]);
 });
