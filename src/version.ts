@@ -52,3 +52,9 @@ export function canRead(version: Version): boolean {
  * (fa1k3n/watchbill#809, in 0.15.0). Before it, the tracker's word is given (#122). It only picks the form of the words.
  */
 export const FROM_ALONE: Version = { major: 0, minor: 15, patch: 0 };
+
+/**
+ * The first `wb` whose `wb plan remove <plan>` pushes the removal to `origin` itself (fa1k3n/watchbill#790, in 0.14.0).
+ * Before it the removal is local, and Remove plan… offers the push (#99).
+ */
+export const PUSHES_REMOVAL: Version = { major: 0, minor: 14, patch: 0 };

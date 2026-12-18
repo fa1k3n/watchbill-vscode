@@ -26,9 +26,12 @@ export class Terminals<T extends TerminalLike = TerminalLike> {
     private readonly folder: () => string | undefined = () => undefined,
   ) {}
 
-  /** Types `wb` with `args`, each quoted, and returns the terminal. Types nothing if a value cannot be quoted. */
-  type(args: string[]): T {
-    const line = commandLine(args);
+  /**
+   * Types `wb` with `args`, or `program` where it is given, as the push of a plan's removal (#99), each value quoted,
+   * and returns the terminal. Types nothing if a value cannot be quoted.
+   */
+  type(args: string[], program = "wb"): T {
+    const line = commandLine(args, program);
     const folder = this.folder();
     let terminal = [...this.idle].find((t) => this.made.get(t) === folder);
     if (!terminal) {

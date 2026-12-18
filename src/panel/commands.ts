@@ -3,7 +3,9 @@ import { readStarts } from "../wb/start";
 import { NO_ROLE, RoleItem, roleMenu, RolesAnswer } from "./roles";
 import { JobTerminalLike, JobTerminals } from "../wb/jobterminals";
 import { Terminals } from "../wb/terminals";
-import { Action, Command, Panel, sessionRuns } from "./model";
+import { Action, Command, Panel, sessionRuns, shortPlan } from "./model";
+import { noticeWord } from "../wb/quote";
+import { atLeast, PUSHES_REMOVAL, Version } from "../version";
 
 /** The arguments of `wb` that an action runs. Each value is quoted as one word of the shell. */
 export function argsOf(job: string, action: Command): string[] {
@@ -88,6 +90,68 @@ export async function initialise(where: Where, ui: InitUi, io: Io): Promise<void
     return;
   }
   await runVisible(["init", "--yes"], where, io);
+}
+
+/** The dialog and the notification of Remove plan…: VS Code's `showWarningMessage` with `modal`, and `showInformationMessage` (#99). */
+export interface RemoveUi {
+  confirm(message: string, options: { modal?: boolean; detail?: string }, ...buttons: string[]): PromiseLike<string | undefined>;
+  inform(message: string, ...buttons: string[]): PromiseLike<string | undefined>;
+}
+
+/** The button of the dialog of Remove plan…, as Git's Delete Branch has its own word. */
+export const REMOVE = "Remove";
+
+/** The button of the notification after a removal `wb` did not push. */
+export const PUSH = "Push to origin";
+
+/**
+ * Remove plan…, a card's menu (#99). Refuses, and asks nothing, where no `wb` runs; nothing where the reading shown has
+ * no row of the plan. Otherwise a modal dialog names the plan, by the name `wb` gives where it gives one, and Remove runs
+ * `wb plan remove <plan>` as a process, as Accept, with the view's progress, its command line and what `wb` wrote in the
+ * Output channel, a failure said with "Show Output", and `wb` read again after; the row goes at that read. Where `wb`
+ * removed it and does not push a removal itself (before 0.14.0, fa1k3n/watchbill#790), as `wb --version` says, a
+ * notification says the removal is local, and its button types `git push origin refs/watchbill/plans/<plan>` in a
+ * terminal of the extension's own, never in one where a session runs.
+ */
+export async function removePlan(
+  where: Where,
+  panel: Panel | undefined,
+  job: unknown,
+  ui: RemoveUi,
+  io: Io,
+  terminals: Terminals,
+  version: () => Promise<Version>,
+): Promise<void> {
+  checkWhere(where);
+  // The plan is the reading's, never the webview's word alone.
+  const row = typeof job === "string" ? panel?.groups.flatMap((g) => g.rows).find((r) => r.number === job) : undefined;
+  if (!row) {
+    return;
+  }
+  const plan = row.number;
+  const shown = noticeWord(row.name ?? shortPlan(plan));
+  const answer = await ui.confirm(`Remove plan ${shown}?`, { modal: true, detail: "Its records are kept; it leaves the list." }, REMOVE);
+  if (answer !== REMOVE || !(await runVisible(["plan", "remove", plan], where, io))) {
+    return;
+  }
+  let pushes: boolean;
+  try {
+    pushes = atLeast(await version(), PUSHES_REMOVAL);
+  } catch {
+    // A version that cannot be read is said where it is read; the removal is said by what `wb` wrote.
+    return;
+  }
+  if (pushes) {
+    return;
+  }
+  const pressed = await ui.inform(
+    `Plan ${shown} is removed here only. This wb does not push the removal, and the next fetch brings the plan back.`,
+    PUSH,
+  );
+  if (pressed === PUSH) {
+    checkWhere(where);
+    terminals.type(["push", "origin", `refs/watchbill/plans/${plan}`], "git");
+  }
 }
 
 /**

@@ -5,7 +5,7 @@ import { handshake, versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
 import { terminalName } from "./panel/model";
 import { WELCOME_ID } from "./panel/load";
-import { actOn, initialise } from "./panel/commands";
+import { actOn, initialise, removePlan } from "./panel/commands";
 import { addIssueToPlan, addJob, addSelectionToPlan, newPlan, openPlans, planIssue, sendSelection, TrackerSource } from "./panel/takein";
 import { readRemotes, readSelection, reviewUi, takeUi } from "./panel/takeui";
 import { ChangeRole, changeRole } from "./panel/review";
@@ -210,6 +210,23 @@ export function activate(context: vscode.ExtensionContext): void {
         const ui = takeUi(`Add a job to ${plan}`, where().folder, await readSelection(where().folder));
         await addJob(ui, where(), takeIo, panel.shownPanel(), context?.job, tracker);
       }),
+    ),
+    // A plan's card: Remove plan…, last in its menu (#99). A modal dialog first, as Git's Delete Branch; then a process.
+    vscode.commands.registerCommand("watchbill.removePlan", (context?: { job?: unknown }) =>
+      taking(() =>
+        removePlan(
+          where(),
+          panel.shownPanel(),
+          context?.job,
+          {
+            confirm: (m, options, ...buttons) => vscode.window.showWarningMessage(m, options, ...buttons),
+            inform: (m, ...buttons) => vscode.window.showInformationMessage(m, ...buttons),
+          },
+          takeIo,
+          terminals,
+          () => handshake(where()),
+        ),
+      ),
     ),
     // The issue view of a forge's extension, where one of src/wb/forges.ts is installed (#122): its row's own object is
     // given, and the remotes of the repository wb runs in, from VS Code's Git extension (#124, f8).
