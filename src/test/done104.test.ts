@@ -222,6 +222,6 @@ test("#104: the gear's menu has Show session once on such a card, the item every
   const named = /action == '(\w+)'/;
   assert.deepEqual(
     items.filter((i) => (named.exec(i.when)?.[1] ?? "session") === "session").map((i) => i.command),
-    ["watchbill.jobStatus", "watchbill.showSession", "watchbill.addJob"],
+    ["watchbill.jobStatus", "watchbill.showSession", "watchbill.addJob", "watchbill.removePlan"],
   );
 });
