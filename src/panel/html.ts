@@ -98,6 +98,12 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .gear:focus-visible, .question:focus-visible, .play:focus-visible, .check:focus-visible, .terminal:focus-visible, .chevron:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
   .gear svg { width: 16px; height: 16px; }
   .question svg, .play svg, .check svg, .terminal svg { width: 16px; height: 16px; }
+  /* Show the plan (#149), drawn as the row's other icons. */
+  .show { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
+  .row.selected .show { color: inherit; }
+  .show:hover { background: var(--vscode-toolbar-hoverBackground); }
+  .show:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
+  .show svg { width: 16px; height: 16px; }
   .chevron svg { width: 16px; height: 16px; }
   /* Show terminal, on the row hovered, selected or with the focus, as VS Code's lists show a row's actions (#140). */
   .tab { display: none; }
@@ -257,6 +263,11 @@ export function panelHtml(nonce: string, cspSource: string): string {
   const CHECK = "M13.6572 3.13573C13.8583 2.9465 14.175 2.95614 14.3643 3.15722C14.5535 3.35831 14.5438 3.675 14.3428 3.86425L5.84277 11.8642C5.64597 12.0494 5.33756 12.0446 5.14648 11.8535L1.64648 8.35351C1.45121 8.15824 1.45121 7.84174 1.64648 7.64647C1.84174 7.45121 2.15825 7.45121 2.35351 7.64647L5.50976 10.8027L13.6572 3.13573Z";
   // Path from microsoft/vscode-codicons at 07e1e11163078a39a6bc74db97f3981394e0bd8e (terminal), (c) Microsoft Corporation, CC BY 4.0; drawn on 24 by 24.
   const TERMINAL = "M18.75 1.5H5.25C3.1815 1.5 1.5 3.183 1.5 5.25V18.75C1.5 20.8185 3.1815 22.5 5.25 22.5H18.75C20.8185 22.5 22.5 20.8185 22.5 18.75V5.25C22.5 3.183 20.8185 1.5 18.75 1.5ZM21 18.75C21 19.9905 19.9905 21 18.75 21H5.25C4.0095 21 3 19.9905 3 18.75V5.25C3 4.0095 4.0095 3 5.25 3H18.75C19.9905 3 21 4.0095 21 5.25V18.75ZM10.281 13.281L5.781 17.781C5.634 17.928 5.442 18 5.25 18C5.058 18 4.866 17.9265 4.719 17.781C4.4265 17.4885 4.4265 17.013 4.719 16.7205L8.688 12.7515L4.719 8.7825C4.4265 8.49 4.4265 8.0145 4.719 7.722C5.0115 7.4295 5.487 7.4295 5.7795 7.722L10.2795 12.222C10.572 12.5145 10.572 12.99 10.2795 13.2825L10.281 13.281ZM19.5 17.25C19.5 17.664 19.164 18 18.75 18H11.25C10.836 18 10.5 17.664 10.5 17.25C10.5 16.836 10.836 16.5 11.25 16.5H18.75C19.164 16.5 19.5 16.836 19.5 17.25Z";
+  // Path from microsoft/vscode-codicons at 07e1e11163078a39a6bc74db97f3981394e0bd8e (go-to-file), (c) Microsoft Corporation, CC BY 4.0.
+  const GO_TO_FILE = [
+    { evenodd: true, d: "M8.58594 1.00098C8.98394 1.00098 9.36646 1.15943 9.64746 1.44043L12.5605 4.35352C12.8415 4.63552 13.001 5.01704 13.001 5.41504V13.001C13.001 14.106 12.106 15.001 11.001 15.001H5.00098C3.89599 15.001 3.00098 14.106 3.00098 13.001V6.00098H4.00098V13.001C4.00098 13.553 4.44899 14.001 5.00098 14.001H11.001C11.553 14.001 12.001 13.553 12.001 13.001V6.00098H9.50098C8.67299 6.00096 8.00098 5.32897 8.00098 4.50098V2.00098C7.99198 1.97699 7.98265 1.9527 7.97266 1.92871C7.89674 1.74704 7.78717 1.5812 7.64746 1.44238L7.20605 1.00098H8.58594ZM9 4.5C9 4.776 9.224 5 9.5 5H11.793L9 2.20703V4.5Z" },
+    "M4.5 0C4.63299 0 4.75952 0.0534683 4.85352 0.147461L6.85352 2.14746C6.90042 2.19336 6.93789 2.24775 6.96289 2.30859C6.98789 2.36959 7.00097 2.43498 7.00098 2.50098C7.00098 2.56698 6.98789 2.63236 6.96289 2.69336C6.93789 2.75323 6.90043 2.80956 6.85352 2.85547L4.85352 4.85547C4.75956 4.94917 4.63278 5.00195 4.5 5.00195C4.36722 5.00195 4.24044 4.94917 4.14648 4.85547C4.05248 4.76147 3.99902 4.63398 3.99902 4.50098C3.99903 4.36799 4.05249 4.24146 4.14648 4.14746L5.29297 3.00098H2.5C2.10201 3.00098 1.72045 3.15944 1.43945 3.44043C1.15846 3.72242 1.00001 4.10298 1 4.50098V5.50098C1 5.63398 0.947516 5.76147 0.853516 5.85547C0.759563 5.94817 0.632774 6.00098 0.5 6.00098C0.367225 6.00098 0.240437 5.94917 0.146484 5.85547C0.0534844 5.76147 0 5.63398 0 5.50098V4.50098C6.17892e-06 3.83799 0.263427 3.20239 0.732422 2.7334C1.20142 2.26441 1.83701 2.00098 2.5 2.00098H5.29297L4.14648 0.855469C4.05248 0.761469 3.99902 0.633977 3.99902 0.500977C3.99903 0.367985 4.05249 0.241455 4.14648 0.147461C4.24048 0.0534683 4.36701 0 4.5 0Z",
+  ];
   // What a card says where its round runs outside this window (#140): never where, as the extension cannot know.
   const ELSEWHERE = "runs in another terminal";
   function codicon(path, size = 16) {
@@ -797,6 +808,14 @@ export function panelHtml(nonce: string, cspSource: string): string {
             if (rolesFor === r.number) rolesButton = more;
           }
         }
+        // Show the plan (#149): what wb plan show prints, in a read-only tab; beside the gear on every card, always shown.
+        const show = el("button", "show");
+        show.setAttribute("aria-label", "Show the plan");
+        show.title = "Show the plan";
+        show.append(codicon(GO_TO_FILE));
+        show.onclick = (e) => { e.stopPropagation(); vscode.postMessage({ type: "showPlan", number: r.number }); };
+        mark(show, r.number, "show");
+        line3.append(show);
         const gear = el("button", "gear");
         gear.setAttribute("aria-label", "Manage " + r.title);
         gear.title = "Manage";

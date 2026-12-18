@@ -22,6 +22,9 @@ const root = join(__dirname, "..", "..");
 const trusted = { trusted: true, flatpak: false, folder: "/repo" };
 const PRINTED = "plan 9634eb95c37c\nstate: written\n\nissue: '9634eb95c37c'\nrequirements: []\n";
 
+/** A URI of the stub, given where VS Code's own is taken. */
+const uriOf = (value: string) => stub.parse(value) as never;
+
 const named = (number: string, name: string | null): Line => ({ ...planOf("plan_to_accept"), number, name });
 const panelOf = (...plans: Line[]) => buildPanel(parseStatus(together(plans)), 0);
 
@@ -245,7 +248,7 @@ test("#149: the tab opens read-only, as YAML, from the text it is given, and a r
   assert.match(shown[0].uri, /^watchbill-plan:\/brakes\?/);
   assert.equal(shown[0].language, `${shown[0].uri}:yaml`);
   assert.equal(stub.fsProviders.length, 0, "no file system is written: a content provider's document is read-only");
-  assert.equal(await docs.provideTextDocumentContent(stub.parse(shown[0].uri)), "the first text\n");
+  assert.equal(await docs.provideTextDocumentContent(uriOf(shown[0].uri)), "the first text\n");
   assert.deepEqual(reads, [], "the tab is the text wb printed when it was opened");
 
   // The tab is open: the refresh reads it again, and VS Code is told it changed.
@@ -259,7 +262,7 @@ test("#149: the tab opens read-only, as YAML, from the text it is given, and a r
   await docs.refresh();
   assert.deepEqual(reads, [address]);
   assert.deepEqual(changed, [shown[0].uri]);
-  assert.equal(await docs.provideTextDocumentContent(stub.parse(shown[0].uri)), text);
+  assert.equal(await docs.provideTextDocumentContent(uriOf(shown[0].uri)), text);
   docs.dispose();
 });
 
@@ -268,9 +271,9 @@ test("#149: a tab VS Code restores after a reload reads wb plan show again; wher
   stub.reset();
   const tab = tabOf({ folder: "/repo", plan: "183", name: "brakes" });
   const docs = new PlanDocuments(async () => "plan 183\n");
-  assert.equal(await docs.provideTextDocumentContent(stub.parse(`watchbill-plan:${tab.path}?${tab.query}`)), "plan 183\n");
+  assert.equal(await docs.provideTextDocumentContent(uriOf(`watchbill-plan:${tab.path}?${tab.query}`)), "plan 183\n");
   const failing = new PlanDocuments(async () => undefined);
-  assert.match(await failing.provideTextDocumentContent(stub.parse(`watchbill-plan:${tab.path}?${tab.query}`)), /^wb plan show 183 failed/);
+  assert.match(await failing.provideTextDocumentContent(uriOf(`watchbill-plan:${tab.path}?${tab.query}`)), /^wb plan show 183 failed/);
   docs.dispose();
   failing.dispose();
 });
@@ -284,7 +287,7 @@ const PATHS = [
 
 test("#149: each card has Show the plan, VS Code's codicon go-to-file, right before the gear, and a click asks for that plan alone", () => {
   const p = page();
-  p.post({ state: "shown", panel: panelOf(named("183", "brakes"), { ...planOf("done"), number: "7" }), watch: [] });
+  p.post({ state: "shown", panel: panelOf(named("183", "brakes"), { ...planOf("running"), number: "7" }), watch: [] });
   for (const number of ["183", "7"]) {
     const line = p.row(number).querySelector(".line3")!.children.map((c) => c.className);
     assert.deepEqual(line.slice(-2), ["show", "gear"], `card ${number}`);
