@@ -68,11 +68,12 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .line1 { display: flex; align-items: center; gap: 6px; height: var(--line); }
   .title { flex: 1; min-width: 0; line-height: var(--line); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .age { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: 11px; opacity: .7; }
-  .age svg, .line3 .where svg { width: 12px; height: 12px; flex: none; }
+  .age svg { width: 12px; height: 12px; flex: none; }
   .says { line-height: var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .line3 { display: flex; align-items: center; gap: 6px; min-height: 20px; font-size: 11px; }
-  .line3 .where { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 3px; opacity: .7; overflow: hidden; white-space: nowrap; }
-  .line3 .where span { overflow: hidden; text-overflow: ellipsis; }
+  /* The stage is never cut, on every card (#155): its place takes the room left and does not shrink below the stage. */
+  .line3 .where { flex: 1 0 auto; display: inline-flex; align-items: center; gap: 3px; opacity: .7; white-space: nowrap; }
+  .line3 .where > span { flex: none; }
   .gear { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
   .question, .play, .check, .terminal { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
   /* The ▶ and its ▾ are one split button, as VS Code's own (Source Control's Commit, Run and Debug's start) (#114). */
@@ -103,9 +104,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .gear svg { width: 16px; height: 16px; }
   .question svg, .play svg, .check svg, .terminal svg { width: 16px; height: 16px; }
   .chevron svg { width: 16px; height: 16px; }
-  /* The stage is not cut beside the words of a terminal elsewhere, which take the room left. Show terminal (#140) is
-     always shown on a card that has one (#155). */
-  .line3 .where:has(+ .elsewhere) > span:first-child { flex: none; }
+  /* The words of a terminal elsewhere are cut beside the stage, which is not. Show terminal (#140) is always shown on a
+     card that has one (#155). */
   .line3 .elsewhere { flex: 0 1 auto; min-width: 0; max-width: 65%; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .badge { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 16px; line-height: 16px; min-width: 22px; text-align: center; font-family: var(--vscode-editor-font-family); font-size: 11px; padding: 0 4px; border-radius: 3px; background: var(--vscode-textCodeBlock-background); color: inherit; }
   .badge.bad { background: transparent; color: var(--vscode-errorForeground); border: 1px solid var(--vscode-errorForeground); }
