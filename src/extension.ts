@@ -5,7 +5,7 @@ import { handshake, versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
 import { terminalName } from "./panel/model";
 import { WELCOME_ID } from "./panel/load";
-import { actOn, initialise, readPlan } from "./panel/commands";
+import { actOn, initialise, readTab } from "./panel/commands";
 import { PlanDocuments } from "./panel/plandocs";
 import { PLAN_SCHEME } from "./panel/planshow";
 import { addIssueToPlan, addJob, addSelectionToPlan, newPlan, openPlans, planIssue, sendSelection, TrackerSource } from "./panel/takein";
@@ -142,15 +142,8 @@ export function activate(context: vscode.ExtensionContext): void {
   // Taking a job in (#122): each way runs `wb plan -b` as a process, as Accept, with the view's progress bar.
   const takeIo = panel.runtime.io;
   // The plans' tabs (#149): `wb plan show` in a read-only document, read again by ↻; Accept shows the plan first.
-  // A tab is read again only in the repository shown, never in a folder its address alone names.
-  const planDocs = new PlanDocuments(async (address) => {
-    const here = where();
-    if (here.folder !== address.folder) {
-      output.appendLine(`The tab of plan ${address.plan} is of ${address.folder ?? "no folder"}, not the repository shown: it is read again when that repository is shown.`);
-      return undefined;
-    }
-    return readPlan(address.plan, here, takeIo);
-  });
+  // A tab is read again as Show the plan reads it: in the repository shown, of a plan of the reading shown (#151, f4, f5).
+  const planDocs = new PlanDocuments((address) => readTab(address, where(), panel.shownPanel(), takeIo, (line) => output.appendLine(line)));
   panel.runtime.plans = {
     tabs: planDocs,
     name: (job) => terminalName(panel.shownPanel(), job),
@@ -207,6 +200,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     planDocs,
     vscode.workspace.registerTextDocumentContentProvider(PLAN_SCHEME, planDocs),
+    vscode.workspace.onDidOpenTextDocument((doc) => void planDocs.opened(doc)),
     // ↻ reads wb status again, and each plan's tab open (#149).
     vscode.commands.registerCommand("watchbill.refresh", () => Promise.all([panel.refresh(), planDocs.refresh()])),
     // The gear's menu of a card (#149).

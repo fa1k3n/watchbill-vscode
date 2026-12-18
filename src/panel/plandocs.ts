@@ -8,6 +8,7 @@ import { addressOf, PLAN_LANGUAGE, PLAN_SCHEME, PlanAddress, tabOf } from "./pla
  * The texts are a cache: a tab VS Code restores after a reload is read again of `wb`.
  */
 export class PlanDocuments implements vscode.TextDocumentContentProvider, PlanTabs, vscode.Disposable {
+  /** The text of each tab whose read did not fail, by its URI. */
   private readonly texts = new Map<string, string>();
   private readonly changes = new vscode.EventEmitter<vscode.Uri>();
   readonly onDidChange = this.changes.event;
@@ -32,8 +33,16 @@ export class PlanDocuments implements vscode.TextDocumentContentProvider, PlanTa
     return text;
   }
 
-  isOpen(folder: string | undefined, plan: string): boolean {
-    return this.openTabs().some(({ address }) => address.folder === folder && address.plan === plan);
+  shown(folder: string | undefined, plan: string): string | undefined {
+    const tab = this.openTabs().find(({ address }) => address.folder === folder && address.plan === plan);
+    return tab ? this.texts.get(tab.uri.toString()) : undefined;
+  }
+
+  /** A document VS Code opened: one of a plan's tab is coloured as YAML, also where VS Code restores it after a reload. */
+  async opened(doc: vscode.TextDocument): Promise<void> {
+    if (doc.uri.scheme === PLAN_SCHEME && doc.languageId !== PLAN_LANGUAGE) {
+      await vscode.languages.setTextDocumentLanguage(doc, PLAN_LANGUAGE);
+    }
   }
 
   async open(address: PlanAddress, text: string): Promise<void> {

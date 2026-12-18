@@ -31,8 +31,11 @@ export interface Runtime {
 
 /** The plans' tabs open in this window (#149). */
 export interface PlanTabs {
-  /** True where a tab of `plan`, of the repository `folder`, is open. */
-  isOpen(folder: string | undefined, plan: string): boolean;
+  /**
+   * The text of a tab of `plan`, of the repository `folder`, open in this window, as `wb plan show` printed it when it was
+   * opened or read again; `undefined` where none is open, or its read failed (the review of PR #151, f1).
+   */
+  shown(folder: string | undefined, plan: string): string | undefined;
   /** Opens a read-only tab of the plan with `text`, or brings its tab forward with it. */
   open(address: PlanAddress, text: string): PromiseLike<void>;
 }
@@ -91,19 +94,49 @@ async function openPlan(where: Where, plan: string, name: string, io: Io, tabs: 
 }
 
 /**
- * Before Accept (#149): where the plan's tab is not open, it is opened, and VS Code's modal dialog asks "Accept the plan
- * <name> as shown?". True where Accept may run: the tab was open, or the person chose Accept.
+ * Before Accept (#149): `wb plan show <plan>` is read again. Where a tab of the plan is open and shows that text, Accept
+ * runs. Otherwise the tab is opened, or given the new text (the review of PR #151, f2: a plan changed since its tab was
+ * read), and VS Code's modal dialog asks "Accept the plan <name> as shown?". True where Accept may run.
  */
 async function shownFirst(plans: PlanUi, where: Where, job: string, io: Io): Promise<boolean> {
   checkWhere(where);
-  if (plans.tabs.isOpen(where.folder, job)) {
+  const text = await readPlan(job, where, io);
+  if (text === undefined) {
+    return false;
+  }
+  if (plans.tabs.shown(where.folder, job) === text) {
     return true;
   }
   const name = plans.name(job);
-  if (!(await openPlan(where, job, name, io, plans.tabs))) {
-    return false;
-  }
+  await plans.tabs.open({ folder: where.folder, plan: job, name }, text);
   return (await plans.confirm(`Accept the plan ${name} as shown?`, { modal: true }, ACCEPT)) === ACCEPT;
+}
+
+/**
+ * A plan's tab that VS Code asks for again, after a reload or by ↻ (#149; the review of PR #151, f4, f5): read as Show the
+ * plan reads it, only in the repository shown, where `wb` may run, and only for a plan of the reading shown, never for
+ * the tab's address alone. Otherwise nothing runs, nothing is notified, and `log` says why in the Output channel.
+ */
+export async function readTab(address: PlanAddress, where: Where, panel: Panel | undefined, io: Io, log: (line: string) => void): Promise<string | undefined> {
+  const why =
+    where.folder !== address.folder
+      ? `is of ${address.folder ?? "no folder"}, not the repository shown: it is read again when that one is shown`
+      : panel === undefined
+        ? "is read again once wb status has been read"
+        : jobIn(panel, address.plan) === undefined
+          ? "names a plan the last reading of wb status does not hold"
+          : undefined;
+  if (why !== undefined) {
+    log(`The tab of plan ${address.plan} ${why}.`);
+    return undefined;
+  }
+  try {
+    checkWhere(where);
+  } catch (err) {
+    log(`The tab of plan ${address.plan} is not read again: ${err instanceof Error ? err.message : String(err)}`);
+    return undefined;
+  }
+  return readPlan(address.plan, where, io);
 }
 
 /**
