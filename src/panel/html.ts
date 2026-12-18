@@ -61,6 +61,9 @@ export function panelHtml(nonce: string, cspSource: string): string {
   body.vscode-reduce-motion .spin { animation: none; }
   .state.needs { color: var(--vscode-editorWarning-foreground); }
   .state.unread { color: var(--vscode-errorForeground); }
+  /* An accepted plan ready to go on, and its stage word: the green of a passed test, the theme's own (#150). */
+  .state.ready { color: var(--vscode-testing-iconPassed); }
+  .stage.ready { color: var(--vscode-testing-iconPassed); }
   .line1 { display: flex; align-items: center; gap: 6px; height: var(--line); }
   .title { flex: 1; min-width: 0; line-height: var(--line); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .age { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: 11px; opacity: .7; }
@@ -236,6 +239,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
     look: EYE,
     running: SYNC,
     next: CIRCLE_OUTLINE,
+    // An accepted plan ready to go on (#150): pass, in the green of a passed test.
+    ready: PASS,
     waits: HISTORY,
     unread: WARNING,
     // A plan that is done (#126): pass, VS Code's mark of what is passed or completed.
@@ -739,7 +744,13 @@ export function panelHtml(nonce: string, cspSource: string): string {
         // Line 3, quiet: the stage and the branch; on the right the person's action and the gear.
         const line3 = el("div", "line3");
         const where = el("span", "where");
-        if (r.stage) where.append(el("span", "", r.stage + (r.subtitle ? " \u00B7" : "")));
+        if (r.stage) {
+          // The stage word alone takes the row's green, where the plan is accepted and ready to go on (#150).
+          const stage = el("span", "");
+          stage.append(el("span", "stage" + (r.tone === "ready" ? " ready" : ""), r.stage));
+          if (r.subtitle) stage.append(document.createTextNode(" \u00B7"));
+          where.append(stage);
+        }
         if (r.subtitle) where.append(svgOf(BRANCH), el("span", "", r.subtitle));
         line3.append(where);
         // The plan's terminal in this window (#140), before the action, so that the icons always shown stay in place as
