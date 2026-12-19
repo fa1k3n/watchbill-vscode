@@ -96,14 +96,14 @@ test("a plan to accept: the chip says Accept the plan, and Accept is its action"
   assert.deepEqual(r.action, { kind: "accept" });
 });
 
-test("a session that needs a person: the chip says who and which round, and no action is offered", () => {
+test("a session that needs a person: the chip says who and which round, and ▶ starts that role (#157)", () => {
   const plan = planOf("needs_person_no_question");
   assert.deepEqual(plan.needs_person, { role: "coder", round: 1 });
   const r = row(panelOf(together([plan])), plan.number);
   assert.equal(r.chip.text, "Needs you: coder round 1");
   assert.equal(r.chip.blocks, true);
   assert.equal(r.category, "needs_you");
-  assert.equal(r.action, null);
+  assert.deepEqual(r.action, { kind: "start", role: "coder" });
 });
 
 test("a plan that waits for an answer is the person's move but does not block, and says what it waits for", () => {
