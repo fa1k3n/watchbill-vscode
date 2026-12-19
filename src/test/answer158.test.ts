@@ -90,13 +90,14 @@ test("#158: a card whose answer is in says so, by the question, and offers ▷ t
   assert.deepEqual(r.action, { kind: "roles" });
   // It runs no command itself: the role is picked from wb's dry run.
   assert.equal(r.foldOut.next, null);
-  // The tooltip names the command the ▷ runs, and says no more than wb does: it lists the roles, and does not say which folds
-  // the answer in.
-  assert.equal(r.step, "Show the roles wb would start (wb start 56 -n)");
+  // The hover says the answer is in, then what the ▶ asks, as on a card that waits for a person (#157): it does not say
+  // which role folds the answer in.
+  assert.equal(r.step, "Your answer to q3 is in. Choose the role to start");
   const h = rowOf({ ...hashed(), answered: [`${HASH}.q14`] });
   assert.equal(h.says, "Your answer to q14 is in");
   assert.deepEqual(h.action, { kind: "roles" });
-  assert.equal(h.step, `Show the roles wb would start (wb start ${HASH.slice(0, 7)}… -n)`);
+  assert.equal(h.step, "Your answer to q14 is in. Choose the role to start");
+  assert.ok(!h.step!.includes(HASH.slice(0, 7)), h.step!);
 });
 
 test("#158: where waits_for names a role for the round, the ▷ of a card whose answer is in starts it", () => {
@@ -164,10 +165,10 @@ test("#158: on the page, the ▷ of a card whose answer is in opens the menu of 
   assert.equal(row.querySelector(".roles"), null, "the ▷ is the menu's button: no ▾ beside it");
   const play = row.querySelector(".play");
   assert.ok(play, "the card has ▷");
-  assert.equal(play!.attrs["aria-label"], "Start a role");
+  assert.equal(play!.attrs["aria-label"], "Choose a role to start");
   assert.equal(play!.attrs["aria-haspopup"], "menu");
   assert.equal(play!.attrs["aria-expanded"], "false");
-  assert.equal(play!.title, "Show the roles wb would start (wb start 56 -n)");
+  assert.equal(play!.title, "Your answer to q3 is in. Choose the role to start");
   p.click(play!);
   assert.deepEqual(p.sent.filter((m) => m.type === "roles"), [{ type: "roles", number: "56" }]);
   assert.deepEqual(p.sent.filter((m) => m.type === "act"), []);
@@ -217,4 +218,12 @@ test("#158: Start a role… of the gear's menu opens the card's menu of roles on
   const q = shown([hashed()]);
   q.post({ type: "openRoles", number: HASH });
   assert.deepEqual(q.sent.filter((m) => m.type === "roles"), []);
+});
+
+test("#158 with #157: Start a role… of the gear's menu opens the menu of a card that waits for a person too", () => {
+  const p = shown([{ ...planOf("waits"), number: "57", move: "person", person_move: "needs_person", waits_for: { role: "person", reason: "needs_person", name: null }, needs_person: { role: "coder", round: 1 } }]);
+  assert.deepEqual(JSON.parse(p.row("57").dataset.vscodeContext).action, "roles");
+  p.post({ type: "openRoles", number: "57" });
+  assert.deepEqual(p.sent.filter((m) => m.type === "roles"), [{ type: "roles", number: "57" }]);
+  assert.equal(p.row("57").querySelector(".play")!.attrs["aria-expanded"], "true");
 });

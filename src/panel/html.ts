@@ -84,7 +84,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .roles svg { width: 12px; height: 12px; }
   .row.selected .roles { color: inherit; }
   .roles:hover, .roles[aria-expanded="true"] { background: var(--vscode-toolbar-hoverBackground); }
-  .pick[aria-expanded="true"] { background: var(--vscode-toolbar-hoverBackground); }
+  .opens[aria-expanded="true"] { background: var(--vscode-toolbar-hoverBackground); }
   .roles:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
   .rolemenu { position: fixed; z-index: 4; box-sizing: border-box; min-width: 180px; max-height: calc(100vh - 16px); overflow-y: auto; padding: 4px 0; background: var(--vscode-menu-background); color: var(--vscode-menu-foreground); border: 1px solid var(--vscode-menu-border, var(--vscode-widget-border, transparent)); border-radius: 3px; box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent); }
   .rolemenu[hidden] { display: none; }
@@ -438,8 +438,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
   let rolesFor = null, roleItems = null, roleLine = null;
   // Where the page was scrolled when the menu was placed.
   let rolesAt = 0;
-  // The button the menu opens from: the ▾ of a start, or the ▷ of a card whose answer is in, which has no ▾ (#158).
-  const rolesButtonOf = (number) => [...list.querySelectorAll(".roles, .pick")].find((b) => b.dataset.number === number);
+  // The control whose menu it is: a card's ▾, or the single ▶ of a card that waits for a person (#157).
+  const rolesButtonOf = (number) => [...list.querySelectorAll(".roles, .opens")].find((b) => b.dataset.number === number);
   const roleMenuEl = el("div", "rolemenu");
   roleMenuEl.setAttribute("role", "menu");
   roleMenuEl.hidden = true;
@@ -484,7 +484,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   document.addEventListener("keydown", (e) => { if (rolesFor !== null && e.key === "Escape" && e.target !== input) { e.preventDefault(); closeRoles(true); } });
   document.addEventListener("keydown", (e) => { if (rolesFor !== null && e.key === "Tab") closeRoles(false); });
   // Heard on its way down, since the row's controls stop their clicks; a ▾ opens and closes by its own click.
-  document.addEventListener("click", (e) => { if (rolesFor !== null && !roleMenuEl.contains(e.target) && !e.target.closest(".roles, .pick")) closeRoles(false); }, true);
+  document.addEventListener("click", (e) => { if (rolesFor !== null && !roleMenuEl.contains(e.target) && !e.target.closest(".roles, .opens")) closeRoles(false); }, true);
   // As VS Code's menus, it closes when the person goes to another part of the window, whatever it shows, so that roles
   // that come late never take the keyboard; a ▾ opened again waits for the same dry run (the review of PR #131, f1).
   window.addEventListener("blur", () => { if (rolesFor !== null) closeRoles(false); });
@@ -494,6 +494,19 @@ export function panelHtml(nonce: string, cspSource: string): string {
     const scroller = document.scrollingElement;
     if (rolesFor !== null && scroller && scroller.scrollTop !== rolesAt) closeRoles(false);
   }, true);
+  // The ▾ of a card opens its menu, or closes it where it is open; so does the ▶ of a card that waits for a person (#157),
+  // or whose answer is in (#158).
+  function toggleRoles(number) {
+    if (rolesFor === number) { closeRoles(false); return; }
+    rolesFor = number;
+    roleItems = null;
+    roleLine = ASKING;
+    render();
+    // The focus is on the control clicked, as after a click in VS Code, so that the keys reach the menu's line.
+    const again = rolesButtonOf(number);
+    if (again) again.focus({ preventScroll: true });
+    vscode.postMessage({ type: "roles", number });
+  }
   // A role is picked only where wb would start it: a greyed item does nothing, and the menu stays open, as VS Code's.
   function pickRole(b) {
     const item = roleItems && roleItems.find((i) => i.role === b.dataset.role);
@@ -501,18 +514,6 @@ export function panelHtml(nonce: string, cspSource: string): string {
     const number = rolesFor;
     closeRoles(false);
     vscode.postMessage({ type: "start", number, role: item.role });
-  }
-  // The ▾ of a start, or the ▷ of a card whose answer is in (#158), opens the menu, or closes it where it is open.
-  function toggleRoles(number) {
-    if (rolesFor === number) { closeRoles(false); return; }
-    rolesFor = number;
-    roleItems = null;
-    roleLine = ASKING;
-    render();
-    // The focus is on the button, as after a click in VS Code, so that the keys reach the menu's line.
-    const again = rolesButtonOf(number);
-    if (again) again.focus({ preventScroll: true });
-    vscode.postMessage({ type: "roles", number });
   }
   function drawRoles(button) {
     // A reading while the menu is open draws it again: the item that had the focus has it after (the review of PR #116, f3).
@@ -795,26 +796,27 @@ export function panelHtml(nonce: string, cspSource: string): string {
           const kind = r.action.kind;
           // A session that is done: its terminal comes forward, where the person exits it (#104).
           const session = kind === "session";
-          // A card whose answer is in, where wb names no role for the round that folds it in: its ▷ opens the menu of
-          // roles, as the ▾ of a start does, and starts none itself (#158).
-          const pick = kind === "roles";
-          const name = session ? "Show session" : kind === "answer" ? r.chip.text : kind === "start" ? "Start " + r.action.role : pick ? "Start a role" : "Accept";
-          const cls = session ? "terminal" : kind === "answer" ? "question" : kind === "start" ? "play" : pick ? "play pick" : "check";
-          const b = el("button", cls);
+          // A card that waits for a person: wb names no role to start, so its ▶ only opens the menu of roles. With nothing
+          // to split, it is a single dropdown button, as VS Code's, with no ▾ (#157; the first look at PR #160, f5).
+          const choose = kind === "roles";
+          const play = kind === "start" || choose;
+          const name = session ? "Show session" : kind === "answer" ? r.chip.text : kind === "start" ? "Start " + r.action.role : choose ? "Choose a role to start" : "Accept";
+          const cls = session ? "terminal" : kind === "answer" ? "question" : play ? "play" : "check";
+          const b = el("button", cls + (choose ? " opens" : ""));
           b.setAttribute("aria-label", name);
           b.title = r.step;
-          b.append(session ? codicon(TERMINAL, 24) : codicon(kind === "answer" ? QUESTION : kind === "start" || pick ? PLAY : CHECK));
-          if (pick) {
+          b.append(session ? codicon(TERMINAL, 24) : codicon(kind === "answer" ? QUESTION : play ? PLAY : CHECK));
+          if (choose) {
             b.dataset.number = r.number;
             b.setAttribute("aria-haspopup", "menu");
             b.setAttribute("aria-expanded", String(rolesFor === r.number));
             b.onclick = (e) => { e.stopPropagation(); toggleRoles(r.number); };
-            if (rolesFor === r.number) rolesButton = b;
           } else {
             b.onclick = (e) => { e.stopPropagation(); vscode.postMessage({ type: "act", number: r.number }); };
           }
           mark(b, r.number, "act");
           line3.append(b);
+          if (choose && rolesFor === r.number) rolesButton = b;
           if (kind === "start") {
             // The ▾ of the split button: every role wb would start now, asked of wb when it opens (#114).
             const more = el("button", "roles");
@@ -874,9 +876,9 @@ export function panelHtml(nonce: string, cspSource: string): string {
       render();
       return;
     }
-    // Start a role… of the gear's menu (#158): the menu opens at the card's ▷, as its click opens it, where the card has one.
+    // Start a role… of the gear's menu (#158): the menu opens at the card's ▶, as its click opens it, where the card has one.
     if (e.data && e.data.type === "openRoles") {
-      if (rolesFor !== e.data.number && [...list.querySelectorAll(".pick")].some((b) => b.dataset.number === e.data.number)) toggleRoles(e.data.number);
+      if (rolesFor !== e.data.number && [...list.querySelectorAll(".opens")].some((b) => b.dataset.number === e.data.number)) toggleRoles(e.data.number);
       return;
     }
     // The roles of the ▾ that is open, from wb's dry run (#114); an answer for another plan, or none open, draws nothing.

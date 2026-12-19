@@ -283,7 +283,7 @@ export async function actOn(rt: Runtime, where: Where, job: string, action: Acti
     rt.jobs.showDone(job);
     return;
   }
-  // The card's menu of roles is opened on the page, and a role picked there starts as the ▾'s pick does (#158).
+  // The ▶ of a card where `wb` names no role opens the menu of roles on the page, and runs nothing here (#157).
   if (action.kind === "roles") {
     return;
   }
@@ -335,7 +335,7 @@ export async function openRoles(
     return undefined;
   }
   const row = panel?.groups.flatMap((g) => g.rows).find((r) => r.number === number);
-  // The ▾ of a start, with its role marked next, or the ▷ of a card whose answer is in, with none (#158).
+  // A card whose ▶ opens the menu has roles too, with none marked next, as `wb` names none (#157, #158).
   const action = row?.action;
   if (action?.kind !== "start" && action?.kind !== "roles") {
     return { number, items: [], line: "The last reading of wb names no role to start on this plan." };
