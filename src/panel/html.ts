@@ -876,7 +876,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
       render();
       return;
     }
-    // Start a role… of the gear's menu (#158): the menu opens at the card's ▶, as its click opens it, where the card has one.
+    // Choose a role to start… of the gear's menu (#158): the menu opens at the card's ▶, as its click opens it, where the card has one.
     if (e.data && e.data.type === "openRoles") {
       if (rolesFor !== e.data.number && [...list.querySelectorAll(".opens")].some((b) => b.dataset.number === e.data.number)) toggleRoles(e.data.number);
       return;

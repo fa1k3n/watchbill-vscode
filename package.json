@@ -60,7 +60,7 @@
       },
       {
         "command": "watchbill.pickRole",
-        "title": "Start a role…",
+        "title": "Choose a role to start…",
         "category": "Watchbill"
       },
       {

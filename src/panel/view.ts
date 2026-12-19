@@ -614,7 +614,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   }
 
   /**
-   * Start a role… of the gear's menu, on a card whose answer is in and whose round `wb` names no role for (#158): the
+   * Choose a role to start… of the gear's menu, on a card whose ▶ opens the menu of roles (#157, #158): the
    * page opens the card's menu of roles, as its ▷ does. The row is the last reading's.
    */
   pickRole(job: unknown): void {
