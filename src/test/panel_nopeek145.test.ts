@@ -64,7 +64,7 @@ test("the page holds no hover fold-out: no element, no style, no timer of the po
   assert.deepEqual(html.match(/row\.onmouse\w+/g) ?? [], [], "no handler of the pointer on a row");
   assert.equal(rule(".out.peek"), "");
   assert.ok(!("peekTop" in model), "model.ts gives no placing of a hover");
-  // What stays: a row's actions under the pointer (#140), as VS Code's lists show them, and the tooltip of a cut name.
-  assert.notEqual(rule(".row:hover .tab, .row.selected .tab, .row:focus-within .tab"), "");
+  // What stays: the tooltip of a cut name. Show terminal (#140) is always shown since #155, not under the pointer.
+  assert.equal(rule(".row:hover .tab, .row.selected .tab, .row:focus-within .tab"), "");
   assert.ok(html.includes('e.onmouseenter = () => { e.title = e.scrollWidth > e.clientWidth ? whole : ""; };'), "the tooltip of a cut name");
 });

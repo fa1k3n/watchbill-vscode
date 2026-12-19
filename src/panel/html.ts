@@ -44,6 +44,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .fold:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
   .list { outline: none; }
   .row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 10px; padding: 6px 6px 6px 8px; cursor: pointer; --line: calc(var(--vscode-font-size, 13px) + 5px); }
+  .row:hover { background: var(--vscode-list-hoverBackground); }
   .row.selected { background: var(--vscode-list-inactiveSelectionBackground); color: var(--vscode-list-inactiveSelectionForeground, var(--vscode-foreground)); }
   .list:focus-within .row.selected { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
   .list:focus .row.selected { outline: 1px solid var(--vscode-list-focusOutline, var(--vscode-focusBorder)); outline-offset: -1px; }
@@ -67,11 +68,13 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .line1 { display: flex; align-items: center; gap: 6px; height: var(--line); }
   .title { flex: 1; min-width: 0; line-height: var(--line); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .age { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: 11px; opacity: .7; }
-  .age svg, .line3 .where svg { width: 12px; height: 12px; flex: none; }
+  .age svg { width: 12px; height: 12px; flex: none; }
   .says { line-height: var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .line3 { display: flex; align-items: center; gap: 6px; min-height: 20px; font-size: 11px; }
-  .line3 .where { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 3px; opacity: .7; overflow: hidden; white-space: nowrap; }
-  .line3 .where span { overflow: hidden; text-overflow: ellipsis; }
+  /* The stage is whole at any usual width (#155). As the text of VS Code's rows it gives way, with an ellipsis, only where
+     nothing else is left, so that the row's actions stay in the card (the review of PR #156, f4). */
+  .line3 .where { flex: 1 1 auto; min-width: 0; overflow: hidden; display: inline-flex; align-items: center; gap: 3px; opacity: .7; white-space: nowrap; }
+  .line3 .where > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .gear { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
   .question, .play, .check, .terminal { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
   /* The ▶ and its ▾ are one split button, as VS Code's own (Source Control's Commit, Run and Debug's start) (#114). */
@@ -108,13 +111,9 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .show:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
   .show svg { width: 16px; height: 16px; }
   .chevron svg { width: 16px; height: 16px; }
-  /* Show terminal, on the row hovered, selected or with the focus, as VS Code's lists show a row's actions (#140). */
-  .tab { display: none; }
-  .row:hover .tab, .row.selected .tab, .row:focus-within .tab { display: inline-flex; }
-  .row .tab.shown { display: inline-flex; }
-  /* The branch is cut before the stage, where the words take their room. */
-  .line3 .where:has(+ .elsewhere) > span:first-child { flex: none; }
-  .line3 .elsewhere { flex: 0 1 auto; min-width: 0; max-width: 65%; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The words of a terminal elsewhere are cut beside the stage, which is not. Show terminal (#140) is always shown on a
+     card that has one (#155). */
+  .line3 .elsewhere { flex: 0 4 auto; min-width: 0; max-width: 65%; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .badge { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 16px; line-height: 16px; min-width: 22px; text-align: center; font-family: var(--vscode-editor-font-family); font-size: 11px; padding: 0 4px; border-radius: 3px; background: var(--vscode-textCodeBlock-background); color: inherit; }
   .badge.bad { background: transparent; color: var(--vscode-errorForeground); border: 1px solid var(--vscode-errorForeground); }
   .badge.bad .glyph { display: inline-block; transform: translateY(0.2em); }
@@ -124,7 +123,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .out dl { display: grid; grid-template-columns: minmax(84px, max-content) 1fr; gap: 3px 8px; margin: 0; padding: 8px 0; }
   .out.inplace { box-sizing: border-box; position: relative; flex-basis: calc(100% - 42px); margin-left: 42px; margin-top: 2px; background: none; border: 0; border-radius: 0; box-shadow: none; color: inherit; }
   .row.open { --guide: var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35))); }
-  .row.open.selected { --guide: var(--vscode-tree-indentGuidesStroke, var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35)))); }
+  .row.open:hover, .row.open.selected { --guide: var(--vscode-tree-indentGuidesStroke, var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35)))); }
   .out.inplace::before { content: ""; position: absolute; left: -27px; top: 0; bottom: 1px; width: 1px; background: var(--guide); }
   .out.inplace::after { content: ""; position: absolute; left: -27px; right: 0; bottom: 0; height: 1px; background: var(--guide); }
   .row.open .state { position: relative; }
@@ -177,7 +176,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   function matches(r) {
     if (kind && r.category !== kind) return false;
     const t = text.trim().toLowerCase();
-    return !t || [r.number, r.title, r.subtitle, r.says, r.chip.text].some((s) => s && s.toLowerCase().includes(t));
+    return !t || [r.number, r.title, r.branch, r.says, r.chip.text].some((s) => s && s.toLowerCase().includes(t));
   }
 
   ${formatWait.toString()}
@@ -629,8 +628,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
     const scrolled = scroller ? scroller.scrollTop : 0;
     draw();
     keep = null;
-    // An icon the row shows only with the focus must be shown to take it (#140): then the row's focus shows it.
-    if (refocus) { refocus.classList.toggle("shown", true); refocus.focus(); refocus.classList.toggle("shown", false); }
+    if (refocus) refocus.focus();
     refocus = null;
     if (scroller) scroller.scrollTop = scrolled;
     placeRoles();
@@ -707,7 +705,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
         row.setAttribute("aria-level", "2");
         row.setAttribute("aria-selected", String(selected === r.number));
         // The letters of wb status -s are read with the name, as the icon is not.
-        row.setAttribute("aria-label", [r.title + ", " + r.foldOut.letters, r.said, r.terminal === "elsewhere" ? ELSEWHERE : null, r.stage, r.subtitle].filter((x) => x).join(", "));
+        row.setAttribute("aria-label", [r.title + ", " + r.foldOut.letters, r.said, r.terminal === "elsewhere" ? ELSEWHERE : null, r.stage].filter((x) => x).join(", "));
         row.setAttribute("aria-expanded", String(isOpen));
         // A click selects this row alone, drawn solid; opening it in the editor is the job's page (#2).
         // The extension brings the job's terminal forward, as the Explorer brings a file's editor forward (#85).
@@ -752,17 +750,16 @@ export function panelHtml(nonce: string, cspSource: string): string {
         const says = el("div", "says", r.says);
         cutTitle(says, r.says);
         body.append(says);
-        // Line 3, quiet: the stage and the branch; on the right the person's action and the gear.
+        // Line 3, quiet: the stage alone, so that it is not cut; the branch is in the details (#155). On the right the
+        // person's action and the gear.
         const line3 = el("div", "line3");
         const where = el("span", "where");
         if (r.stage) {
           // The stage word alone takes the row's green, where the plan is accepted and ready to go on (#150).
           const stage = el("span", "");
           stage.append(el("span", "stage" + (r.tone === "ready" ? " ready" : ""), r.stage));
-          if (r.subtitle) stage.append(document.createTextNode(" \u00B7"));
           where.append(stage);
         }
-        if (r.subtitle) where.append(svgOf(BRANCH), el("span", "", r.subtitle));
         line3.append(where);
         // The plan's terminal in this window (#140), before the action, so that the icons always shown stay in place as
         // it shows. Where its round runs outside this window, words stand in its place.
