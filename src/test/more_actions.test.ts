@@ -42,7 +42,7 @@ test("Collapse All and Expand All post a message the webview reads", () => {
 });
 
 test("the webview folds the groups model.ts has, taken from it, not written twice", () => {
-  assert.deepEqual(GROUP_KEYS, ["plans", "not_read"]);
+  assert.deepEqual(GROUP_KEYS, ["plans", "in_the_flow", "not_read"]);
   assert.ok(html.includes(`const GROUP_KEYS = ${JSON.stringify(GROUP_KEYS)};`));
 });
 
