@@ -159,8 +159,8 @@ for (const k of KINDS) {
     const p = shown([k.file]);
     const row = rowOfKind(p, k.icon);
     const line3 = all(row).find((n) => has(n, "line3"))!;
-    // #114: a start is a split button, its ▾ right after the ▶ and before the gear.
-    const tail = k.kind === "start" ? [k.icon, "roles", "gear"] : [k.icon, "gear"];
+    // #114: a start is a split button, its ▾ right after the ▶ and before the gear; Show the plan beside the gear (#149).
+    const tail = k.kind === "start" ? [k.icon, "roles", "show", "gear"] : [k.icon, "show", "gear"];
     assert.deepEqual(line3.children.map((c) => c.className.split(" ")[0]).slice(-tail.length), tail);
     const button = line3.children.find((c) => has(c, k.icon))!;
     let stopped = false;

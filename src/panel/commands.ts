@@ -1,9 +1,10 @@
-import { checkWhere, Io, runVisible, WbRefusal, Where } from "../wb/run";
+import { checkWhere, Io, runVisible, runWb, WbRefusal, Where } from "../wb/run";
 import { readStarts } from "../wb/start";
 import { NO_ROLE, RoleItem, roleMenu, RolesAnswer } from "./roles";
 import { JobTerminalLike, JobTerminals } from "../wb/jobterminals";
 import { Terminals } from "../wb/terminals";
-import { Action, Command, Panel, sessionRuns, shortPlan } from "./model";
+import { Action, Command, Panel, sessionRuns, shortPlan, terminalName } from "./model";
+import { PlanAddress } from "./planshow";
 import { noticeWord } from "../wb/quote";
 import { atLeast, PUSHES_REMOVAL, Version } from "../version";
 
@@ -26,6 +27,118 @@ export interface Runtime {
   /** The job's terminal, in the editor area, where each stage of the job runs (#85). */
   jobs: JobTerminals;
   io: Io;
+  /** The tabs of the plans, and the question before Accept (#149). */
+  plans?: PlanUi;
+}
+
+/** The plans' tabs open in this window (#149). */
+export interface PlanTabs {
+  /**
+   * The text of a tab of `plan`, of the repository `folder`, open in this window, as `wb plan show` printed it when it was
+   * opened or read again; `undefined` where none is open, or its read failed (the review of PR #151, f1).
+   */
+  shown(folder: string | undefined, plan: string): string | undefined;
+  /** Opens a read-only tab of the plan with `text`, or brings its tab forward with it. */
+  open(address: PlanAddress, text: string): PromiseLike<void>;
+}
+
+/** What Accept needs to show the plan first (#149): its tabs, its name in the reading shown, and VS Code's modal dialog. */
+export interface PlanUi {
+  tabs: PlanTabs;
+  name(job: string): string;
+  confirm(message: string, options: { modal?: boolean; detail?: string }, ...buttons: string[]): PromiseLike<string | undefined>;
+}
+
+/** The button of Accept's question (#149). */
+export const ACCEPT = "Accept";
+
+/**
+ * Reads what `wb plan show <plan>` prints (#149), as a process through the one module that runs `wb`, with progress on
+ * the view and its command line in the Output channel. A failure is said as every other: what `wb` wrote in the Output
+ * channel and an error notification with "Show Output"; then `undefined`.
+ */
+export async function readPlan(plan: string, where: Where, io: Io): Promise<string | undefined> {
+  const words = `wb plan show ${plan}`;
+  try {
+    const outcome = await io.progress(() => runWb(["plan", "show", plan], where, io.exec));
+    if (outcome.code === 0) {
+      return outcome.stdout;
+    }
+    const said = outcome.stderr.split("\n", 1)[0]?.trim() || "wb gave no reason.";
+    sayFailure(io, words, new WbRefusal("refused", said, outcome));
+  } catch (err) {
+    sayFailure(io, words, err);
+  }
+  return undefined;
+}
+
+/**
+ * "Show the plan" of a card (#149): `wb plan show <plan>` is read, and its text opened whole in a read-only tab named
+ * for the plan. The plan is the reading's, never the webview's word alone: nothing where the reading shown has no such
+ * row. Refuses, and runs nothing, where no command may run. True where the tab opened.
+ */
+export async function showPlan(where: Where, panel: Panel | undefined, job: unknown, io: Io, tabs: PlanTabs): Promise<boolean> {
+  checkWhere(where);
+  const named = jobIn(panel, job);
+  if (named === undefined) {
+    return false;
+  }
+  return openPlan(where, named, terminalName(panel, named), io, tabs);
+}
+
+async function openPlan(where: Where, plan: string, name: string, io: Io, tabs: PlanTabs): Promise<boolean> {
+  const text = await readPlan(plan, where, io);
+  if (text === undefined) {
+    return false;
+  }
+  await tabs.open({ folder: where.folder, plan, name }, text);
+  return true;
+}
+
+/**
+ * Before Accept (#149): `wb plan show <plan>` is read again. Where a tab of the plan is open and shows that text, Accept
+ * runs. Otherwise the tab is opened, or given the new text (the review of PR #151, f2: a plan changed since its tab was
+ * read), and VS Code's modal dialog asks "Accept the plan <name> as shown?". True where Accept may run.
+ */
+async function shownFirst(plans: PlanUi, where: Where, job: string, io: Io): Promise<boolean> {
+  checkWhere(where);
+  const text = await readPlan(job, where, io);
+  if (text === undefined) {
+    return false;
+  }
+  if (plans.tabs.shown(where.folder, job) === text) {
+    return true;
+  }
+  const name = plans.name(job);
+  await plans.tabs.open({ folder: where.folder, plan: job, name }, text);
+  return (await plans.confirm(`Accept the plan ${name} as shown?`, { modal: true }, ACCEPT)) === ACCEPT;
+}
+
+/**
+ * A plan's tab that VS Code asks for again, after a reload or by ↻ (#149; the review of PR #151, f4, f5): read as Show the
+ * plan reads it, only in the repository shown, where `wb` may run, and only for a plan of the reading shown, never for
+ * the tab's address alone. Otherwise nothing runs, nothing is notified, and `log` says why in the Output channel.
+ */
+export async function readTab(address: PlanAddress, where: Where, panel: Panel | undefined, io: Io, log: (line: string) => void): Promise<string | undefined> {
+  const why =
+    where.folder !== address.folder
+      ? `is of ${address.folder ?? "no folder"}, not the repository shown: it is read again when that one is shown`
+      : panel === undefined
+        ? "is read again once wb status has been read"
+        : jobIn(panel, address.plan) === undefined
+          ? "names a plan the last reading of wb status does not hold"
+          : undefined;
+  if (why !== undefined) {
+    log(`The tab of plan ${address.plan} ${why}.`);
+    return undefined;
+  }
+  try {
+    checkWhere(where);
+  } catch (err) {
+    log(`The tab of plan ${address.plan} is not read again: ${err instanceof Error ? err.message : String(err)}`);
+    return undefined;
+  }
+  return readPlan(address.plan, where, io);
 }
 
 /**
@@ -163,11 +276,14 @@ export async function removePlan(
 /**
  * Runs `action` as `doAction` does; a Start whose stage is typed then selects its job's row (#85). The action of a session
  * that is done runs nothing: it brings the job's terminal forward with the focus where a session runs in it, and
- * throws where none does in this window (#104).
+ * throws where none does in this window (#104). Accept shows the plan first, where its tab is not open, and asks (#149).
  */
 export async function actOn(rt: Runtime, where: Where, job: string, action: Action, select: (job: string) => void): Promise<void> {
   if (action.kind === "session") {
     rt.jobs.showDone(job);
+    return;
+  }
+  if (action.kind === "accept" && rt.plans && !(await shownFirst(rt.plans, where, job, rt.io))) {
     return;
   }
   await doAction(rt, where, job, action);

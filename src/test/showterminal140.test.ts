@@ -202,7 +202,8 @@ test("#140: the card has the icon Show terminal beside the gear, and a click on 
   assert.equal(icon.title, "Show terminal");
   assert.equal(icon.attrs["aria-label"], "Show terminal");
   const line = icon.parent!.children.map((c) => c.className);
-  assert.deepEqual(line.slice(-2), ["terminal tab", "gear"]);
+  // Show the plan is beside the gear (#149).
+  assert.deepEqual(line.slice(-3), ["terminal tab", "show", "gear"]);
   p.sent.length = 0;
   p.click(icon);
   assert.deepEqual(p.sent, [{ type: "terminal", number: "2" }]);
@@ -215,7 +216,7 @@ test("#140: on a card with ▷ the icon is before it, so that ▷ and the gear s
   const p = page();
   p.post({ state: "shown", panel: panelOf(waiting("41")), watch: [] });
   const line = p.row("41").querySelector(".line3")!.children.map((c) => c.className);
-  assert.deepEqual(line, ["where", "terminal tab", "play", "roles", "gear"]);
+  assert.deepEqual(line, ["where", "terminal tab", "play", "roles", "show", "gear"]);
 });
 
 test("#140: the card of a round run elsewhere says so, aloud too, and has no icon", () => {
