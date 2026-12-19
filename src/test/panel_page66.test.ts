@@ -602,13 +602,13 @@ test("a part cut with an ellipsis shows its whole text on hover; a part that fit
 
 // The row
 
-test("a row has the name and its wait, what it waits for, and the stage and the branch", () => {
+test("a row has the name and its wait, what it waits for, and the stage alone (#155)", () => {
   const p = shown(["running"]);
   const row = p.row(RUNNING);
   assert.equal(row.querySelector(".title")!.textContent, "3");
   assert.equal(row.querySelector(".says")!.textContent, "Running: reviewer round 1 · since 11-14 22:13");
   assert.ok(row.querySelector(".line1 .age .waited"));
-  assert.ok(row.querySelector(".line3 .where"));
+  assert.equal(row.querySelector(".line3 .where")!.textContent, "Built");
 });
 
 test("the letters of wb status -s are in the row's accessible name, with the name and what it says", () => {

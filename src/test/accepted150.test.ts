@@ -57,7 +57,7 @@ test("#150: the stage word Accepted on line 3 is in the same green", () => {
   assert.equal(stage.textContent, "Accepted");
   assert.deepEqual(stage.classes(), ["stage", "ready"]);
   assert.match(ruleOf(".stage.ready"), /color: var\(--vscode-testing-iconPassed\)/);
-  assert.ok(p.row("190").querySelector(".where")!.textContent.startsWith("Accepted \u00B7"));
+  assert.equal(p.row("190").querySelector(".where")!.textContent, "Accepted", "the stage alone (#155)");
 });
 
 test("#150: an accepted plan whose round runs has the spinner, not green", () => {

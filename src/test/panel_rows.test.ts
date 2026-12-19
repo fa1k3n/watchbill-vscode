@@ -37,11 +37,12 @@ test("line 2 of a plan not read is Not read, then wb's own words", () => {
   assert.equal(rowOf(plan).says, `Not read: ${plan.not_read}`);
 });
 
-test("line 3 is the stage in wb's words (#126), and the branch; a plan not read has none", () => {
+test("line 3 is the stage in wb's words (#126) alone (#155); the row keeps the branch for the filter; a plan not read has none", () => {
   const plan = planOf("running");
   const r = rowOf(plan);
   assert.equal(r.stage, "Built");
-  assert.equal(r.subtitle, plan.branch);
+  assert.equal(r.branch, plan.branch);
+  assert.ok(!("subtitle" in r), "no line under the name holds the branch");
   assert.equal(rowOf(planOf("not_read")).stage, null);
 });
 

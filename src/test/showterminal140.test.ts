@@ -8,11 +8,11 @@ import * as run from "../wb/run";
 import { parseStatus } from "../wb/status";
 import { Terminals } from "../wb/terminals";
 import { Line, planOf, together } from "./golden";
-import { El, page, type Page } from "./page";
+import { page, type Page } from "./page";
 import { install } from "./vscode_stub";
 
 // #140: a plan's card brings its terminal forward, by "Show terminal" on the row, only where this window has a terminal
-// of that plan; a round that runs elsewhere says "runs in another terminal", with no icon; a closed terminal is no
+// of that plan, and always shown there (#155); a round that runs elsewhere says "runs in another terminal", with no icon; a closed terminal is no
 // longer offered.
 
 install();
@@ -226,26 +226,22 @@ test("#140: the card of a round run elsewhere says so, aloud too, and has no ico
   assert.equal(row.querySelector(".tab"), null);
 });
 
-test("#140: the icon shows on the row hovered, selected or with the focus, and not else", () => {
+test("#140, #155: the icon always shows on a card that has a terminal here, not only on the row hovered, selected or with the focus", () => {
   const html = panelHtml("n", "x:");
-  assert.match(html, /\.tab \{ display: none; \}/);
-  assert.match(html, /\.row:hover \.tab, \.row\.selected \.tab, \.row:focus-within \.tab \{ display: inline-flex; \}/);
+  assert.doesNotMatch(html, /\.tab \{ display: none; \}/);
+  assert.doesNotMatch(html, /\.row:hover \.tab/);
+  const p = shown("here", "none");
+  assert.ok(p.row("1").querySelector(".tab"), "drawn on the card with a terminal, with no pointer on it");
+  assert.equal(p.row("2").querySelector(".tab"), null, "none on a card with no terminal here");
 });
 
-test("#140 f1: a reading leaves the focus on Show terminal of a row not selected, though the icon is drawn hidden", (t) => {
+test("#140 f1, #155: a reading leaves the focus on Show terminal of a row not selected; the icon is never hidden, so is not shown to take it", () => {
   const p = shown("here");
-  // As a browser: an element with no box takes no focus. The icon has one on a row with the focus, or while it is `shown`.
-  const focus = El.prototype.focus;
-  t.mock.method(El.prototype as { focus(): void }, "focus", function (this: El) {
-    if (!this.classes().includes("tab") || this.classes().includes("shown")) {
-      focus.call(this);
-    }
-  });
   const icon = () => p.row("1").querySelector(".tab")!;
   p.doc.focused = icon();
   p.post({ type: "fold", all: "expand" });
   assert.equal(p.doc.activeElement, icon());
-  assert.ok(!icon().classes().includes("shown"), "it hides again as the focus leaves the row");
+  assert.doesNotMatch(panelHtml("n", "x:"), /classList\.toggle\("shown"/, "no class shows it for the focus");
 });
 
 // The view: what it sends the page follows the terminals, with no reading of wb for it
