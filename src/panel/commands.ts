@@ -283,6 +283,10 @@ export async function actOn(rt: Runtime, where: Where, job: string, action: Acti
     rt.jobs.showDone(job);
     return;
   }
+  // The ▶ of a card where `wb` names no role opens the menu of roles on the page, and runs nothing here (#157).
+  if (action.kind === "roles") {
+    return;
+  }
   if (action.kind === "accept" && rt.plans && !(await shownFirst(rt.plans, where, job, rt.io))) {
     return;
   }
@@ -330,7 +334,9 @@ export async function openRoles(
     return undefined;
   }
   const row = panel?.groups.flatMap((g) => g.rows).find((r) => r.number === number);
-  if (row?.action?.kind !== "start") {
+  // A card whose ▶ opens the menu has roles too, with none marked next, as `wb` names none (#157).
+  const action = row?.action;
+  if (action?.kind !== "start" && action?.kind !== "roles") {
     return { number, items: [], line: "The last reading of wb names no role to start on this plan." };
   }
   if (!io) {
@@ -343,7 +349,7 @@ export async function openRoles(
   }
   asking.add(key);
   try {
-    const answer = await askRoles(number, row.action.role, asked, io);
+    const answer = await askRoles(number, action.kind === "start" ? action.role : null, asked, io);
     return where().folder === asked.folder ? { number, ...answer } : undefined;
   } finally {
     asking.delete(key);
