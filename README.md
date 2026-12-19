@@ -31,8 +31,10 @@ Each of the three has one purpose. An idea that fails the test of the tool it is
 
 ## What is built
 
-- **The panel.** One row to a plan, from `wb status --format json`: its name, what it waits for, its stage and branch, and an icon for its state, under Waiting for you, Planned, Ready to start, Running or Not read (#108). A row folds out to its rounds, its jobs and the next step. The rows come as `wb` prints them, and the last reading shows at once.
-- **The actions.** Start a role, in the plan's terminal; Accept, as a process. Each is an icon by the row's gear, and in the gear's menu. The ▶ of a start has a ▾ beside it that lists every role `wb start <plan> -n` gives, greyed with `wb`'s words where it would not start one (#114).
+- **The panel.** One row to a plan, from `wb status --format json`: its name, what it waits for, its stage in `wb`'s words and its branch, and an icon for its state, under Plans, or Not read where `wb` could not read it (#126). Done plans are hidden, behind Show done plans in the view's title bar. A row folds out to its rounds, its jobs and the next step. The rows come as `wb` prints them, and the last reading shows at once.
+- **The actions.** Start a role, in the plan's terminal, titled with the plan's name where `wb` gives one; Accept, as a process; Answer, `wb answer <plan>` in a terminal, where `wb` asks each question, until the answer panel (#5) is built. Each is an icon by the row's gear, and in the gear's menu. The ▶ of a start has a ▾ beside it that lists every role `wb start <plan> -n` gives, greyed with `wb`'s words where it would not start one (#114).
+- **Removing a plan.** Remove plan…, last in a card's menu, asks in a modal dialog, then runs `wb plan remove <plan>` as a process; the row goes at the next read. Before `wb` 0.14.0, which does not push a removal, a notification says it is local and offers the push in a terminal (#99).
+- **A plan's terminal.** Selecting a card brings its terminal forward. So does "Show terminal", an icon on the card when it is hovered or selected, with the focus in the terminal. It is there only where this window has a terminal of that plan. A card whose round runs outside this window says "runs in another terminal" (#140).
 - **Taking a job in.** New plan…, the ＋ in the view's title bar, takes a job into a new plan from an issue number (or several), the selection, a file or a few words, and Add a job… on a plan's card adds one to that plan: each runs `wb plan -b` as a process (#122). With `wb` 0.15.0 or later an issue is taken from the repository's own tracker; before it, the workspace setting `watchbill.tracker` names its word, asked once where it is empty.
 - **The forge's issue view.** Where a forge's extension of the table in `src/wb/forges.ts` is installed (now GitHub Pull Requests and Issues), an issue's row of this repository has Plan with wb and Add to plan…, which run `wb plan -b <plan> --from <number>`, with the tracker's word before `wb` 0.15.0 (#122). The extension never talks to a forge, and needs no other extension.
 - **The forge's change view.** There too, a change's row has Review with wb and Fix with wb. The plan is the one whose changes, in `wb status`, hold the change's number. Where `wb` would start the role, `wb start reviewer <plan>` or `wb start fixer <plan>` is typed in the plan's terminal; otherwise `wb`'s reason is said, and nothing runs (#123).
@@ -45,7 +47,7 @@ Each of the three has one purpose. An idea that fails the test of the tool it is
 
 The pictures below are the target ([docs/target](docs/target/README.md)). Each element has a row there, with the `wb` issue it comes from and the version of `wb` that brings it.
 
-The panel's groups are Waiting for you, Planned, Ready to start, Running and Not read (#108, fa1k3n/watchbill#787).
+The panel's groups are Plans and Not read (#126), with each plan's stage on its card.
 
 **The main view.** The plans, what blocks first, a plan's stages, each opening to its rounds and stamps. Its history needs `wb log --format json`, planned for `wb` 0.15.0.
 
@@ -125,4 +127,4 @@ npm run package
 
 ## Licences
 
-The extension is under Apache-2.0. The chevrons, the gear and the copy icon of the panel's rows are paths of VS Code's codicons (microsoft/vscode-codicons), © Microsoft Corporation, under CC BY 4.0.
+The extension is under Apache-2.0. The chevrons, the gear, the copy icon and the terminal icon of the panel's rows are paths of VS Code's codicons (microsoft/vscode-codicons), © Microsoft Corporation, under CC BY 4.0.

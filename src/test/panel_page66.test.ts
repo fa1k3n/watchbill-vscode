@@ -8,6 +8,9 @@ import { type El, NOW_SECONDS, page, type Page } from "./page";
 // #66: the behaviour of the page, checked by running its script against a made-up page (page.ts), not by matching its
 // source text. Each test names what it does as a person would: post a reading, press a key, click, move the pointer.
 
+// The card says a time as the person's clock has it; the tests read it on UTC's.
+process.env.TZ = "UTC";
+
 const panelOf = (names: string[]): Panel => buildPanel(parseStatus(together(names.map(planOf))), 0);
 const reading = (names: string[], extra: Record<string, unknown> = {}) => ({
   state: "shown",
@@ -31,17 +34,11 @@ const NOT_READ = "7";
 const list = (p: Page) => p.$(".list");
 const has = (e: El, cls: string) => e.classes().includes(cls);
 const chevron = (p: Page, number: string) => p.row(number).querySelector(".chevron")!;
-const peek = (p: Page) => p.$(".peek");
-/** The pointer comes onto the row and rests there for half a second. */
-const rest = (p: Page, number: string) => {
-  p.hover(p.row(number));
-  p.advance(500);
-};
 
 // The list as a tree
 
 test("the list is a tree: group headers are treeitems of level 1, rows of level 2, and no listbox is left", () => {
-  const p = shown(["plan_to_accept", "running"]);
+  const p = shown(["plan_to_accept", "not_read"]);
   assert.equal(list(p).attrs.role, "tree");
   for (const head of p.$$(".fold")) {
     assert.equal(head.attrs.role, "treeitem");
@@ -178,7 +175,7 @@ test("Escape with the focus on the list clears the selection, and the arrows the
 });
 
 test("a click on the empty area clears the selection; a click on a row, a header or a control does not", () => {
-  const p = shown(["plan_to_accept", "running"]);
+  const p = shown(["plan_to_accept", "running", "not_read"]);
   p.click(p.row(ACCEPT));
   p.click(p.$$(".fold")[1]!);
   p.click(p.$$(".fold")[1]!);
@@ -190,11 +187,6 @@ test("a click on the empty area clears the selection; a click on a row, a header
   assert.ok(!has(p.row(RUNNING), "selected"), "a control: its own row is not selected");
   p.click(p.$(".search"));
   assert.ok(has(p.row(ACCEPT), "selected"), "the frame of the filter box: the row that was selected stays");
-  p.click(p.row(ACCEPT));
-  p.hover(p.row(RUNNING));
-  p.advance(500);
-  p.click(p.$(".peek"));
-  assert.ok(has(p.row(ACCEPT), "selected"), "the hover fold-out, which lies outside the rows");
   p.click(list(p));
   assert.equal(p.$$(".selected").length, 0, "the empty area");
 });
@@ -224,6 +216,7 @@ test("the gear raises a contextmenu from itself, after the row's own data names 
     webviewSection: "job",
     job: ACCEPT,
     action: "accept",
+    done: false,
     preventDefaultContextMenuItems: true,
   });
   assert.equal(gear.attrs["aria-label"], "Manage 184");
@@ -252,14 +245,6 @@ test("the contextmenu on the tree with no row selected opens nothing, and one fr
   assert.equal(p.menus.length, 2, "the page raised nothing more");
 });
 
-test("opening the menu closes the hover fold-out", () => {
-  const p = shown(["plan_to_accept"]);
-  rest(p, ACCEPT);
-  assert.equal(peek(p).hidden, false);
-  p.click(p.row(ACCEPT).querySelector(".gear")!);
-  assert.equal(peek(p).hidden, true);
-});
-
 // The person's action
 
 test("the action icon on a row posts the row's number and nothing else, for each kind of action", () => {
@@ -269,7 +254,7 @@ test("the action icon on a row posts the row's number and nothing else, for each
     ["waiting_on_a_person", ANSWER, undefined],
   ] as const) {
     const p = shown([name]);
-    const button = p.row(number).querySelector(".check, .play, .reply")!;
+    const button = p.row(number).querySelector(".check, .play, .question")!;
     if (label) assert.equal(button.attrs["aria-label"], label);
     p.click(button);
     assert.deepEqual(p.sent.at(-1), { type: "act", number });
@@ -281,102 +266,23 @@ test("a row with no action has no action icon", () => {
   assert.equal(p.row(RUNNING).querySelector(".check, .play, .reply"), null);
 });
 
-test("Next, in the fold-out, is a link whose click posts the row's number alone, and does not select the row", () => {
+test("Next, in the fold-out, is text (#106): a click on it runs nothing, and selects the row as any click there does", () => {
   const p = shown(["plan_to_accept"], { folded: [], open: [ACCEPT] });
-  const next = p.$(".out a.next");
+  const next = p.$(".out .next");
   assert.equal(next.textContent, "wb accept 184");
-  const ev = p.click(next);
-  assert.equal(ev.defaultPrevented, true);
-  assert.deepEqual(p.sent.at(-1), { type: "act", number: ACCEPT });
-  assert.equal(p.$$(".selected").length, 0);
-});
-
-// The hover fold-out
-
-test("a row under the pointer for half a second shows the fold-out over the rows below; not a moment sooner", () => {
-  const p = shown(["plan_to_accept"]);
-  assert.equal(peek(p).hidden, true);
-  p.hover(p.row(ACCEPT));
-  p.advance(499);
-  assert.equal(peek(p).hidden, true);
-  p.advance(1);
-  assert.equal(peek(p).hidden, false);
-  assert.match(peek(p).textContent, /accept/i);
-});
-
-test("the pointer leaving the row before the half second has passed shows nothing", () => {
-  const p = shown(["plan_to_accept"]);
-  p.hover(p.row(ACCEPT));
-  p.advance(300);
-  p.leave(p.row(ACCEPT));
-  p.advance(1000);
-  assert.equal(peek(p).hidden, true);
-});
-
-test("the hover fold-out goes when the pointer leaves the row, but not when it moves onto the fold-out", () => {
-  const p = shown(["plan_to_accept"]);
-  rest(p, ACCEPT);
-  p.leave(p.row(ACCEPT), peek(p));
-  assert.equal(peek(p).hidden, false, "onto the fold-out");
-  p.leave(peek(p));
-  assert.equal(peek(p).hidden, true, "off the fold-out");
-  rest(p, ACCEPT);
-  p.leave(p.row(ACCEPT), null);
-  assert.equal(peek(p).hidden, true, "off the row");
-});
-
-test("the hover fold-out goes when the page scrolls", () => {
-  const p = shown(["plan_to_accept"]);
-  rest(p, ACCEPT);
-  p.scroll();
-  assert.equal(peek(p).hidden, true);
-});
-
-test("the hover fold-out lies under the row where it fits, else above it where it fits there, else under it", () => {
-  // The row's place and the fold-out's height are the browser's; the page's own window is 600 high.
-  const at = (top: number, bottom: number, height: number) => {
-    const p = shown(["plan_to_accept"]);
-    p.window.scrollY = 0;
-    p.row(ACCEPT).rect = { left: 10, top, right: 310, bottom, width: 300, height: bottom - top };
-    peek(p).layoutHeight = height;
-    rest(p, ACCEPT);
-    return peek(p).style.top;
-  };
-  // Below the row it is lifted by 5, so that its text lies where the open fold-out's does.
-  assert.equal(at(100, 160, 120), "155px");
-  assert.equal(at(400, 460, 140), "455px");
-  assert.equal(at(400, 460, 160), "240px");
-  assert.equal(at(300, 360, 300), "0px");
-  assert.equal(at(100, 160, 500), "155px");
-});
-
-test("the hover fold-out is inset from the row's left and as wide as the row less its insets, in the page's own scroll", () => {
-  const p = shown(["plan_to_accept"]);
-  p.window.scrollX = 4;
-  p.window.scrollY = 20;
-  p.row(ACCEPT).rect = { left: 10, top: 100, right: 310, bottom: 160, width: 300, height: 60 };
-  rest(p, ACCEPT);
-  assert.equal(peek(p).style.left, "37px");
-  assert.equal(peek(p).style.width, "276px");
-  assert.equal(peek(p).style.top, "175px");
-});
-
-test("a hover that shows survives a redraw by a new reading, on the same row", () => {
-  const p = shown(["plan_to_accept", "running"]);
-  rest(p, ACCEPT);
-  p.post(reading(["plan_to_accept", "running"]));
-  assert.equal(peek(p).hidden, false);
+  p.click(next);
+  assert.deepEqual(p.sent.filter((m) => m.type !== "ready"), [{ type: "select", number: ACCEPT }]);
 });
 
 // What is kept
 
 test("the rows folded out and the folded groups are kept in the state, each time they change, and come back", () => {
-  const p = shown(["plan_to_accept", "running"]);
+  const p = shown(["plan_to_accept", "not_read"]);
   p.click(chevron(p, ACCEPT));
   assert.deepEqual(p.states.at(-1), { folded: [], open: [ACCEPT] });
   p.click(p.$$(".fold")[1]!);
-  assert.deepEqual(p.states.at(-1), { folded: ["running"], open: [ACCEPT] });
-  const again = shown(["plan_to_accept", "running"], p.states.at(-1));
+  assert.deepEqual(p.states.at(-1), { folded: ["not_read"], open: [ACCEPT] });
+  const again = shown(["plan_to_accept", "not_read"], p.states.at(-1));
   assert.ok(has(again.row(ACCEPT), "open"));
   assert.equal(again.$$(".row").length, 1, "the folded group's rows are not drawn");
 });
@@ -389,7 +295,7 @@ test("all groups start open and all rows folded, where nothing is kept", () => {
 });
 
 test("a group's header is a button with a chevron, its title and its count of rows", () => {
-  const p = shown(["waiting_on_a_person", "needs_person_no_question", "running"]);
+  const p = shown(["waiting_on_a_person", "needs_person_no_question", "not_read"]);
   const [head] = p.$$(".fold");
   assert.equal(head!.tag, "button");
   assert.equal(head!.querySelector(".chev")!.textContent, "⌄");
@@ -401,7 +307,7 @@ test("a group's header is a button with a chevron, its title and its count of ro
 });
 
 test("a group's header folds its rows away and out again, keeps its focus, and says so in aria-expanded", () => {
-  const p = shown(["plan_to_accept", "running"]);
+  const p = shown(["plan_to_accept", "not_read"]);
   p.click(p.$$(".fold")[0]!);
   const head = p.$$(".fold")[0]!;
   assert.equal(head.attrs["aria-expanded"], "false");
@@ -428,7 +334,7 @@ test("Collapse All and Expand All, as the extension posts them, fold or open eve
   const p = shown(["plan_to_accept", "running"]);
   p.post({ type: "fold", all: "collapse" });
   assert.equal(p.$$(".row").length, 0);
-  assert.deepEqual(p.states.at(-1)?.folded.sort(), ["not_read", "planned", "ready", "running", "waiting"]);
+  assert.deepEqual(p.states.at(-1)?.folded.sort(), ["not_read", "plans"]);
   p.post({ type: "fold", all: "expand" });
   assert.equal(p.$$(".row").length, 2);
   assert.deepEqual(p.states.at(-1)?.folded, []);
@@ -641,30 +547,32 @@ test("the age of the last reading, shown while a new read runs, counts on the sa
 
 // The fold-out's copy icon
 
-test("the copy icon after a job's hash posts the row, the job's index and the short hash shown, never the whole hash", () => {
-  const p = shown(["named_by_its_job"], { folded: [], open: ["<plan>"] });
+/** The example of a plan named by its job, with the hash wb names such a plan by. */
+const HASHED = "90cc52365c04f7770f958b1517e28ff2aa333770";
+const hashedPanel = (): Panel => buildPanel(parseStatus(together([{ ...planOf("named_by_its_job"), number: HASHED }])), 0);
+
+test("the copy icon after the plan posts the row and what is shown, never the whole hash (#103)", () => {
+  const p = page({ folded: [], open: [HASHED] });
+  p.post({ state: "shown", panel: hashedPanel(), watch: [] });
   const copy = p.$(".out .copy");
   assert.equal(copy.attrs.role, "button");
-  assert.equal(copy.attrs["aria-label"], "Copy hash 568fb5ac1d29");
+  assert.equal(copy.attrs["aria-label"], "Copy plan");
   assert.equal(copy.tabIndex, 0);
-  assert.equal(p.$(".out .hash").textContent, "568fb5ac1d29");
+  assert.equal(copy.parent!.textContent, "90cc52365c04");
   const ev = p.click(copy);
   assert.equal(ev.defaultPrevented, true);
   assert.equal(ev.stopped, true, "the click does not also select the row");
-  assert.deepEqual(p.sent.at(-1), { type: "copy", number: "<plan>", job: 0, shown: "568fb5ac1d29" });
-  assert.ok(!JSON.stringify(p.sent).includes("568fb5ac1d29182"));
+  assert.deepEqual(p.sent.at(-1), { type: "copy", number: HASHED, shown: "90cc52365c04" });
 });
 
-test("with two jobs, each copy icon names its own job's index and hash", () => {
-  const p = page({ folded: [], open: ["<plan>"] });
-  const panel = panelOf(["named_by_its_job"]);
-  panel.groups[0]!.rows[0]!.foldOut.jobs.push({ name: "pads", hash: "a41f3c07be92" + "0".repeat(28) });
+test("with two jobs there is still one copy icon of the plan and none of a job; the other is the command's (#103, #106)", () => {
+  const p = page({ folded: [], open: [HASHED] });
+  const panel = buildPanel(parseStatus(together([{ ...planOf("named_by_its_job"), number: HASHED, jobs: planOf("no_file").jobs }])), 0);
   p.post({ state: "shown", panel, watch: [] });
-  const [first, second] = p.$$(".out .copy");
-  p.click(second!);
-  assert.deepEqual(p.sent.at(-1), { type: "copy", number: "<plan>", job: 1, shown: "a41f3c07be92" });
-  p.click(first!);
-  assert.deepEqual(p.sent.at(-1), { type: "copy", number: "<plan>", job: 0, shown: "568fb5ac1d29" });
+  const copies = p.$$(".out .copy");
+  assert.deepEqual(copies.map((c) => c.title), ["Copy plan", "Copy command"]);
+  p.click(copies[0]!);
+  assert.deepEqual(p.sent.at(-1), { type: "copy", number: HASHED, shown: "90cc52365c04" });
 });
 
 test("Enter or Space on the copy icon copies as a click does; another key does not", () => {
@@ -698,7 +606,7 @@ test("a row has the name and its wait, what it waits for, and the stage and the 
   const p = shown(["running"]);
   const row = p.row(RUNNING);
   assert.equal(row.querySelector(".title")!.textContent, "3");
-  assert.equal(row.querySelector(".says")!.textContent, "Running: reviewer, round 1");
+  assert.equal(row.querySelector(".says")!.textContent, "Running: reviewer round 1 · since 11-14 22:13");
   assert.ok(row.querySelector(".line1 .age .waited"));
   assert.ok(row.querySelector(".line3 .where"));
 });

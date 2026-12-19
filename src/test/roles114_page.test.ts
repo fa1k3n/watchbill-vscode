@@ -182,7 +182,7 @@ test("#114: Escape on the ▾ while wb is asked closes it: its answer then draws
   const p = shown();
   p.click(split(p, PLAN));
   split(p, PLAN).focus();
-  assert.equal(split(p, PLAN).attrs["aria-expanded"], "false", "nothing is drawn while wb is asked");
+  assert.equal(split(p, PLAN).attrs["aria-expanded"], "true", "the menu is open while wb is asked (#130)");
   p.key(split(p, PLAN), "Escape");
   p.post({ type: "roles", number: PLAN, items: ITEMS });
   assert.equal(p.$$(".rolemenu").filter((m) => !m.hidden).length, 0);
@@ -227,7 +227,8 @@ test("#114: an answer for another plan, or for a ▾ not opened, draws no menu",
   assert.equal(p.$$(".rolemenu").filter((m) => !m.hidden).length, 0);
   p.click(split(p, "183"));
   p.post({ type: "roles", number: PLAN, items: ITEMS });
-  assert.equal(p.$$(".rolemenu").filter((m) => !m.hidden).length, 0);
+  // The ▾ that is open still says that wb is asked (#130).
+  assert.equal(menuItems(p).length, 0);
 });
 
 test("#114: Escape closes the menu and starts nothing", () => {

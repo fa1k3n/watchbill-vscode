@@ -3,8 +3,9 @@ import { checkWhere, Io, reportFailure, setCommandLog, Where } from "./wb/run";
 import { JobTerminals, typeWhenReady } from "./wb/jobterminals";
 import { handshake, versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
+import { terminalName } from "./panel/model";
 import { WELCOME_ID } from "./panel/load";
-import { actOn, initialise } from "./panel/commands";
+import { actOn, initialise, removePlan } from "./panel/commands";
 import { addIssueToPlan, addJob, addSelectionToPlan, newPlan, openPlans, planIssue, sendSelection, TrackerSource } from "./panel/takein";
 import { readRemotes, readSelection, reviewUi, takeUi } from "./panel/takeui";
 import { ChangeRole, changeRole } from "./panel/review";
@@ -88,7 +89,7 @@ export function activate(context: vscode.ExtensionContext): void {
     return { trusted: vscode.workspace.isTrusted, flatpak: isFlatpak(), folder, noRepository: folder === undefined };
   };
   const terminals = new Terminals(
-    () => vscode.window.createTerminal(terminalOptions(where())),
+    (folder) => vscode.window.createTerminal(terminalOptions({ folder })),
     (line) => output.appendLine(line),
     () => where().folder,
   );
@@ -99,6 +100,10 @@ export function activate(context: vscode.ExtensionContext): void {
     folder: () => where().folder,
     now: () => new Date(),
     log: (line) => output.appendLine(line),
+    // The tab is titled with the plan's name where `wb` gives it, from the reading shown (#126).
+    title: (job) => terminalName(panel.shownPanel(), job),
+    // The cards offer a terminal as it is made, and no longer once it closed (#140).
+    changed: () => panel.terminalsChanged(),
     // A terminal just made is typed into once its shell reads, so that the line is drawn once (#85).
     type: (terminal, line) =>
       typeWhenReady(terminal, line, {
@@ -206,6 +211,23 @@ export function activate(context: vscode.ExtensionContext): void {
         await addJob(ui, where(), takeIo, panel.shownPanel(), context?.job, tracker);
       }),
     ),
+    // A plan's card: Remove plan…, last in its menu (#99). A modal dialog first, as Git's Delete Branch; then a process.
+    vscode.commands.registerCommand("watchbill.removePlan", (context?: { job?: unknown }) =>
+      taking(() =>
+        removePlan(
+          where(),
+          panel.shownPanel(),
+          context?.job,
+          {
+            confirm: (m, options, ...buttons) => vscode.window.showWarningMessage(m, options, ...buttons),
+            inform: (m, ...buttons) => vscode.window.showInformationMessage(m, ...buttons),
+          },
+          takeIo,
+          terminals,
+          () => handshake(where()),
+        ),
+      ),
+    ),
     // The issue view of a forge's extension, where one of src/wb/forges.ts is installed (#122): its row's own object is
     // given, and the remotes of the repository wb runs in, from VS Code's Git extension (#124, f8).
     vscode.commands.registerCommand("watchbill.planWithWb", (row?: unknown) =>
@@ -246,6 +268,9 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
     vscode.commands.registerCommand("watchbill.collapseAll", () => panel.fold("collapse")),
     vscode.commands.registerCommand("watchbill.expandAll", () => panel.fold("expand")),
+    // Show done plans, the filter of the view's title bar (#126): two commands swapped by a context key.
+    vscode.commands.registerCommand("watchbill.showDone", () => panel.setShowDone(true)),
+    vscode.commands.registerCommand("watchbill.hideDone", () => panel.setShowDone(false)),
     // A command started in a job's terminal: it is busy until the command ends (#85).
     vscode.window.onDidStartTerminalShellExecution((e) => jobs.started(e.terminal)),
     // A job's tab brought forward selects its row, as the Explorer selects the active editor's file (#85).
@@ -266,7 +291,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.workspace.onDidGrantWorkspaceTrust(() => void panel.refresh()),
     vscode.window.onDidCloseTerminal((t) => {
       terminals.closed(t);
-      jobs.closed(t);
+      panel.terminalClosed(t);
     }),
     // Only reads, so it answers in a notification, as VS Code answers a short read (#56).
     vscode.commands.registerCommand("watchbill.showVersion", async () => {

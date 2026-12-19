@@ -23,7 +23,7 @@ test("line 2 says what the job waits for, in plain words", () => {
   assert.equal(rowOf(planOf("plan_to_accept")).says, "Needs you: accept the plan");
   assert.equal(rowOf(planOf("needs_person_no_question")).says, "Needs you: coder, round 1");
   assert.equal(rowOf({ ...planOf("needs_person_no_question"), needs_person: { role: "coder", round: null } }).says, "Needs you: coder");
-  assert.equal(rowOf(planOf("running")).says, "Running: reviewer, round 1");
+  assert.equal(rowOf(planOf("running")).says, "Running: reviewer round 1 · since 11-14 22:13");
   assert.equal(rowOf(planOf("in_the_flow")).says, "Next: coder, not started");
   assert.equal(rowOf(planOf("waits")).says, "Waits for answer 56.coder.q3");
   assert.equal(rowOf(planOf("named_by_its_job")).says, "Needs you: look at it");
@@ -37,10 +37,10 @@ test("line 2 of a plan not read is Not read, then wb's own words", () => {
   assert.equal(rowOf(plan).says, `Not read: ${plan.not_read}`);
 });
 
-test("line 3 is the stage as wb names it, and the branch; a plan with no stage has none", () => {
+test("line 3 is the stage in wb's words (#126), and the branch; a plan not read has none", () => {
   const plan = planOf("running");
   const r = rowOf(plan);
-  assert.equal(r.stage, "built");
+  assert.equal(r.stage, "Built");
   assert.equal(r.subtitle, plan.branch);
   assert.equal(rowOf(planOf("not_read")).stage, null);
 });
@@ -52,21 +52,24 @@ test("each state has its icon, in place of the badge of letters", () => {
     ["needs_person_no_question", "person"],
     ["named_by_its_job", "look"],
     ["running", "running"],
-    ["in_the_flow", "next"],
+    ["in_the_flow", "ready"],
     ["waits", "waits"],
     ["not_read", "unread"],
   ];
   for (const [name, icon] of icons) {
     assert.equal(rowOf(planOf(name)).icon, icon, name);
   }
+  // A role next before the plan is accepted is not started, and not green (#150).
+  assert.equal(rowOf({ ...planOf("in_the_flow"), stage: "planned" }).icon, "next");
 });
 
-test("colour is only for what needs the person (amber) and what is not read (red)", () => {
+test("colour is only for what needs the person (amber), what is not read (red) and an accepted plan ready to go on (green, #150)", () => {
   for (const name of ["waiting_on_a_person", "plan_to_accept", "needs_person_no_question", "named_by_its_job"]) {
     assert.equal(rowOf(planOf(name)).tone, "needs", name);
   }
   assert.equal(rowOf(planOf("not_read")).tone, "unread");
-  for (const name of ["running", "in_the_flow", "waits"]) {
+  assert.equal(rowOf(planOf("in_the_flow")).tone, "ready");
+  for (const name of ["running", "waits"]) {
     assert.equal(rowOf(planOf(name)).tone, null, name);
   }
 });
@@ -84,11 +87,11 @@ test("the fold-out: the branch and the commits not pushed", () => {
   assert.equal(foldOut.unpushed, 2);
 });
 
-test("the fold-out: the jobs, each with its name and its hash as wb gives them", () => {
+test("the fold-out: the jobs, each by the first 12 digits of its hash, whether or not it has a name (#103)", () => {
   const plan = planOf("named_by_its_job");
-  assert.deepEqual(rowOf(plan).foldOut.jobs, [{ name: plan.jobs[0].name, hash: plan.jobs[0].hash }]);
-  const named = { ...plan, jobs: [{ name: "brakes", hash: plan.jobs[0].hash }] };
-  assert.deepEqual(rowOf(named).foldOut.jobs, [{ name: "brakes", hash: plan.jobs[0].hash }]);
+  assert.deepEqual(rowOf(plan).foldOut.jobs, ["568fb5ac1d29"]);
+  assert.deepEqual(rowOf({ ...plan, jobs: [{ name: "brakes", hash: plan.jobs[0].hash }] }).foldOut.jobs, ["568fb5ac1d29"]);
+  assert.deepEqual(rowOf(planOf("no_file")).foldOut.jobs, ["6890264c5344", "c39520cb0050"]);
   assert.deepEqual(rowOf(planOf("running")).foldOut.jobs, []);
 });
 
@@ -113,7 +116,7 @@ test("the fold-out: the last session, its role, round, model and time, as a list
 
 test("the fold-out: the command of the next step is the one the row's action types; none where there is no action", () => {
   assert.equal(rowOf(planOf("plan_to_accept")).foldOut.next, "wb accept 184");
-  assert.equal(rowOf(planOf("waiting_on_a_person")).foldOut.next, "wb answer 176 --show");
+  assert.equal(rowOf(planOf("waiting_on_a_person")).foldOut.next, "wb answer 176");
   assert.equal(rowOf(planOf("in_the_flow")).foldOut.next, "wb start coder 183");
   assert.equal(rowOf(planOf("running")).foldOut.next, null);
 });
@@ -130,6 +133,6 @@ test("the fold-out: the stage, and what the letters of wb status -s say, as wb's
   assert.equal(says(planOf("running")), "built, running");
   assert.equal(says(planOf("waits")), "accepted, an answer waits for a person");
   assert.equal(says(planOf("not_read")), "not read");
-  assert.equal(rowOf(planOf("running")).foldOut.stage, "built");
+  assert.equal(rowOf(planOf("running")).foldOut.stage, "Built");
   assert.equal(rowOf(planOf("not_read")).foldOut.stage, null);
 });

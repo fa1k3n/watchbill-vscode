@@ -2,7 +2,8 @@ import { commandLine, quote } from "./quote";
 import { Io } from "./run";
 
 /**
- * The job's terminal (#85). Each job has one terminal of its own, made in the editor area and named for the job, and
+ * The job's terminal (#85). Each job has one terminal of its own, made in the editor area and named for the job (by the
+ * plan's name where `wb` gives one, #126), and
  * every stage of the job runs in it, one after another. A stage is one line typed into the shell: the separator,
  * printed in bold blue, then `wb start <role> <job>`, each value quoted as one word. Shell integration marks it as one
  * command, so each stage has its mark, and its end carries the exit status of `wb`. A Task cannot run in the editor
@@ -109,6 +110,16 @@ interface Entry<T> {
   stage: { role: string; job: string } | undefined;
 }
 
+/** What this window knows of a job's terminal (#140): never where a session without one here runs. */
+export interface TerminalAt {
+  /** This window has a terminal of the job. */
+  open: boolean;
+  /** A command runs in it. */
+  busy: boolean;
+  /** What ran in it ended, or it was closed, and the reading shown may still name its session. */
+  ended: boolean;
+}
+
 /** What a stage's end needs: the Output channel, the failure, and the read after. */
 export type StageIo = Pick<Io, "log" | "fail"> & { ended?(): void };
 
@@ -124,6 +135,11 @@ export class JobTerminals<T extends JobTerminalLike = JobTerminalLike, L = unkno
    * cache: after a reload it is empty, and no tab is made.
    */
   private readonly closedHere = new Set<string>();
+  /**
+   * The jobs, by folder, whose command here ended, while the reading shown may still name its session (#140); `closed`
+   * where it ended as its terminal was closed. Each end is a mark of its own, so that a reading clears only those it knows.
+   */
+  private readonly endedHere = new Map<string, { folder: string | undefined; closed: boolean }>();
 
   constructor(
     private readonly kit: {
@@ -138,6 +154,10 @@ export class JobTerminals<T extends JobTerminalLike = JobTerminalLike, L = unkno
       log(line: string): void;
       /** Types a stage's line into the terminal: `typeWhenReady`, in VS Code; `sendText` where none is given. */
       type?(terminal: T, line: string): void;
+      /** The title of the job's terminal when it is made: the plan's name where `wb` gives one (#126); the job where none is given. */
+      title?(job: string): string;
+      /** A job's terminal was made or closed, or a command in it started or ended: what `at` gives changed (#140). */
+      changed?(): void;
     },
   ) {}
 
@@ -150,10 +170,36 @@ export class JobTerminals<T extends JobTerminalLike = JobTerminalLike, L = unkno
   }
 
   private make(job: string, folder: string | undefined): Entry<T> {
-    const terminal = this.kit.create({ name: job, cwd: folder, location: this.kit.location });
+    const terminal = this.kit.create({ name: this.kit.title?.(job) ?? job, cwd: folder, location: this.kit.location });
     const entry: Entry<T> = { terminal, job, folder, busy: false, stage: undefined };
     this.entries.set(terminal, entry);
     return entry;
+  }
+
+  /** What this window knows now of the job's terminal, in the repository shown (#140). */
+  at(job: string): TerminalAt {
+    const folder = this.kit.folder();
+    const entry = this.find(job, folder);
+    return { open: entry !== undefined, busy: entry?.busy === true, ended: this.endedHere.has(JobTerminals.key(job, folder)) };
+  }
+
+  /**
+   * A reading of `wb` begins; call what is given when it is shown, with whether it names a session of a job. It knows of
+   * what ended in its repository before it began, so that a session it still names does not run in this window (#140).
+   * Where the terminal was closed, `wb` still takes the work back and names the session meanwhile: that mark stays until
+   * a reading names none.
+   */
+  reading(): (runs: (job: string) => boolean) => void {
+    const folder = this.kit.folder();
+    const before = [...this.endedHere].filter(([, mark]) => mark.folder === folder);
+    return (runs) => {
+      for (const [key, mark] of before) {
+        const [job] = JSON.parse(key) as [string];
+        if (this.endedHere.get(key) === mark && !(mark.closed && runs(job))) {
+          this.endedHere.delete(key);
+        }
+      }
+    };
   }
 
   /**
@@ -179,6 +225,7 @@ export class JobTerminals<T extends JobTerminalLike = JobTerminalLike, L = unkno
     } else {
       entry.terminal.sendText(line);
     }
+    this.kit.changed?.();
     return entry.terminal;
   }
 
@@ -187,6 +234,7 @@ export class JobTerminals<T extends JobTerminalLike = JobTerminalLike, L = unkno
     const entry = this.entries.get(terminal);
     if (entry) {
       entry.busy = true;
+      this.kit.changed?.();
     }
   }
 
@@ -203,6 +251,8 @@ export class JobTerminals<T extends JobTerminalLike = JobTerminalLike, L = unkno
     const stage = entry.stage;
     entry.busy = false;
     entry.stage = undefined;
+    this.endedHere.set(JobTerminals.key(entry.job, entry.folder), { folder: entry.folder, closed: false });
+    this.kit.changed?.();
     if (stage && exitCode !== undefined && exitCode !== 0) {
       const line = `wb start ${stage.role} ${stage.job} failed with exit status ${exitCode}.`;
       io.log(line);
@@ -212,13 +262,20 @@ export class JobTerminals<T extends JobTerminalLike = JobTerminalLike, L = unkno
     return true;
   }
 
-  /** The person closed `terminal`, which ends its shell and the session in it. */
-  closed(terminal: T): void {
+  /** The person closed `terminal`, which ends its shell and the session in it. False where `terminal` is no job's. */
+  closed(terminal: T): boolean {
     const entry = this.entries.get(terminal);
-    if (entry) {
-      this.entries.delete(terminal);
-      this.closedHere.add(JobTerminals.key(entry.job, entry.folder));
+    if (!entry) {
+      return false;
     }
+    const key = JobTerminals.key(entry.job, entry.folder);
+    this.entries.delete(terminal);
+    this.closedHere.add(key);
+    if (entry.busy) {
+      this.endedHere.set(key, { folder: entry.folder, closed: true });
+    }
+    this.kit.changed?.();
+    return true;
   }
 
   /** The job of `terminal`, where it is a job's terminal of the repository shown; else undefined (#85, f5). */
@@ -234,9 +291,13 @@ export class JobTerminals<T extends JobTerminalLike = JobTerminalLike, L = unkno
   private reveal(job: string, runs: boolean, preserveFocus: boolean): T | undefined {
     const folder = this.kit.folder();
     const again = runs && this.closedHere.has(JobTerminals.key(job, folder));
-    const entry = this.find(job, folder) ?? (again ? this.make(job, folder) : undefined);
+    const found = this.find(job, folder);
+    const entry = found ?? (again ? this.make(job, folder) : undefined);
     if (!entry) {
       return undefined;
+    }
+    if (!found) {
+      this.kit.changed?.();
     }
     entry.terminal.show(preserveFocus ? true : undefined);
     return entry.terminal;
@@ -257,5 +318,31 @@ export class JobTerminals<T extends JobTerminalLike = JobTerminalLike, L = unkno
       throw new Error(`${job}: no session runs, and it has no terminal to show.`);
     }
     return terminal;
+  }
+
+  /** "Show terminal" of a card (#140): the job's terminal, with the focus in it. Makes none; throws where there is none. */
+  show(job: string): T {
+    const entry = this.find(job, this.kit.folder());
+    if (!entry) {
+      throw new Error(`${job}: this window has no terminal of it to show.`);
+    }
+    entry.terminal.show();
+    return entry.terminal;
+  }
+
+  /**
+   * The action of a session that is done (#104): the job's terminal comes forward with the focus, only where something
+   * runs in it. An idle tab is not shown and a closed one not made again, since the session is then elsewhere, or was
+   * exited after the reading shown; the line thrown holds in both.
+   */
+  showDone(job: string): T {
+    const entry = this.find(job, this.kit.folder());
+    if (!entry?.busy) {
+      throw new Error(
+        `${job}: this window knows no terminal where a session of it runs. If one still runs, exit it in the terminal where it was started.`,
+      );
+    }
+    entry.terminal.show();
+    return entry.terminal;
   }
 }

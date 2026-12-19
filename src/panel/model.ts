@@ -1,4 +1,5 @@
-import { Plan, Status } from "../wb/status";
+import { Plan, Running, Status } from "../wb/status";
+import type { TerminalAt } from "../wb/jobterminals";
 import { argsOf } from "./commands";
 
 /**
@@ -6,27 +7,35 @@ import { argsOf } from "./commands";
  * nothing: whose move it is, what blocks and what to do are `wb`'s words, only arranged here. Nothing is kept.
  */
 
-export type Category = "needs_you" | "running" | "not_started" | "not_read" | "other";
-export type GroupKey = "waiting" | "planned" | "ready" | "running" | "not_read";
+export type Category = "needs_you" | "running" | "not_started" | "not_read" | "done" | "other";
+export type GroupKey = "plans" | "not_read";
 
-/** What a button types: `wb start <role> <job>`, `wb accept <job>`, `wb answer <job> --show`. */
-export type Action = { kind: "start"; role: string } | { kind: "accept" } | { kind: "answer" };
+/** What a button types: `wb start <role> <job>`, `wb accept <job>`, `wb answer <job>`. */
+export type Command = { kind: "start"; role: string } | { kind: "accept" } | { kind: "answer" };
+
+/** What a card's button does: a command of `wb`, or the job's terminal brought forward, which runs none (#104). */
+export type Action = Command | { kind: "session" };
 
 export interface Row {
   /** The plan's name, which is the job a button names. */
   number: string;
+  /** What line 1 shows: the plan's name where `wb` gives it, else the number, or the first job's name for a hash (#126). */
   title: string;
+  /** The plan's name, where `wb` gives one (fa1k3n/watchbill#810, #126); null where it gives the hash alone. */
+  name: string | null;
   /** The plan's branch, where it has one. */
   subtitle: string | null;
   category: Category;
   chip: { text: string; blocks: boolean };
-  /** What the person is to do, in a word, where the plan blocks: `answer`, `accept`, `needs you`. */
+  /** What the person is to do, in a few words, where the plan blocks: `answer`, `accept`, `needs you`, `exit the session`. */
   reason: string | null;
   /** `wb`'s own words, where it could not read the plan. */
   detail: string | null;
   /** How long the plan has waited or run, said; null where no field of `wb` holds a time. */
   waited: string | null;
   action: Action | null;
+  /** The tooltip of the action's button: the step in words and its command (#106); null where there is no action. */
+  step: string | null;
   /** The wait in seconds, for the order of a group. */
   waitSeconds: number | null;
   /** The second the wait began (since 1970), for the page to count on its own clock; null where none is known. */
@@ -39,19 +48,27 @@ export interface Row {
   said: string;
   /** The count of open questions, shown as a badge on the icon; null where the row waits for no answer (#77). */
   questions: number | null;
-  /** The stage as `wb` names it, for line 3; null where `wb` gives none. */
+  /** The stage in `wb`'s own words, for line 3: Not planned to Fixed, or Done (#126); null where the plan is not read. */
   stage: string | null;
   /** The icon of the state, on the left of the row, in place of the badge of letters (#61). */
   icon: Icon;
-  /** The one colour of the row, on its icon: what needs the person, or what is not read; null for none. */
-  tone: "needs" | "unread" | null;
+  /**
+   * The one colour of the row, on its icon: what needs the person, what is not read, or an accepted plan ready to go on,
+   * whose stage word is in its colour too (#150); null for none.
+   */
+  tone: "needs" | "unread" | "ready" | null;
   /** What the row's fold-out shows (#61). */
   foldOut: FoldOut;
   /** Whether `wb status` names a session of the plan under `running` (#85). */
   runs: boolean;
+  /**
+   * `here` where this window has a terminal of the plan to show, `elsewhere` where a session of the plan runs and not in
+   * this window, else null (#140). Not `wb`'s: `withTerminals` sets it, as the page is told.
+   */
+  terminal?: "here" | "elsewhere" | null;
 }
 
-export type Icon = "question" | "accept" | "person" | "look" | "running" | "next" | "waits" | "unread" | "other";
+export type Icon = "question" | "accept" | "person" | "look" | "running" | "next" | "ready" | "waits" | "unread" | "done" | "other";
 
 /** What the fold-out of a row shows: only what `wb status --format json` gives, and the command of its action. */
 export interface FoldOut {
@@ -59,16 +76,22 @@ export interface FoldOut {
   letters: string;
   /** What the letters say, as `wb`'s README says them: "built, waits for your answer". */
   meaning: string;
-  /** The stage as `wb` names it; null where `wb` gives none. */
+  /** The stage in `wb`'s own words, as line 3 says it (#126); null where the plan is not read. */
   stage: string | null;
+  /** The plan as `wb`'s commands take it, its `number`: a hash by its first 12 digits, anything else whole (#103). */
+  plan: string;
   branch: string | null;
   unpushed: number;
-  jobs: { name: string | null; hash: string }[];
+  /** The jobs, each by the first 12 digits of its hash, as `wb` gives a job no name (#103). */
+  jobs: string[];
   /** Each role with its last round, in the order the roles first came: ["tester 1", "coder 2"]; null where none ran. */
   rounds: string[] | null;
-  /** The last round as its parts: its role and round, its model where `wb` gives one, its time; null where none ran. */
+  /**
+   * The last round that does not run, as its parts: its role and round, its model where `wb` gives one, its time; null
+   * where there is none (#103).
+   */
   last: string[] | null;
-  /** The command the row's action types, as it would be typed; null where the row has no action. */
+  /** The command the row's action types, as it would be typed; null where the row has no action, or one that runs no command. */
   next: string | null;
 }
 
@@ -107,20 +130,6 @@ export interface Bar {
   hidden?: boolean;
 }
 
-/**
- * The top of a row's hover fold-out (#61), in the view's own pixels: under the row where it fits, else above it where it
- * fits there, else under it. Run in the webview as it is, so it uses nothing from outside.
- */
-export function peekTop(rowTop: number, rowBottom: number, height: number, viewHeight: number): number {
-  if (rowBottom + height <= viewHeight) {
-    return rowBottom;
-  }
-  if (rowTop - height >= 0) {
-    return rowTop - height;
-  }
-  return rowBottom;
-}
-
 /** A wait in minutes, then hours and minutes, then days and hours. */
 export function formatWait(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
@@ -141,18 +150,42 @@ export function formatWait(seconds: number): string {
 /** A plan named by its hash: 7 or more hex digits alone, which `wb plan` refuses as a name. */
 const isHash = (name: string): boolean => /^[0-9a-f]{7,}$/.test(name);
 
+/** A plan's number as the fold-out shows it: a hash by its first 12 digits, anything else whole. */
+export const shortPlan = (number: string): string => (isHash(number) ? number.slice(0, 12) : number);
+
 function titleOf(plan: Plan): string {
+  if (typeof plan.name === "string" && plan.name !== "") {
+    return plan.name;
+  }
   if (isHash(plan.number)) {
     return plan.jobs?.[0]?.name ?? plan.number;
   }
   return plan.number;
 }
 
-/** When the plan began to wait or run, in seconds since 1970: a running session's `since`, else its last round's time. */
+/**
+ * The tooltip of an action's button (#106): the step in words, then its command, from `argsOf` as the one that runs. A
+ * plan named by its hash is cut to 7 digits here alone: the fold-out has the command whole. A session that is done has no
+ * command to name: its terminal comes forward (#104).
+ */
+function stepOf(number: string, action: Action, text: string): string {
+  if (action.kind === "session") {
+    return "Show session";
+  }
+  const words = action.kind === "start" ? `Start the ${action.role}` : action.kind === "accept" ? "Accept the plan" : text;
+  const plan = isHash(number) && number.length > 7 ? `${number.slice(0, 7)}…` : number;
+  return `${words} (${["wb", ...argsOf(plan, action)].join(" ")})`;
+}
+
+/**
+ * When the plan began to wait or run, in seconds since 1970: a running session's `since`, else its last round's time. Where
+ * sessions run and `wb` gives a time for none of them, it is not known (#103).
+ */
 function sinceOf(plan: Plan): number | null {
   const running = plan.running ?? [];
   if (running.length > 0) {
-    return Math.min(...running.map((r) => r.since));
+    const known = running.map((r) => r.since).filter((s) => s !== null);
+    return known.length > 0 ? Math.min(...known) : null;
   }
   const last = plan.rounds?.[plan.rounds.length - 1];
   if (last) {
@@ -175,6 +208,39 @@ function badgeOf(plan: Plan): string {
   return (STAGE_LETTERS[plan.stage ?? ""] ?? "") + (WHY_LETTERS[plan.person_move ?? ""] ?? "");
 }
 
+/**
+ * The stage in `wb`'s own words (`STEPS` and `DONE` in `src/status.rs` of watchbill, #126): the JSON's word with a capital,
+ * Not planned for an open plan with no stage, and Done for a plan that is done. A word the extension does not know is
+ * shown as `wb` wrote it. A plan not read has none.
+ */
+const STAGE_WORDS: Record<string, string> = {
+  planned: "Planned",
+  accepted: "Accepted",
+  tested: "Tested",
+  built: "Built",
+  reviewed: "Reviewed",
+  fixed: "Fixed",
+};
+
+/** The stages from Accepted on, in `wb`'s order (`STEPS` in `src/status.rs` of watchbill): a plan the person has accepted. */
+const ACCEPTED_STAGES = new Set(["accepted", "tested", "built", "reviewed", "fixed"]);
+
+/** A plan `wb` read whose move is no one's: it is done (`wb`'s JSON lists it last, `done.json`). */
+const isDone = (plan: Plan): boolean => (plan.not_read === null || plan.not_read === undefined) && (plan.move === null || plan.move === undefined);
+
+function stageOf(plan: Plan): string | null {
+  if (plan.not_read !== null && plan.not_read !== undefined) {
+    return null;
+  }
+  if (isDone(plan)) {
+    return "Done";
+  }
+  if (plan.stage === null || plan.stage === undefined || plan.stage === "") {
+    return "Not planned";
+  }
+  return STAGE_WORDS[plan.stage] ?? plan.stage;
+}
+
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 /** What the letter of why a person must move says (`wb`'s README, "The short form"); blank is an agent's move. */
@@ -194,11 +260,18 @@ function meaningOf(plan: Plan): string {
   return [plan.stage, why].filter((x) => x).join(", ");
 }
 
+/** Whether `wb` gives a session of the plan as done, waiting for the person to exit it (#104): its word, never worked out from `quiet`. */
+const isSessionDone = (plan: Plan): boolean => (plan.running ?? []).some((r) => r.done === true);
+
 /**
  * What holds of a plan no person must move, in place of the words of move, which go (the owner, fa1k3n/watchbill#787,
- * #108): a session runs, a role is next and ready to start, or no role is next.
+ * #108): a session runs, a role is next and ready to start, or no role is next. `wb` keeps the move the agent's while a
+ * session that is done waits to be exited (#104).
  */
 function agentSays(plan: Plan): string {
+  if (isSessionDone(plan)) {
+    return "a session is done and waits for you to exit it";
+  }
   if ((plan.running ?? []).length > 0) {
     return "running";
   }
@@ -225,12 +298,34 @@ function shortTime(iso: string): string {
   return `${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
+/** When a session that runs began, on the person's clock: "08:07" today, "12-12 08:07" on another day (#103). */
+function sinceTime(since: number, now: number): string {
+  const d = new Date(since * 1000);
+  const time = `${two(d.getHours())}:${two(d.getMinutes())}`;
+  return d.toDateString() === new Date(now * 1000).toDateString() ? time : shortTime(d.toISOString());
+}
+
+const sameRound = (a: { role: string; round: number }, b: { role: string; round: number }): boolean =>
+  a.role === b.role && a.round === b.round;
+
+/**
+ * The last session: the last round `wb` does not name under `running`, or names there as done, which only waits for the
+ * person to exit it (#104). `wb` stamps a round as it starts, so `rounds` holds the one that runs too; its `end` does not
+ * tell, as it is "unknown" for many a round that has ended (#103).
+ */
 function lastOf(plan: Plan): string[] | null {
-  const r = plan.rounds?.[plan.rounds.length - 1];
+  const ended = (plan.rounds ?? []).filter((r) => !(plan.running ?? []).some((s) => s.done !== true && sameRound(r, s)));
+  const r = ended[ended.length - 1];
   if (!r) {
     return null;
   }
   return [`${r.role} round ${r.round}`, r.model, shortTime(r.time)].filter((x): x is string => !!x);
+}
+
+/** Line 2 of a running card: the round, its model where `rounds` holds one for it, and since when, where `wb` says (#103). */
+function runningSays(plan: Plan, r: Running, now: number): string {
+  const model = (plan.rounds ?? []).find((x) => sameRound(x, r))?.model;
+  return [`Running: ${r.role} round ${r.round}`, model, r.since === null ? null : `since ${sinceTime(r.since, now)}`].filter((x) => x).join(" · ");
 }
 
 /** The values of `waits_for.reason` the extension knows (`wb`'s example files); null and "" are no reason (#91). */
@@ -241,6 +336,7 @@ function rowOf(plan: Plan, now: number): Row {
   const base = {
     number: plan.number,
     title: titleOf(plan),
+    name: typeof plan.name === "string" && plan.name !== "" ? plan.name : null,
     subtitle: plan.branch,
     detail: null as string | null,
     since,
@@ -263,16 +359,18 @@ function rowOf(plan: Plan, now: number): Row {
     const foldOut: FoldOut = {
       letters: base.badge,
       meaning: meaningOf(plan),
-      stage: plan.stage ?? null,
+      stage: stageOf(plan),
+      plan: shortPlan(plan.number),
       branch: plan.branch,
       unpushed: plan.unpushed ?? 0,
-      jobs: (plan.jobs ?? []).map((j) => ({ name: j.name, hash: j.hash })),
+      jobs: (plan.jobs ?? []).map((j) => j.hash.slice(0, 12)),
       rounds: roundsOf(plan),
       last: lastOf(plan),
-      next: action ? ["wb", ...argsOf(plan.number, action)].join(" ") : null,
+      next: action && action.kind !== "session" ? ["wb", ...argsOf(plan.number, action)].join(" ") : null,
     };
+    const step = action ? stepOf(plan.number, action, text) : null;
     const tone = category === "needs_you" ? "needs" : category === "not_read" ? "unread" : null;
-    return { ...base, category, chip: { text, blocks }, says, said: says, questions: null, stage: plan.stage ?? null, icon, tone, foldOut, ...more };
+    return { ...base, category, chip: { text, blocks }, says, said: says, questions: null, stage: stageOf(plan), icon, tone, step, foldOut, ...more };
   };
 
   if (plan.not_read !== null && plan.not_read !== undefined) {
@@ -281,6 +379,10 @@ function rowOf(plan: Plan, now: number): Row {
       waited: null,
       waitSeconds: null,
     });
+  }
+  // A plan that is done has no move: it shows its stage, Done, and no action (#126).
+  if (isDone(plan)) {
+    return row("done", "Done", false, "Done", "done");
   }
   const questions = plan.questions ?? [];
   if (plan.person_move === "question") {
@@ -304,10 +406,17 @@ function rowOf(plan: Plan, now: number): Row {
     const says = n ? `Needs you: ${n.role}${n.round === null ? "" : `, round ${n.round}`}` : "Needs you";
     return row("needs_you", chip, true, says, "person", { reason: "needs you" });
   }
+  // The session is done and quiet, and its work comes back when the person exits it (#104).
+  if (isSessionDone(plan)) {
+    return row("needs_you", "Exit the session", true, "Done: exit the session to bring its work back", "person", {
+      reason: "exit the session",
+      action: { kind: "session" },
+    });
+  }
   const running = plan.running ?? [];
   if (running.length > 0) {
     const r = running[0];
-    return row("running", `${r.role} round ${r.round} running`, false, `Running: ${r.role}, round ${r.round}`, "running");
+    return row("running", `${r.role} round ${r.round} running`, false, runningSays(plan, r, now), "running");
   }
   if (plan.move === "agent") {
     if (!plan.waits_for) {
@@ -315,7 +424,12 @@ function rowOf(plan: Plan, now: number): Row {
       return row("other", "No next role", false, "No next role", "other");
     }
     const role = plan.waits_for.role;
-    return row("not_started", `Next: ${role}`, false, `Next: ${role}, not started`, "next", { action: { kind: "start", role } });
+    // An accepted plan ready to go on: the agent's move, a role next, no round running, nothing for the person (#150).
+    const ready = ACCEPTED_STAGES.has(plan.stage ?? "");
+    return row("not_started", `Next: ${role}`, false, `Next: ${role}, not started`, ready ? "ready" : "next", {
+      action: { kind: "start", role },
+      ...(ready ? { tone: "ready" as const } : {}),
+    });
   }
   // A reason the extension does not know is the person's move, said by wb's word, with no action guessed for it (#91).
   const reason = plan.waits_for?.reason;
@@ -327,52 +441,41 @@ function rowOf(plan: Plan, now: number): Row {
     const waits = `Waits for ${[reason, name].filter((x) => x).join(" ")}`;
     return row("other", waits, false, waits, "waits");
   }
-  // A plan to look at is the person's move: counted in Needs you, though it blocks nothing (#46).
+  // A plan to look at is the person's move: counted in Needs you, though it blocks nothing (#46). Where `wb` names a role
+  // other than the person (a plan with no file, a stale one, the planner's round after a needs_person), the card offers
+  // ▶ for that role, as an agent's move does (fa1k3n/watchbill#810, #126).
   if (plan.person_move === "look") {
-    return row("needs_you", "Look at it", false, "Needs you: look at it", "look", { reason: "look at it" });
+    const role = plan.waits_for?.role;
+    const action: Action | null = typeof role === "string" && role !== "" && role !== "person" ? { kind: "start", role } : null;
+    return row("needs_you", "Look at it", false, "Needs you: look at it", "look", { reason: "look at it", action });
   }
   return row("other", "Look at it", false, "Look at it", "other");
 }
 
-/** The groups, named for what holds, as `wb status` names them (fa1k3n/watchbill#787, #108), in their order. */
+/**
+ * The groups, in their order (the owner, 2026-12-14, #126): Plans holds every plan `wb` read; Not read those it could
+ * not. The four groups of #108 go: each plan's stage is on its card.
+ */
 const GROUPS: { key: GroupKey; title: string }[] = [
-  { key: "waiting", title: "Waiting for you" },
-  { key: "planned", title: "Planned" },
-  { key: "ready", title: "Ready to start" },
-  { key: "running", title: "Running" },
+  { key: "plans", title: "Plans" },
   { key: "not_read", title: "Not read" },
 ];
 
 /** The keys of the groups, which Collapse All folds (#54). */
 export const GROUP_KEYS: GroupKey[] = GROUPS.map((g) => g.key);
 
-/**
- * The group of a plan, from the fields `wb status --format json` gives today, with no new field (the owner, 2026-12-13,
- * #108): what `wb` could not read; then a question, a session that needs a person, or a reason of waiting the
- * extension does not know (#91), which wait for the person whatever the stage; then a session that runs; then a plan
- * not yet accepted, its stage `planned`, or no stage while it is open (no file yet); then the person's move; then the
- * agents' move, which no session runs yet.
- */
-function groupOf(plan: Plan, row: Row): GroupKey {
-  if (row.category === "not_read") {
-    return "not_read";
-  }
-  const reason = plan.waits_for?.reason;
-  const unknown = plan.move === "person" && typeof reason === "string" && reason !== "" && !KNOWN_REASONS.has(reason);
-  if (plan.person_move === "question" || plan.person_move === "needs_person" || unknown) {
-    return "waiting";
-  }
-  if ((plan.running ?? []).length > 0) {
-    return "running";
-  }
-  if (plan.stage === "planned" || plan.stage === null || plan.stage === undefined) {
-    return "planned";
-  }
-  return plan.move === "agent" ? "ready" : "waiting";
+function groupOf(row: Row): GroupKey {
+  return row.category === "not_read" ? "not_read" : "plans";
 }
 
-/** The jobs that block first, then the longest wait; a plan with no known wait comes last of its kind. */
+/**
+ * The jobs that block first, then the longest wait; a plan with no known wait comes last of its kind. A plan that is
+ * done comes after every open one (#126).
+ */
 function byUrgency(a: Row, b: Row): number {
+  if ((a.category === "done") !== (b.category === "done")) {
+    return a.category === "done" ? 1 : -1;
+  }
   if (a.chip.blocks !== b.chip.blocks) {
     return a.chip.blocks ? -1 : 1;
   }
@@ -388,20 +491,26 @@ function byUrgency(a: Row, b: Row): number {
   return b.waitSeconds - a.waitSeconds;
 }
 
-/** A plan is a row where it could not be read, or where it is somebody's move; one that is done is not. */
-const isShown = (plan: Plan): boolean =>
-  (plan.not_read !== null && plan.not_read !== undefined) || plan.move === "person" || plan.move === "agent";
+/**
+ * Whether a plan is a row: every plan is, one that is done too (#126), unless done plans are hidden, as they are at
+ * first, behind Show done plans in the view's title bar.
+ */
+const isShown = (plan: Plan, showDone: boolean): boolean => showDone || !isDone(plan);
+
+/** What the panel is built with: whether done plans are shown (#126); they are not by default. */
+export interface PanelOptions {
+  showDone?: boolean;
+}
 
 /** The panel for a status read at `nowSeconds` (seconds since 1970). Lines that are not plans are no rows. */
-export function buildPanel(status: Status, nowSeconds: number): Panel {
+export function buildPanel(status: Status, nowSeconds: number, options: PanelOptions = {}): Panel {
   const buckets = new Map<GroupKey, Row[]>();
   for (const plan of status.plans) {
-    // A plan that is done has no move: it is in no group.
-    if (!isShown(plan)) {
+    if (!isShown(plan, options.showDone === true)) {
       continue;
     }
     const row = rowOf(plan, nowSeconds);
-    const key = groupOf(plan, row);
+    const key = groupOf(row);
     buckets.set(key, [...(buckets.get(key) ?? []), row]);
   }
   const groups: Group[] = [];
@@ -443,26 +552,56 @@ function calmOf(status: Status, strip: StripItem[], anyRow: boolean): [string, s
   return count("running") > 0 ? ["Nothing needs you.", "What runs is listed below."] : ["All quiet.", "Nothing runs and nothing needs you."];
 }
 
-/** The one notification: the count needing the person turned from none to some, and the setting is on. */
-export function shouldNotify(before: number | null, now: number, enabled: boolean): boolean {
-  return enabled && before === 0 && now > 0;
+/**
+ * The plan a click on the copy icon copies (#103): its whole `number`, as `wb`'s commands take it. The webview names the
+ * row and the short form it shows; what is copied is of the last reading, never a word of the webview, and only where
+ * it starts with the one shown.
+ */
+export function planToCopy(panel: Panel, number: unknown, shown: unknown): string | null {
+  if (typeof number !== "string" || typeof shown !== "string" || shown === "") {
+    return null;
+  }
+  const plan = panel.groups.flatMap((g) => g.rows).find((r) => r.number === number)?.number;
+  return plan !== undefined && plan.startsWith(shown) ? plan : null;
 }
 
 /**
- * The whole hash of a job, by its row's number and its index in the fold-out (#67): a click on a hash in the webview
- * names these two, and the short hash it shows. The hash copied is the one of the last reading, never a word of the
- * webview, and only where it starts with the one shown: a reading that has put another job at that place copies none.
+ * The command of a row's next step, to copy (#106): the last reading's, never the webview's word, and only where it is
+ * still the one the webview showed. A plan that moved on since copies none.
  */
-export function hashOf(panel: Panel, number: unknown, index: unknown, shown: unknown): string | null {
-  if (typeof number !== "string" || typeof index !== "number" || !Number.isInteger(index) || index < 0) {
+export function commandOf(panel: Panel, number: unknown, shown: unknown): string | null {
+  const command = panel.groups.flatMap((g) => g.rows).find((r) => r.number === number)?.foldOut.next ?? null;
+  return command !== null && command === shown ? command : null;
+}
+
+/**
+ * The title of a job's terminal (#126): the plan's name where `wb` gives it in the reading shown, else the job, as before.
+ * The command typed in it is still built from the job.
+ */
+export function terminalName(panel: Panel | undefined, job: string): string {
+  return panel?.groups.flatMap((g) => g.rows).find((r) => r.number === job)?.name ?? job;
+}
+
+/**
+ * The mark of a row's terminal (#140), from `wb`'s word on whether a session runs and what this window knows of its own
+ * terminals. An idle terminal of a plan whose session runs elsewhere is not offered, since the session is not in it. A
+ * session that is done has its own action (#104). Where the session runs, when not here, is not said, as nothing tells.
+ */
+function terminalOf(row: Row, at: TerminalAt): Row["terminal"] {
+  if (row.action?.kind === "session") {
     return null;
   }
-  if (typeof shown !== "string" || shown === "") {
-    return null;
+  const mayRunHere = at.busy || at.ended;
+  if (row.runs && !mayRunHere) {
+    return "elsewhere";
   }
-  const row = panel.groups.flatMap((g) => g.rows).find((r) => r.number === number);
-  const hash = row?.foldOut.jobs[index]?.hash;
-  return hash !== undefined && hash.startsWith(shown) ? hash : null;
+  return at.open ? "here" : null;
+}
+
+/** The panel with each row's `terminal`, worked out as the page is told, so that it follows the terminals at once (#140). */
+export function withTerminals(panel: Panel, at: (job: string) => TerminalAt): Panel {
+  const groups = panel.groups.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, terminal: terminalOf(r, at(r.number)) })) }));
+  return { ...panel, groups };
 }
 
 /** Whether `wb` says a session of `job` runs: its row names one under `running` (#85). */

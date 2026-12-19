@@ -2,16 +2,18 @@ import * as vscode from "vscode";
 import { Throttle } from "../wb/throttle";
 import { Terminals } from "../wb/terminals";
 import { Where, WbRefusal } from "../wb/run";
-import { activeJob, actOn, askRoles, revealJob, Runtime, startRole, typeStatus } from "./commands";
+import { activeJob, actOn, openRoles, revealJob, Runtime, showTerminal, startRole, typeStatus } from "./commands";
 import { makeNonce, panelHtml } from "./html";
-import { FOLDER_KEY, fromKept, KEY, keptFor, Showing } from "./last";
+import { FOLDER_KEY, fromKept, keepShowDone, KEY, keptFor, Showing, SHOW_DONE_KEY, showDoneOf } from "./last";
 import { existsSync } from "node:fs";
 import { Loaded, loadPanel, readingView, statusBarOf } from "./load";
 import { WelcomeKeys } from "./welcome";
-import { Action, buildPanel, Count, filterRows, hashOf, Panel, shouldNotify, statusCounts, statusItemName, StripItem } from "./model";
+import { Action, buildPanel, commandOf, Count, filterRows, Panel, planToCopy, sessionRuns, shortPlan, statusCounts, statusItemName, StripItem, withTerminals } from "./model";
+import { Notice } from "./notice";
 import { Moves, Reader, spinning } from "./reading";
 import { Status } from "../wb/status";
 import { RoleItem } from "./roles";
+import { Wake } from "./wake";
 
 export const VIEW_ID = "watchbill.panel";
 
@@ -23,8 +25,8 @@ const KINDS: StripItem["key"][] = ["needs_you", "running", "not_started", "not_r
 
 /**
  * The side panel, its status bar items, and the one notification when the state turns to needs you. It is read
- * again on a command, on a change of a path `wb status` names in `watch`, and when the panel is shown. Never on a
- * timer. Nothing is kept but the last reading, which the next one replaces: in the extension's storage for this
+ * again on a command, on a change of a path `wb status` names in `watch`, when the panel is shown, and once when a
+ * running session may have become done by time alone, as `wb` asks of a client (#104). Never on an interval. Nothing is kept but the last reading, which the next one replaces: in the extension's storage for this
  * workspace, so that it is shown at once on opening, with its age, while a new read runs (#64). Its loss changes nothing
  * shown after the next read.
  */
@@ -32,8 +34,8 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   private view: vscode.WebviewView | undefined;
   /** What is shown now. */
   private loaded: Seen | undefined;
-  /** The last complete read, for the one notification. */
-  private lastRead: Loaded | undefined;
+  /** When the one notification is given, from the reads that ended (#105). */
+  private readonly notice = new Notice();
   /** The reading shown, and its age (#64). */
   private readonly showing = new Showing();
   private watchKey = "";
@@ -53,6 +55,9 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   /** Many paths change at once; one reading follows. */
   private readonly throttle = new Throttle(1000, () => void this.refresh());
 
+  /** The one read for when a running session may have become done, which changes no path of `watch` (#104). */
+  private readonly wake = new Wake(() => void this.refresh());
+
   /** True where no folder holds a git repository: the status bar's items are hidden (#81). */
   private hiddenBar: boolean;
 
@@ -65,12 +70,17 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   /** Where `wb`'s own words of a refusal go: the Output channel (#87). */
   log?: (line: string) => void;
 
+  /** Show done plans, the filter of the view's title bar (#126): kept in the workspace's storage, off at first. */
+  private showDone: boolean;
+
   constructor(
     private readonly where: () => Where,
     private readonly terminals: Terminals,
     private readonly say: (err: unknown) => void,
     private readonly state: vscode.Memento,
   ) {
+    this.showDone = showDoneOf(this.state);
+    void vscode.commands.executeCommand("setContext", SHOW_DONE_KEY, this.showDone);
     // Worked out at start, so neither the first read's spinner nor a kept reading shows where there is no repository.
     this.hiddenBar = where().noRepository === true;
     // Left, after the branch of VS Code's own source control item; each count one item, its codicon and its text.
@@ -114,15 +124,19 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     view.webview.options = { enableScripts: true };
     const nonce = makeNonce();
     view.webview.html = panelHtml(nonce, view.webview.cspSource);
-    view.webview.onDidReceiveMessage((m: { type?: string; number?: string; job?: unknown; shown?: unknown; role?: unknown }) => {
+    view.webview.onDidReceiveMessage((m: { type?: string; number?: string; shown?: unknown; role?: unknown }) => {
       if (m.type === "ready") {
         this.post();
       } else if (m.type === "act" && typeof m.number === "string") {
         this.act(m.number);
       } else if (m.type === "copy") {
-        this.copy(m.number, m.job, m.shown);
+        this.copy(m.number, m.shown);
+      } else if (m.type === "copyCommand") {
+        this.copyCommand(m.number, m.shown);
       } else if (m.type === "select") {
         this.select(m.number);
+      } else if (m.type === "terminal") {
+        this.showTerminal(m.number);
       } else if (m.type === "roles") {
         this.roles(m.number);
       } else if (m.type === "start") {
@@ -154,8 +168,10 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
    */
   moved(): Promise<void> {
     this.moves.moved();
+    this.wake.cancel();
     this.showing.clear();
-    this.lastRead = undefined;
+    this.listed.clear();
+    this.notice.moved();
     this.restore(undefined);
     return this.refresh();
   }
@@ -175,8 +191,8 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   private async read(): Promise<void> {
     const current = this.moves.start();
     const where = this.where();
-    const before = this.lastRead;
     const shownBefore = this.loaded;
+    const terminalsRead = this.runtime?.jobs.reading();
     const sofar = (status: Status) => {
       if (current()) {
         this.partly(status);
@@ -191,20 +207,26 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
       }
       this.showing.end(null);
       this.restore(shownBefore);
+      this.wake.stopped();
       throw err;
     }
     if (!current()) {
       return;
     }
+    if (loaded.state === "shown" && this.showDone) {
+      // Done plans are shown (#126): the panel is built again from the same reading with them.
+      loaded = { ...loaded, panel: this.panelOf(loaded.status) };
+    }
     if (loaded.state === "shown") {
+      const read = loaded.panel;
+      terminalsRead?.((job) => sessionRuns(read, job));
       this.showing.end(loaded.status);
       void Promise.resolve(this.state.update(KEY, loaded.kept)).catch(() => {});
       void Promise.resolve(this.state.update(FOLDER_KEY, where.folder)).catch(() => {});
     } else {
       this.showing.clear();
     }
-    this.lastRead = loaded;
-    this.show(before, loaded);
+    this.show(loaded);
   }
 
   /** The status read so far: the rows it names take their places, the others stay, and the counts follow (#64). */
@@ -230,7 +252,27 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   }
 
   private seenOf(status: Status): Seen {
-    return { state: "shown", panel: buildPanel(status, Date.now() / 1000), watch: status.repository.watch };
+    return { state: "shown", panel: this.panelOf(status), watch: status.repository.watch };
+  }
+
+  /** The panel of a reading now, with done plans where Show done plans is on (#126). */
+  private panelOf(status: Status): Panel {
+    const now = Date.now() / 1000;
+    return buildPanel(status, now, { showDone: this.showDone });
+  }
+
+  /**
+   * Show done plans, or hide them (#126): the two commands of the view's title bar, as the Problems view's filter. The
+   * setting is kept in the workspace's storage and as the context key that swaps the two; the reading shown is drawn
+   * again with it, and `wb` is not asked again.
+   */
+  setShowDone(value: boolean): void {
+    this.showDone = value;
+    void keepShowDone(this.state, (key, v) => vscode.commands.executeCommand("setContext", key, v), value).catch(() => {});
+    const base = this.showing.base;
+    if (base && this.loaded?.state === "shown") {
+      this.display(this.seenOf(base));
+    }
   }
 
   /** Shows what is read: the panel, the status bar's counts, the pinned revision and the view's badge. */
@@ -272,16 +314,17 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   }
 
   /** A read ended. The one notification: the state turned from nothing needing the person to something that does. */
-  private show(before: Loaded | undefined, now: Loaded): void {
+  private show(now: Loaded): void {
     this.display(now);
     const bar = statusBarOf(now);
-    const count = now.state === "shown" ? filterRows(now.panel, "needs_you").length : 0;
-    const was = before?.state === "shown" ? filterRows(before.panel, "needs_you").length : null;
-    if (shouldNotify(was, count, vscode.workspace.getConfiguration("watchbill").get<boolean>("notifyWhenNeedsYou", true))) {
+    if (this.notice.ended(now, vscode.workspace.getConfiguration("watchbill").get<boolean>("notifyWhenNeedsYou", true))) {
       void vscode.window.showInformationMessage(`Watchbill: ${bar.text.replace(/^wb: /, "")} (${bar.reasons.join(", ")}).`);
     }
     if (now.state === "shown") {
       this.watch(now.watch);
+      this.wake.after(now.status);
+    } else {
+      this.wake.cancel();
     }
   }
 
@@ -330,15 +373,31 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     });
   }
 
-  /** Sends the page what is shown, and the second the last reading was read while it is shown (#64). */
+  /** A job's terminal was made or closed, or a command in it started or ended: the cards follow, and `wb` is not asked (#140). */
+  terminalsChanged(): void {
+    this.post();
+  }
+
+  /** The person closed `terminal`. Where it was a job's, the session in it ended with it, so `wb` is read again (#140). */
+  terminalClosed(terminal: vscode.Terminal): void {
+    if (this.runtime?.jobs.closed(terminal)) {
+      void this.refresh();
+    }
+  }
+
+  /**
+   * Sends the page what is shown, each row with what this window knows of its terminal (#140), and the second the last
+   * reading was read while it is shown (#64).
+   */
   private post(): void {
     if (!this.view || !this.loaded) {
       return;
     }
     const seen = this.loaded;
+    const jobs = this.runtime?.jobs;
     void this.view.webview.postMessage(
       seen.state === "shown"
-        ? { state: "shown", panel: seen.panel, watch: seen.watch, readAt: this.showing.readAt }
+        ? { state: "shown", panel: jobs ? withTerminals(seen.panel, (job) => jobs.at(job)) : seen.panel, watch: seen.watch, readAt: this.showing.readAt }
         : { state: seen.state, kind: seen.kind, line: seen.line },
     );
   }
@@ -352,7 +411,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
 
   /**
    * Runs the action of the row the webview names: Start in the job's terminal (#85), Accept as a process, Answer typed
-   * (#79). What runs comes from the reading shown, never from the webview. A Start selects the job's row (#85).
+   * (#79); a session that is done has its terminal brought forward (#104). What runs comes from the reading shown, never from the webview. A Start selects the job's row (#85).
    * It acts at once, also while a read runs, and `wb` refuses what no longer holds (the owner, 2026-12-04, #64).
    */
   private act(number: string): void {
@@ -373,29 +432,27 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   }
 
   /**
-   * A card's ▾ was opened (#114): `askRoles` runs the dry run once, with progress on the view, and its items are posted
-   * to the page. Only then, never on a reading. The plan is the reading's row whose step is a start, never the webview's
-   * word alone. A failure is said as any of `wb`, and the page is sent no items, which closes the ▾. The items are kept
-   * for the plan, so that a pick is held to them (the review of PR #116, f5): a cache, asked of `wb` again at each open.
+   * A card's ▾ was opened (#114): `openRoles` runs the dry run once, with progress on the view, and its items are posted
+   * to the page, or the line that says why there are none (#130). Only then, never on a reading. The items are kept for
+   * the plan, so that a pick is held to them (the review of PR #116, f5): a cache, asked of `wb` again at each open.
    */
   private roles(number: unknown): void {
-    const runtime = this.runtime;
-    if (this.loaded?.state !== "shown" || typeof number !== "string" || !runtime) {
-      return;
+    if (typeof number === "string") {
+      this.listed.delete(number);
     }
-    const row = this.loaded.panel.groups.flatMap((g) => g.rows).find((r) => r.number === number);
-    if (row?.action?.kind !== "start") {
-      return;
-    }
-    const plan = row.number;
-    this.listed.delete(plan);
-    void askRoles(plan, row.action.role, this.where(), runtime.io).then((items) => {
-      this.listed.set(plan, items);
+    void openRoles(this.shownPanel(), number, () => this.where(), this.runtime?.io, this.asking).then((answer) => {
+      if (!answer) {
+        return;
+      }
+      this.listed.set(answer.number, answer.items);
       if (this.view) {
-        void this.view.webview.postMessage({ type: "roles", number: plan, items });
+        void this.view.webview.postMessage({ type: "roles", ...answer });
       }
     });
   }
+
+  /** The plans whose dry run for a ▾ runs now (#130). */
+  private readonly asking = new Set<string>();
 
   /** The items of the last dry run of each plan whose ▾ was opened (#114). */
   private readonly listed = new Map<string, RoleItem[]>();
@@ -446,6 +503,18 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     }
   }
 
+  /** "Show terminal", the icon of a card (#140): the plan's terminal, with the focus; says where it is gone. Runs nothing. */
+  private showTerminal(job: unknown): void {
+    if (!this.runtime) {
+      return;
+    }
+    try {
+      showTerminal(this.runtime.jobs, this.shownPanel(), job);
+    } catch (err) {
+      this.say(err);
+    }
+  }
+
   /** A terminal became the active one: where it is a job's tab, the job's row is selected, as the Explorer does (#85, f5). */
   activeTerminal(terminal: vscode.Terminal | undefined): void {
     const job = this.runtime ? activeJob(this.runtime.jobs, this.shownPanel(), terminal) : undefined;
@@ -455,20 +524,38 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   }
 
   /**
-   * Copies a job's whole hash (#67). The webview names the row, the job's index and the short hash it shows; the hash is
-   * the last reading's, never the webview's word, and nothing is copied where the reading has another job there. It
-   * runs nothing and writes nothing of `wb`. It copies at once, also while a read runs (the owner, 2026-12-04, #64).
+   * Copies the plan as `wb`'s commands take it (#103). The webview names the row and the short form it shows; what is
+   * copied is the last reading's, never the webview's word. It runs nothing and writes nothing of `wb`. It copies at once,
+   * also while a read runs (the owner, 2026-12-04, #64).
    */
-  private copy(number: unknown, job: unknown, shown: unknown): void {
+  private copy(number: unknown, shown: unknown): void {
     if (this.loaded?.state !== "shown") {
       return;
     }
-    const hash = hashOf(this.loaded.panel, number, job, shown);
-    if (hash === null) {
+    const plan = planToCopy(this.loaded.panel, number, shown);
+    if (plan === null) {
       return;
     }
-    void Promise.resolve(vscode.env.clipboard.writeText(hash)).then(
-      () => vscode.window.setStatusBarMessage(`Copied ${hash.slice(0, 12)}`, 2000),
+    void Promise.resolve(vscode.env.clipboard.writeText(plan)).then(
+      () => vscode.window.setStatusBarMessage(`Copied ${shortPlan(plan)}`, 2000),
+      (err: unknown) => this.say(err),
+    );
+  }
+
+  /**
+   * Copies the command of a row's next step (#106), as `copy` does a hash: the last reading's, never the webview's word,
+   * and nothing where the plan has moved on since the page showed it. It runs nothing.
+   */
+  private copyCommand(number: unknown, shown: unknown): void {
+    if (this.loaded?.state !== "shown") {
+      return;
+    }
+    const command = commandOf(this.loaded.panel, number, shown);
+    if (command === null) {
+      return;
+    }
+    void Promise.resolve(vscode.env.clipboard.writeText(command)).then(
+      () => vscode.window.setStatusBarMessage("Copied the command", 2000),
       (err: unknown) => this.say(err),
     );
   }
@@ -553,6 +640,7 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
   }
 
   dispose(): void {
+    this.wake.cancel();
     this.watchers.forEach((w) => w.dispose());
     for (const item of this.counts.values()) {
       item.dispose();

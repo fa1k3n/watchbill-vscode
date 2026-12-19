@@ -8,7 +8,7 @@ import { buildPanel, Panel } from "../panel/model";
 import { parseStatus } from "../wb/status";
 import { planOf, together } from "./golden";
 
-// #75: a row whose action is to answer shows VS Code's reply codicon by its gear, and no pill; the gear's menu holds
+// #75: a row whose action is to answer shows VS Code's question codicon by its gear, and no pill; the gear's menu holds
 // Answer… on that row alone, and both do what the pill did. The owner widened it the same day: Start <role> shows play and Accept shows check, in the same place and way; no row keeps a pill.
 
 const html = panelHtml("n", "x:");
@@ -134,9 +134,9 @@ const shown = (names: string[]) => {
 const A = (kind: string): string => (/^[aeiou]/.test(kind) ? "an" : "a");
 // One row of each kind of action, from the golden files of wb.
 const KINDS = [
-  { kind: "answer", file: "waiting_on_a_person", icon: "reply", name: /^Answer \d+ questions?$/ },
-  { kind: "start", file: "in_the_flow", icon: "play", name: /^Start coder$/ },
-  { kind: "accept", file: "plan_to_accept", icon: "check", name: /^Accept$/ },
+  { kind: "answer", file: "waiting_on_a_person", icon: "question", name: /^Answer \d+ questions?$/, step: /^Answer \d+ questions? \(wb answer \S+\)$/ },
+  { kind: "start", file: "in_the_flow", icon: "play", name: /^Start coder$/, step: /^Start the coder \(wb start coder \S+\)$/ },
+  { kind: "accept", file: "plan_to_accept", icon: "check", name: /^Accept$/, step: /^Accept the plan \(wb accept \S+\)$/ },
 ];
 const rowOfKind = (p: ReturnType<typeof shown>, icon: string): Node =>
   all(p.root).find((n) => has(n, "row") && all(n).some((c) => has(c, icon)))!;
@@ -148,8 +148,9 @@ for (const k of KINDS) {
     assert.ok(row, `the row has a ${k.icon} button`);
     const button = all(row).find((n) => has(n, k.icon))!;
     assert.equal(button.tag, "button");
-    assert.match(button.title as string, k.name);
-    assert.equal(button.attrs["aria-label"], button.title);
+    assert.match(button.attrs["aria-label"], k.name);
+    // #106: its tooltip is the step in words and the command.
+    assert.match(button.title as string, k.step);
     assert.equal(all(row).find((n) => has(n, "act")), undefined, "no pill");
     assert.ok(all(button).find((n) => n.tag === "svg"), "the icon is drawn");
   });
@@ -204,7 +205,7 @@ for (const k of KINDS) {
 
 test("the action buttons are drawn as the gear: 20 by 20, the icon 16, always shown, with the codicon paths and licence", () => {
   const rules = [...html.matchAll(/\n {2}([^\n{@]+?) \{([^}]*)\}/g)].map((m) => [m[1], m[2]]);
-  for (const icon of ["reply", "play", "check"]) {
+  for (const icon of ["question", "play", "check"]) {
     const rule = rules.find(([s]) => s.split(",").map((x) => x.trim()).includes(`.${icon}`));
     assert.ok(rule, `a rule names .${icon}`);
     assert.match(rule[1], /width: 20px; height: 20px/);
@@ -216,7 +217,7 @@ test("the action buttons are drawn as the gear: 20 by 20, the icon 16, always sh
   }
   // What the removed pill's test held: a hover background and a focus ring (and no colour of the button's own).
   for (const [state, token] of [[":hover", "--vscode-toolbar-hoverBackground"], [":focus-visible", "--vscode-focusBorder"]]) {
-    const rule = rules.find(([s, b]) => s.includes(`.reply${state}`) && b.includes(token));
+    const rule = rules.find(([s, b]) => s.includes(`.question${state}`) && b.includes(token));
     assert.ok(rule, state);
     for (const icon of ["play", "check"]) assert.ok(rule[0].split(",").map((x) => x.trim()).includes(`.${icon}${state}`), `${icon}${state}`);
   }

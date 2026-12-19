@@ -249,10 +249,10 @@ test("Accept in a workspace that is not trusted runs nothing, writes no line and
   assert.deepEqual(order, []);
 });
 
-test("Answer is still typed into a terminal as wb answer <job> --show", async () => {
+test("Answer is still typed into a terminal, as wb answer <plan> (#133)", async () => {
   const { made, rt, calls, jobsMade } = setup();
   await doAction(rt, trusted, "183", { kind: "answer" });
-  assert.deepEqual(made.flatMap((t) => t.sent), [`wb 'answer' '183' '--show'`]);
+  assert.deepEqual(made.flatMap((t) => t.sent), [`wb 'answer' '183'`]);
   assert.deepEqual(calls, []);
   assert.deepEqual(jobsMade, []);
 });

@@ -50,7 +50,10 @@ export class WbRefusal extends Error {
   constructor(
     readonly kind: RefusalKind,
     message: string,
-    /** What `wb` wrote, where the refusal is its exit status 2: kept so that all of it can be logged. */
+    /**
+     * What `wb` wrote, kept so that all of it can be logged. Two refusals carry it: `not-set-up`, exit status 2, and
+     * `refused`, exit status 1 of a dry run that gave no line of a role (#114).
+     */
     readonly outcome?: Outcome,
   ) {
     super(message);

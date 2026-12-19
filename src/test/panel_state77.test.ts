@@ -10,6 +10,9 @@ import { Line, planOf, together } from "./golden";
 // badge on the icon's corner ("99+" above 99) with a name in words; line 2 of an answer row says "Needs you", while the
 // row's accessible name still says the count and the action in words; the running icon spins unless motion is reduced.
 
+// The card says a time as the person's clock has it; the tests read it on UTC's.
+process.env.TZ = "UTC";
+
 const html = panelHtml("n", "x:");
 
 /** A small stand-in for the page's DOM: enough to draw the rows and to see the focus and the scroll. */
@@ -199,7 +202,8 @@ const KINDS: { icon: string; codicon: string; plan: Line; start: string }[] = [
   { icon: "person", codicon: "person", plan: planOf("needs_person_no_question"), start: "M9.342 4.53549C9.597" },
   { icon: "look", codicon: "eye", plan: planOf("named_by_its_job"), start: "M2.98444 8.62471L2.98346" },
   { icon: "running", codicon: "sync", plan: planOf("running"), start: "M14 3.5V6.5C14 6.78" },
-  { icon: "next", codicon: "circle-outline", plan: planOf("in_the_flow"), start: "M8 12C10.2091 12" },
+  { icon: "next", codicon: "circle-outline", plan: { ...planOf("in_the_flow"), stage: "planned" }, start: "M8 12C10.2091 12" },
+  { icon: "ready", codicon: "pass", plan: planOf("in_the_flow"), start: "M10.6484 5.64648C10.8434 5.45148" },
   { icon: "waits", codicon: "clock", plan: planOf("waits"), start: "M7.99909 3C10.7605 3" },
   { icon: "unread", codicon: "warning", plan: { ...planOf("not_read") }, start: "M14.831 11.965L9.206 1.714" },
   { icon: "other", codicon: "circle-outline", plan: { ...planOf("in_the_flow"), waits_for: null }, start: "M8 12C10.2091 12" },
@@ -288,7 +292,7 @@ test("line 2 of an answer row says Needs you, and the row's accessible name says
 });
 
 test("the role stays in words on line 2, with no icon per role", () => {
-  assert.equal(all(drawn(planOf("running")).row).find((n) => has(n, "says"))!.text, "Running: coder, round 1".replace("coder", "reviewer"));
+  assert.equal(all(drawn(planOf("running")).row).find((n) => has(n, "says"))!.text, "Running: reviewer round 1 · since 11-14 22:13");
   assert.equal(all(drawn(planOf("in_the_flow")).row).find((n) => has(n, "says"))!.text, "Next: coder, not started");
 });
 

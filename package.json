@@ -97,6 +97,18 @@
         "icon": "$(expand-all)"
       },
       {
+        "command": "watchbill.showDone",
+        "title": "Show done plans",
+        "category": "Watchbill",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "watchbill.hideDone",
+        "title": "Hide done plans",
+        "category": "Watchbill",
+        "icon": "$(filter-filled)"
+      },
+      {
         "command": "watchbill.newPlan",
         "title": "New plan…",
         "category": "Watchbill",
@@ -105,6 +117,11 @@
       {
         "command": "watchbill.addJob",
         "title": "Add a job…",
+        "category": "Watchbill"
+      },
+      {
+        "command": "watchbill.removePlan",
+        "title": "Remove plan…",
         "category": "Watchbill"
       },
       {
@@ -149,6 +166,16 @@
           "command": "watchbill.refresh",
           "when": "view == watchbill.panel",
           "group": "navigation"
+        },
+        {
+          "command": "watchbill.showDone",
+          "when": "view == watchbill.panel && !watchbill.showDone",
+          "group": "navigation@2"
+        },
+        {
+          "command": "watchbill.hideDone",
+          "when": "view == watchbill.panel && watchbill.showDone",
+          "group": "navigation@2"
         },
         {
           "command": "watchbill.refresh",
@@ -204,8 +231,13 @@
         },
         {
           "command": "watchbill.addJob",
-          "when": "webviewId == 'watchbill.panel' && webviewSection == 'job'",
+          "when": "webviewId == 'watchbill.panel' && webviewSection == 'job' && !done",
           "group": "2_plan@1"
+        },
+        {
+          "command": "watchbill.removePlan",
+          "when": "webviewId == 'watchbill.panel' && webviewSection == 'job' && !done",
+          "group": "9_remove@1"
         }
       ],
       "view/item/context": [
@@ -299,11 +331,23 @@
           "when": "view.watchbill.panel.visible"
         },
         {
+          "command": "watchbill.showDone",
+          "when": "view.watchbill.panel.visible && !watchbill.showDone"
+        },
+        {
+          "command": "watchbill.hideDone",
+          "when": "view.watchbill.panel.visible && watchbill.showDone"
+        },
+        {
           "command": "watchbill.newPlan",
           "when": "watchbill.hasRepository && !watchbill.notSetUp"
         },
         {
           "command": "watchbill.addJob",
+          "when": "false"
+        },
+        {
+          "command": "watchbill.removePlan",
           "when": "false"
         },
         {

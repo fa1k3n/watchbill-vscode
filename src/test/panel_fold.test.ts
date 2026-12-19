@@ -28,32 +28,19 @@ test("folded out by the icon, the fold-out is in place under the row, a little n
   assert.match(rule(".row"), /flex-wrap: wrap/);
 });
 
-test("the hover fold-out lies over the rows below, with a shadow", () => {
-  const p = rule(".out.peek");
-  assert.match(p, /position: absolute/);
-  assert.match(p, /box-shadow: [^;]*--vscode-widget-shadow/);
-  assert.match(p, /z-index/);
-});
-
-test("the fold-out holds the letters and what they say, the stage, rounds, branch and commits not pushed, jobs, last session, and Next", () => {
+test("the fold-out holds the letters and what they say, the plan, stage, rounds, branch and commits not pushed, jobs, last session, and Next", () => {
   assert.match(html, /el\("span", "glyph", r\.badge\)/);
   assert.match(html, /el\("span", "quiet", d\.meaning\)/);
-  for (const field of ["Stage", "Rounds", "Branch", "Jobs", "Last session", "Next"]) {
+  for (const field of ["Plan", "Stage", "Rounds", "Branch", "Jobs", "Last session", "Next"]) {
     assert.match(html, new RegExp(`\\["${field}", `), field);
   }
   assert.match(html, /" not pushed"/);
   assert.doesNotMatch(html, /\["Waits for", /);
 });
 
-test("Next is a link in the theme's link colour (what a click sends is tested in panel_page66.test.ts)", () => {
-  assert.match(rule(".out .next"), /color: var\(--vscode-textLink-foreground\)/);
-});
-
-test("the hover fold-out uses the theme's hover colours, and its parts are lines apart", () => {
-  const out = rule(".out.peek");
-  assert.match(out, /background: var\(--vscode-editorHoverWidget-background\)/);
-  assert.match(out, /color: var\(--vscode-editorHoverWidget-foreground\)/);
-  assert.match(out, /border: 1px solid var\(--vscode-editorHoverWidget-border\)/);
+test("Next is text in the editor's font, in the fold-out's own colour (#106)", () => {
+  assert.match(rule(".out .next"), /font-family: var\(--vscode-editor-font-family\)/);
+  assert.doesNotMatch(rule(".out .next"), /color|cursor|text-decoration/);
 });
 
 test("the hover card has gone: no tooltip card, no card element", () => {

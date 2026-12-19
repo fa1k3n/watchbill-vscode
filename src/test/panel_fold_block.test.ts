@@ -4,7 +4,7 @@ import { panelHtml } from "../panel/html";
 
 // #61, the owner on 2026-12-03 after the build at 19861a2: a row folded out "just floats". The row and its fold-out
 // are one block; the fold-out has no box of its own, starts at the name, has a guide line, and takes the selection's
-// colours. The hover fold-out stays as it was.
+// colours. The hover fold-out went with #145.
 
 const html = panelHtml("n", "x:");
 const rule = (selector: string): string => {
@@ -25,7 +25,7 @@ test("the fold-out in place has no box of its own: no border, no fill, no shadow
   assert.match(out, /box-shadow: none/);
   assert.match(out, /border-radius: 0/);
   assert.match(out, /color: inherit/);
-  // What both fold-outs share holds no box: the box is the hover's alone.
+  // What every fold-out shares holds no box.
   assert.doesNotMatch(rule(".out"), /background|border|box-shadow/);
 });
 
@@ -43,7 +43,7 @@ test("its parts are parted by thin lines in VS Code's quiet border colour", () =
 test("its text starts at the left edge of the row's name", () => {
   const start = px(rule(".state"), "width") + Number(/gap: 0 (\d+)px/.exec(rule(".row"))?.[1]);
   assert.equal(px(rule(".out.inplace"), "margin-left"), start);
-  // The padding of its head and parts is shared with the hover's fold-out, so that nothing moves between the two (#67).
+  // The padding is on its head and parts (#67).
   assert.match(rule(".out .head"), /padding: \d+px 0/);
   assert.match(rule(".out dl"), /padding: \d+px 0/);
 });
@@ -54,7 +54,7 @@ test("a guide line runs from under the row's icon down beside the fold-out, cent
   assert.match(under, /left: calc\(50% - 1px\)/);
   const beside = rule(".out.inplace::before");
   // Both at the middle of the icon: the guide beside the fold-out, 1 px wide, lies on the pixel just left of the middle
-  // (#67), as the 2 px line did before it, so that the hover's box still has its left edge where the guide is.
+  // (#67), as the 2 px line did before it.
   const left = Number(/left: -(\d+)px/.exec(beside)?.[1]);
   assert.equal(left, px(rule(".out.inplace"), "margin-left") - px(rule(".state"), "width") / 2 + 1);
 });
@@ -141,9 +141,8 @@ test("selected, the fold-out takes the selection's foreground, active with the f
   assert.match(rule(".out dt"), /opacity: \.\d/);
 });
 
-test("selected, nothing in the fold-out has a background of its own, and its link is in the selection's colour", () => {
+test("selected, nothing in the fold-out has a background of its own", () => {
   assert.match(rule(".row.selected .out.inplace code, .row.selected .out.inplace .badge"), /background: transparent/);
-  assert.match(rule(".row.selected .out.inplace .next"), /color: inherit/);
 });
 
 test("the selection of a list without the focus is in the theme's inactive selection colours", () => {
@@ -153,13 +152,4 @@ test("the selection of a list without the focus is in the theme's inactive selec
   const active = rule(".list:focus-within .row.selected");
   assert.match(active, /background: var\(--vscode-list-activeSelectionBackground\)/);
   assert.match(active, /color: var\(--vscode-list-activeSelectionForeground\)/);
-});
-
-test("the hover fold-out keeps its box: the hover colours, the border, the shadow, over the rows below", () => {
-  const p = rule(".out.peek");
-  assert.match(p, /background: var\(--vscode-editorHoverWidget-background\)/);
-  assert.match(p, /color: var\(--vscode-editorHoverWidget-foreground\)/);
-  assert.match(p, /border: 1px solid var\(--vscode-editorHoverWidget-border\)/);
-  assert.match(p, /box-shadow: [^;]*--vscode-widget-shadow/);
-  assert.match(p, /position: absolute/);
 });

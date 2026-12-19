@@ -20,6 +20,15 @@ export interface RoleItem {
   command: string;
 }
 
+/** What the open ▾ is told: its items, or where there are none, one line that says why (#130). */
+export interface RolesAnswer {
+  items: RoleItem[];
+  line: string | null;
+}
+
+/** Said where the dry run ended well and gave no line of a role (#130). */
+export const NO_ROLE = "wb gave no role for this plan.";
+
 /** Said where `wb` would not start a role and gives no words for it. */
 const NO_WORDS = "wb would not start it now";
 

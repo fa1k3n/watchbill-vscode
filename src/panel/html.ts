@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { agoOf } from "./last";
-import { formatWait, GROUP_KEYS, peekTop } from "./model";
+import { formatWait, GROUP_KEYS } from "./model";
+import { NO_ROLE } from "./roles";
 
 /** A nonce for the page's content security policy: 16 random bytes. */
 export function makeNonce(): string {
@@ -61,6 +62,9 @@ export function panelHtml(nonce: string, cspSource: string): string {
   body.vscode-reduce-motion .spin { animation: none; }
   .state.needs { color: var(--vscode-editorWarning-foreground); }
   .state.unread { color: var(--vscode-errorForeground); }
+  /* An accepted plan ready to go on, and its stage word: the green of a passed test, the theme's own (#150). */
+  .state.ready { color: var(--vscode-testing-iconPassed); }
+  .stage.ready { color: var(--vscode-testing-iconPassed); }
   .line1 { display: flex; align-items: center; gap: 6px; height: var(--line); }
   .title { flex: 1; min-width: 0; line-height: var(--line); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .age { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: 11px; opacity: .7; }
@@ -70,7 +74,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .line3 .where { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 3px; opacity: .7; overflow: hidden; white-space: nowrap; }
   .line3 .where span { overflow: hidden; text-overflow: ellipsis; }
   .gear { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
-  .reply, .play, .check { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
+  .question, .play, .check, .terminal { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
   /* The ▶ and its ▾ are one split button, as VS Code's own (Source Control's Commit, Run and Debug's start) (#114). */
   .roles { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 20px; margin-left: -6px; padding: 0; border: 0; border-radius: 0 3px 3px 0; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
   /* The line between the two parts, as VS Code's split buttons draw it (the review of PR #116, f6). */
@@ -79,20 +83,33 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .row.selected .roles { color: inherit; }
   .roles:hover, .roles[aria-expanded="true"] { background: var(--vscode-toolbar-hoverBackground); }
   .roles:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
-  .rolemenu { position: fixed; z-index: 4; min-width: 180px; max-width: calc(100vw - 16px); padding: 4px 0; background: var(--vscode-menu-background); color: var(--vscode-menu-foreground); border: 1px solid var(--vscode-menu-border, var(--vscode-widget-border, transparent)); border-radius: 3px; box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent); }
-  .rolemenu button { display: flex; width: 100%; gap: 12px; padding: 3px 10px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .rolemenu { position: fixed; z-index: 4; box-sizing: border-box; min-width: 180px; max-height: calc(100vh - 16px); overflow-y: auto; padding: 4px 0; background: var(--vscode-menu-background); color: var(--vscode-menu-foreground); border: 1px solid var(--vscode-menu-border, var(--vscode-widget-border, transparent)); border-radius: 3px; box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent); }
+  .rolemenu[hidden] { display: none; }
+  /* While wb is asked, and where it gives no role: one quiet line in the menu's place (#130). */
+  .rolemenu .asked { padding: 3px 10px; opacity: .8; overflow-wrap: anywhere; }
+  .rolemenu button { display: flex; flex-wrap: wrap; width: 100%; gap: 0 12px; padding: 3px 10px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .rolemenu button:hover:not(.refused), .rolemenu button:focus-visible { background: var(--vscode-menu-selectionBackground); color: var(--vscode-menu-selectionForeground); outline: none; }
   /* Greyed as VS Code greys a menu's item it cannot do, yet reached by the keys and read (the review of PR #116, f2). */
-  .rolemenu button.refused { opacity: .5; cursor: default; }
+  .rolemenu button.refused { color: var(--vscode-disabledForeground, inherit); cursor: default; }
+  /* wb's reason, under the name of the role it refuses: quieter than a name, and not greyed, so that it is read (#130). */
+  .rolemenu .why { flex-basis: 100%; font-size: 11px; color: var(--vscode-descriptionForeground); white-space: pre-line; overflow-wrap: anywhere; }
+  .rolemenu button.refused:focus-visible .why { color: inherit; }
   .rolemenu button.next { font-weight: 600; }
   .rolemenu .mark { margin-left: auto; font-weight: 400; opacity: .7; }
   .chevron { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 18px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
-  .row.selected .gear, .row.selected .reply, .row.selected .play, .row.selected .check, .row.selected .chevron { color: inherit; }
-  .gear:hover, .reply:hover, .play:hover, .check:hover, .chevron:hover { background: var(--vscode-toolbar-hoverBackground); }
-  .gear:focus-visible, .reply:focus-visible, .play:focus-visible, .check:focus-visible, .chevron:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
+  .row.selected .gear, .row.selected .question, .row.selected .play, .row.selected .check, .row.selected .terminal, .row.selected .chevron { color: inherit; }
+  .gear:hover, .question:hover, .play:hover, .check:hover, .terminal:hover, .chevron:hover { background: var(--vscode-toolbar-hoverBackground); }
+  .gear:focus-visible, .question:focus-visible, .play:focus-visible, .check:focus-visible, .terminal:focus-visible, .chevron:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
   .gear svg { width: 16px; height: 16px; }
-  .reply svg, .play svg, .check svg { width: 16px; height: 16px; }
+  .question svg, .play svg, .check svg, .terminal svg { width: 16px; height: 16px; }
   .chevron svg { width: 16px; height: 16px; }
+  /* Show terminal, on the row hovered, selected or with the focus, as VS Code's lists show a row's actions (#140). */
+  .tab { display: none; }
+  .row:hover .tab, .row.selected .tab, .row:focus-within .tab { display: inline-flex; }
+  .row .tab.shown { display: inline-flex; }
+  /* The branch is cut before the stage, where the words take their room. */
+  .line3 .where:has(+ .elsewhere) > span:first-child { flex: none; }
+  .line3 .elsewhere { flex: 0 1 auto; min-width: 0; max-width: 65%; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .badge { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 16px; line-height: 16px; min-width: 22px; text-align: center; font-family: var(--vscode-editor-font-family); font-size: 11px; padding: 0 4px; border-radius: 3px; background: var(--vscode-textCodeBlock-background); color: inherit; }
   .badge.bad { background: transparent; color: var(--vscode-errorForeground); border: 1px solid var(--vscode-errorForeground); }
   .badge.bad .glyph { display: inline-block; transform: translateY(0.2em); }
@@ -100,9 +117,6 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .out .head { display: flex; align-items: center; gap: 8px; padding: 4px 0 8px; }
   .out .quiet { opacity: .8; font-size: 11px; }
   .out dl { display: grid; grid-template-columns: minmax(84px, max-content) 1fr; gap: 3px 8px; margin: 0; padding: 8px 0; }
-  .out.peek { box-sizing: border-box; position: absolute; z-index: 3; margin: 0; padding: 0 4px 0 26px; background: var(--vscode-editorHoverWidget-background); color: var(--vscode-editorHoverWidget-foreground); border: 1px solid var(--vscode-editorHoverWidget-border); border-radius: 3px; box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent); }
-  .out.peek[hidden] { display: none; }
-  .out.peek dl { border-top: 1px solid var(--vscode-editorHoverWidget-border); }
   .out.inplace { box-sizing: border-box; position: relative; flex-basis: calc(100% - 42px); margin-left: 42px; margin-top: 2px; background: none; border: 0; border-radius: 0; box-shadow: none; color: inherit; }
   .row.open { --guide: var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35))); }
   .row.open:hover, .row.open.selected { --guide: var(--vscode-tree-indentGuidesStroke, var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35)))); }
@@ -116,7 +130,6 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .row.selected .out.inplace { color: var(--vscode-list-inactiveSelectionForeground, var(--vscode-foreground)); }
   .list:focus-within .row.selected .out.inplace { color: var(--vscode-list-activeSelectionForeground); }
   .row.selected .out.inplace code, .row.selected .out.inplace .badge { background: transparent; }
-  .row.selected .out.inplace .next { color: inherit; text-decoration: underline; }
   .out dt { opacity: .7; }
   .out dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   .out dd svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 3px; }
@@ -124,17 +137,13 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .out .part { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
   .out .unit { display: inline-flex; max-width: 100%; white-space: nowrap; vertical-align: top; }
   .out .unit .part { min-width: 0; }
-  .out .unit code { flex: none; }
   .out .dot { flex: none; }
   .out .copy { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 18px; height: 16px; margin-left: 1px; border-radius: 3px; color: var(--vscode-descriptionForeground); cursor: pointer; vertical-align: top; }
   .out dd .copy svg { width: 14px; height: 14px; margin: 0; vertical-align: 0; }
   .out .copy:hover { color: var(--vscode-foreground); background: var(--vscode-toolbar-hoverBackground); }
   .out .copy:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
   .row.selected .out.inplace .copy { color: inherit; }
-  .out .next { font-family: var(--vscode-editor-font-family); font-size: 11px; color: var(--vscode-textLink-foreground); text-decoration: none; cursor: pointer; }
-  .out .next .part { text-decoration: inherit; }
-  .out .next:hover { color: var(--vscode-textLink-activeForeground); text-decoration: underline; }
-  .out .next:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
+  .out .next { font-family: var(--vscode-editor-font-family); font-size: 11px; }
   .line { margin: 12px 0; }
   .top > .line { margin-top: 0; }
   .read { margin: 0 0 4px; font-size: 11px; color: var(--vscode-descriptionForeground); }
@@ -169,8 +178,6 @@ export function panelHtml(nonce: string, cspSource: string): string {
   ${formatWait.toString()}
 
   ${agoOf.toString()}
-
-  ${peekTop.toString()}
 
   // The waits count on this page's own clock from the second each began; nothing here asks wb.
   const tick = () => {
@@ -233,8 +240,12 @@ export function panelHtml(nonce: string, cspSource: string): string {
     look: EYE,
     running: SYNC,
     next: CIRCLE_OUTLINE,
+    // An accepted plan ready to go on (#150): pass, in the green of a passed test.
+    ready: PASS,
     waits: HISTORY,
     unread: WARNING,
+    // A plan that is done (#126): pass, VS Code's mark of what is passed or completed.
+    done: PASS,
     other: CIRCLE_OUTLINE,
   };
   const CLOCK = "M8 2.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11z M8 5v3l2 1.3";
@@ -246,10 +257,14 @@ export function panelHtml(nonce: string, cspSource: string): string {
   const GEAR = "M12 9C10.3425 9 9.00002 10.3425 9.00002 12C9.00002 13.6575 10.3425 15 12 15C13.6575 15 15 13.6575 15 12C15 10.3425 13.6575 9 12 9ZM12 13.5C11.172 13.5 10.5 12.828 10.5 12C10.5 11.172 11.172 10.5 12 10.5C12.828 10.5 13.5 11.172 13.5 12C13.5 12.828 12.828 13.5 12 13.5ZM21.8475 14.5725L19.9185 12.942C19.8675 12.8985 19.8195 12.8505 19.776 12.7995C19.332 12.279 19.3965 11.5005 19.9185 11.058L21.8475 9.4275C22.0395 9.2655 22.113 9.0045 22.0365 8.766C21.579 7.3545 20.823 6.06 19.8285 4.962C19.7085 4.83 19.5405 4.758 19.368 4.758C19.2975 4.758 19.227 4.77 19.1595 4.794L16.779 5.6415C16.716 5.664 16.65 5.682 16.584 5.694C16.509 5.7075 16.434 5.715 16.3605 5.715C15.7725 5.715 15.2505 5.298 15.141 4.701L14.6865 2.223C14.6415 1.977 14.451 1.782 14.205 1.7295C13.485 1.5765 12.7485 1.5 12.0015 1.5C11.2545 1.5 10.5165 1.578 9.79652 1.7295C9.55052 1.782 9.36002 1.977 9.31502 2.223L8.86202 4.701C8.85002 4.767 8.83202 4.8315 8.80952 4.8945C8.62802 5.4 8.15102 5.715 7.64102 5.715C7.50302 5.715 7.36202 5.691 7.22402 5.643L4.84352 4.7955C4.77602 4.7715 4.70402 4.7595 4.63502 4.7595C4.46252 4.7595 4.29452 4.8315 4.17452 4.9635C3.17852 6.0615 2.42402 7.356 1.96502 8.7675C1.88702 9.006 1.96202 9.267 2.15402 9.429L4.08302 11.0595C4.13402 11.103 4.18202 11.151 4.22552 11.202C4.66952 11.7225 4.60502 12.501 4.08302 12.9435L2.15402 14.574C1.96202 14.736 1.88852 14.997 1.96502 15.2355C2.42252 16.647 3.17852 17.9415 4.17452 19.0395C4.29452 19.1715 4.46252 19.2435 4.63502 19.2435C4.70552 19.2435 4.77602 19.2315 4.84352 19.2075L7.22402 18.36C7.28702 18.3375 7.35302 18.3195 7.41902 18.3075C7.49402 18.294 7.56902 18.288 7.64252 18.288C8.23052 18.288 8.75252 18.705 8.86202 19.302L9.31502 21.78C9.36002 22.026 9.55052 22.221 9.79652 22.2735C10.5165 22.4265 11.2545 22.503 12.0015 22.503C12.7485 22.503 13.4865 22.425 14.205 22.2735C14.451 22.221 14.6415 22.026 14.6865 21.78L15.141 19.302C15.153 19.236 15.171 19.1715 15.1935 19.1085C15.375 18.603 15.852 18.288 16.362 18.288C16.5 18.288 16.641 18.312 16.779 18.36L19.158 19.2075C19.227 19.2315 19.2975 19.2435 19.3665 19.2435C19.539 19.2435 19.707 19.1715 19.827 19.0395C20.823 17.9415 21.5775 16.647 22.035 15.2355C22.113 14.997 22.038 14.736 21.846 14.574L21.8475 14.5725ZM19.092 17.589L17.2815 16.944C16.9845 16.839 16.6755 16.785 16.362 16.785C15.2085 16.785 14.1705 17.514 13.782 18.5985C13.731 18.738 13.6935 18.882 13.6665 19.029L13.3215 20.9055C12.8865 20.9685 12.444 21 12.0015 21C11.559 21 11.1165 20.9685 10.68 20.904L10.3365 19.0275C10.098 17.727 8.96552 16.7835 7.64252 16.7835C7.48052 16.7835 7.31552 16.7985 7.14902 16.8285C7.00352 16.8555 6.86102 16.893 6.72002 16.9425L4.90952 17.5875C4.35752 16.896 3.91652 16.1385 3.59102 15.321L5.05202 14.0865C5.61152 13.614 5.95202 12.951 6.01202 12.222C6.07202 11.493 5.84252 10.785 5.36702 10.227C5.27102 10.1145 5.16452 10.008 5.05202 9.912L3.59102 8.6775C3.91652 7.86 4.35752 7.101 4.90952 6.411L6.72002 7.056C7.01702 7.161 7.32602 7.215 7.64102 7.215C8.79452 7.215 9.83252 6.486 10.221 5.4015C10.272 5.2605 10.3095 5.1165 10.3365 4.971L10.68 3.0945C11.1165 3.0315 11.559 2.9985 12.0015 2.9985C12.444 2.9985 12.8865 3.03 13.3215 3.093L13.665 4.9695C13.9035 6.27 15.036 7.2135 16.359 7.2135C16.521 7.2135 16.686 7.1985 16.851 7.1685C16.9965 7.1415 17.1405 7.104 17.2815 7.0545L19.092 6.4095C19.644 7.0995 20.085 7.8585 20.4105 8.676L18.951 9.9105C18.3915 10.383 18.0495 11.046 17.991 11.775C17.931 12.504 18.1605 13.2135 18.636 13.77C18.7335 13.884 18.8385 13.989 18.9525 14.085L20.4135 15.3195C20.088 16.137 19.647 16.896 19.095 17.586L19.092 17.589Z";
   // Path from microsoft/vscode-codicons (copy), (c) Microsoft Corporation, CC BY 4.0.
   const COPY = "M3 5V12.73C2.4 12.38 2 11.74 2 11V5C2 2.79 3.79 1 6 1H9C9.74 1 10.38 1.4 10.73 2H6C4.35 2 3 3.35 3 5ZM11 15H6C4.897 15 4 14.103 4 13V5C4 3.897 4.897 3 6 3H11C12.103 3 13 3.897 13 5V13C13 14.103 12.103 15 11 15ZM12 5C12 4.448 11.552 4 11 4H6C5.448 4 5 4.448 5 5V13C5 13.552 5.448 14 6 14H11C11.552 14 12 13.552 12 13V5Z";
-  // Paths from microsoft/vscode-codicons at 07e1e11163078a39a6bc74db97f3981394e0bd8e (reply, play, check; the tag 0.0.46 is not published), (c) Microsoft Corporation, CC BY 4.0.
-  const REPLY = "M6.35355 3.64645C6.54882 3.84171 6.54882 4.15829 6.35355 4.35355L3.70711 7H8.5C11.5376 7 14 9.46243 14 12.5C14 12.7761 13.7761 13 13.5 13C13.2239 13 13 12.7761 13 12.5C13 10.0147 10.9853 8 8.5 8H3.70711L6.35355 10.6464C6.54882 10.8417 6.54882 11.1583 6.35355 11.3536C6.15829 11.5488 5.84171 11.5488 5.64645 11.3536L2.14645 7.85355C1.95118 7.65829 1.95118 7.34171 2.14645 7.14645L5.64645 3.64645C5.84171 3.45118 6.15829 3.45118 6.35355 3.64645Z";
+  // Paths from microsoft/vscode-codicons at 07e1e11163078a39a6bc74db97f3981394e0bd8e (question, play, check; the tag 0.0.46 is not published), (c) Microsoft Corporation, CC BY 4.0.
+  const QUESTION = "M8 11C8.41421 11 8.75 11.3358 8.75 11.75C8.75 12.1642 8.41421 12.5 8 12.5C7.58579 12.5 7.25 12.1642 7.25 11.75C7.25 11.3358 7.58579 11 8 11ZM8 4C9.262 4 10.25 4.988 10.25 6.25C10.25 7.333 9.68352 7.89852 9.22852 8.35352C8.82052 8.76052 8.5 9.082 8.5 9.75C8.5 10.026 8.276 10.25 8 10.25C7.724 10.25 7.5 10.026 7.5 9.75C7.5 8.667 8.06648 8.10148 8.52148 7.64648C8.92948 7.23948 9.25 6.918 9.25 6.25C9.25 5.538 8.712 5 8 5C7.288 5 6.75 5.538 6.75 6.25C6.75 6.526 6.526 6.75 6.25 6.75C5.974 6.75 5.75 6.526 5.75 6.25C5.75 4.988 6.738 4 8 4ZM8 1C11.86 1 15 4.14 15 8C15 11.86 11.86 15 8 15C4.14 15 1 11.86 1 8C1 4.14 4.14 1 8 1ZM8 2C4.691 2 2 4.691 2 8C2 11.309 4.691 14 8 14C11.309 14 14 11.309 14 8C14 4.691 11.309 2 8 2Z";
   const PLAY = "M4.74514 3.06414C4.41183 2.87665 4 3.11751 4 3.49993V12.5002C4 12.8826 4.41182 13.1235 4.74512 12.936L12.7454 8.43601C13.0852 8.24486 13.0852 7.75559 12.7454 7.56443L4.74514 3.06414ZM3 3.49993C3 2.35268 4.2355 1.63011 5.23541 2.19257L13.2357 6.69286C14.2551 7.26633 14.2551 8.73415 13.2356 9.30759L5.23537 13.8076C4.23546 14.37 3 13.6474 3 12.5002V3.49993Z";
   const CHECK = "M13.6572 3.13573C13.8583 2.9465 14.175 2.95614 14.3643 3.15722C14.5535 3.35831 14.5438 3.675 14.3428 3.86425L5.84277 11.8642C5.64597 12.0494 5.33756 12.0446 5.14648 11.8535L1.64648 8.35351C1.45121 8.15824 1.45121 7.84174 1.64648 7.64647C1.84174 7.45121 2.15825 7.45121 2.35351 7.64647L5.50976 10.8027L13.6572 3.13573Z";
+  // Path from microsoft/vscode-codicons at 07e1e11163078a39a6bc74db97f3981394e0bd8e (terminal), (c) Microsoft Corporation, CC BY 4.0; drawn on 24 by 24.
+  const TERMINAL = "M18.75 1.5H5.25C3.1815 1.5 1.5 3.183 1.5 5.25V18.75C1.5 20.8185 3.1815 22.5 5.25 22.5H18.75C20.8185 22.5 22.5 20.8185 22.5 18.75V5.25C22.5 3.183 20.8185 1.5 18.75 1.5ZM21 18.75C21 19.9905 19.9905 21 18.75 21H5.25C4.0095 21 3 19.9905 3 18.75V5.25C3 4.0095 4.0095 3 5.25 3H18.75C19.9905 3 21 4.0095 21 5.25V18.75ZM10.281 13.281L5.781 17.781C5.634 17.928 5.442 18 5.25 18C5.058 18 4.866 17.9265 4.719 17.781C4.4265 17.4885 4.4265 17.013 4.719 16.7205L8.688 12.7515L4.719 8.7825C4.4265 8.49 4.4265 8.0145 4.719 7.722C5.0115 7.4295 5.487 7.4295 5.7795 7.722L10.2795 12.222C10.572 12.5145 10.572 12.99 10.2795 13.2825L10.281 13.281ZM19.5 17.25C19.5 17.664 19.164 18 18.75 18H11.25C10.836 18 10.5 17.664 10.5 17.25C10.5 16.836 10.836 16.5 11.25 16.5H18.75C19.164 16.5 19.5 16.836 19.5 17.25Z";
+  // What a card says where its round runs outside this window (#140): never where, as the extension cannot know.
+  const ELSEWHERE = "runs in another terminal";
   function codicon(path, size = 16) {
     const svg = svgOf(path);
     svg.setAttribute("viewBox", "0 0 " + size + " " + size);
@@ -257,7 +272,23 @@ export function panelHtml(nonce: string, cspSource: string): string {
     return svg;
   }
 
-  // The fold-out of a row (#61): what wb status gives of the job, and Next, the command of its action, as a link.
+  // VS Code's codicon copy, always shown, is the button, as in VS Code's hovers: a click on it, or Enter or Space, sends
+  // the message (#67, #106). The message says what the page shows, and the extension copies from its last reading.
+  function copyButton(name, title, number, key, message) {
+    const button = el("span", "copy");
+    button.setAttribute("role", "button");
+    button.setAttribute("aria-label", name);
+    button.title = title;
+    button.tabIndex = 0;
+    button.append(codicon(COPY));
+    const copy = (e) => { e.preventDefault(); e.stopPropagation(); vscode.postMessage(message); };
+    button.onclick = copy;
+    button.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") copy(e); };
+    mark(button, number, key);
+    return button;
+  }
+
+  // The fold-out of a row (#61): what wb status gives of the job, and Next, the command of its action, as text.
   function fillFoldOut(box, r) {
     const d = r.foldOut;
     const head = el("div", "head");
@@ -278,38 +309,19 @@ export function panelHtml(nonce: string, cspSource: string): string {
       }
       if (dl.childElementCount > 0) box.append(dl);
     };
-    // Each job is one unit: its name, cut where it is too wide, held to its hash, and the comma after them (#67).
-    const jobs = [];
-    d.jobs.forEach((j, i) => {
-      // VS Code's codicon copy, right after the hash and always shown, is the button, as in VS Code's hovers: a click
-      // on it, or Enter or Space, copies the whole hash (#67). The page names the row, the job's index and the short
-      // hash it shows, and the extension takes the hash from its last reading.
-      const short = j.hash.slice(0, 12);
-      const hash = el("code", "hash", short);
-      const button = el("span", "copy");
-      button.setAttribute("role", "button");
-      button.setAttribute("aria-label", "Copy hash " + short);
-      button.title = "Copy hash";
-      button.tabIndex = 0;
-      button.append(codicon(COPY));
-      const copy = (e) => { e.preventDefault(); e.stopPropagation(); vscode.postMessage({ type: "copy", number: r.number, job: i, shown: short }); };
-      button.onclick = copy;
-      button.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") copy(e); };
-      mark(button, r.number, "copy " + i);
-      const unit = el("span", "unit");
-      if (j.name) {
-        const name = el("span", "part", j.name);
-        cutTitle(name, j.name);
-        unit.append(name, el("span", "dot", "\u00A0"));
-      }
-      unit.append(hash, button);
-      if (i < d.jobs.length - 1) {
-        unit.append(el("span", "dot", ","));
-        jobs.push(unit, document.createTextNode(" "));
-      } else {
-        jobs.push(unit);
-      }
-    });
+    // The plan as wb's commands take it, and right after it the icon that copies the whole of it (#103): the page names the
+    // row and what it shows.
+    const plan = el("span", "unit");
+    const short = el("code", "part", d.plan);
+    cutTitle(short, d.plan);
+    plan.append(short, copyButton("Copy plan", "Copy plan", r.number, "copy", { type: "copy", number: r.number, shown: d.plan }));
+    // The jobs by their count, as wb gives a job no name: their hashes are only in the hover, as a hash here would be taken
+    // for the plan's (#103).
+    let jobs = null;
+    if (d.jobs.length > 0) {
+      jobs = el("span", "part", d.jobs.length + (d.jobs.length === 1 ? " job" : " jobs"));
+      jobs.title = d.jobs.join(", ");
+    }
     let branch = null;
     if (d.branch) {
       const name = el("span", "part");
@@ -317,18 +329,18 @@ export function panelHtml(nonce: string, cspSource: string): string {
       cutTitle(name, d.branch);
       branch = parts([name, d.unpushed + " not pushed"]);
     }
-    part([["Stage", d.stage], ["Rounds", d.rounds ? parts(d.rounds, ",") : null], ["Branch", branch], ["Jobs", d.jobs.length > 0 ? jobs : null]]);
-    let link = null;
+    part([["Plan", plan], ["Stage", d.stage], ["Rounds", d.rounds ? parts(d.rounds, ",") : null], ["Branch", branch], ["Jobs", jobs]]);
+    let next = null;
     if (d.next) {
-      // The page sends the row's number alone: the extension types the row's action, from what wb printed.
-      const next = el("a", "next");
-      next.append(...words(d.next));
-      next.href = "#";
-      next.onclick = (e) => { e.preventDefault(); e.stopPropagation(); vscode.postMessage({ type: "act", number: r.number }); };
-      mark(next, r.number, "next");
-      link = next;
+      // Text, to read: the step is started by the icon on the row, its one control (#106). The copy icon is one unit with
+      // the last word, so that it never starts a line.
+      next = el("span", "next");
+      const all = words(d.next);
+      const unit = el("span", "unit");
+      unit.append(all.pop(), copyButton("Copy command", "Copy command", r.number, "copy command", { type: "copyCommand", number: r.number, shown: d.next }));
+      next.append(...all, unit);
     }
-    part([["Last session", d.last ? parts(d.last) : null], ["Next", link]]);
+    part([["Last session", d.last ? parts(d.last) : null], ["Next", next]]);
   }
   // Text cut with an ellipsis shows whole on hover; text that fits has no tooltip (#67).
   function cutTitle(e, whole) {
@@ -365,34 +377,6 @@ export function panelHtml(nonce: string, cspSource: string): string {
     fillFoldOut(box, r);
     return box;
   }
-  // On a folded row under the pointer for half a second, the same fold-out is laid over the rows below, and they do not
-  // move. It is made once, and goes when the pointer leaves. Its text lies where the open fold-out's does, from the
-  // row's name to the row's padding, and its box's left edge where the guide line is when open: opening it only takes
-  // the box away and draws the guide line (#67).
-  const PEEK_LEFT = 23;
-  const PEEK_RIGHT = 1;
-  // Below the row, lifted so that its text starts as high as the open fold-out's.
-  const PEEK_LIFT = 5;
-  const peek = el("div", "out peek");
-  peek.hidden = true;
-  let hoverTimer = null, peekNumber = null;
-  function hidePeek() { clearTimeout(hoverTimer); hoverTimer = null; peek.hidden = true; }
-  function showPeek(r, row) {
-    // A row folded out in place shows no hover: folding it out closes the hover, and a redraw does not bring it back (#73).
-    if (open.has(r.number)) return;
-    peekNumber = r.number;
-    peek.replaceChildren();
-    fillFoldOut(peek, r);
-    const at = row.getBoundingClientRect();
-    peek.style.left = (at.left + window.scrollX + PEEK_LEFT) + "px";
-    peek.style.width = Math.max(0, at.width - PEEK_LEFT - PEEK_RIGHT) + "px";
-    peek.hidden = false;
-    // Under the row where it fits, else above it, as the card was; measured once it is laid out at its width.
-    const below = peekTop(at.top, at.bottom, peek.offsetHeight, window.innerHeight);
-    peek.style.top = (below === at.bottom ? below - PEEK_LIFT : below) + window.scrollY + "px";
-  }
-  peek.onmouseleave = hidePeek;
-  window.addEventListener("scroll", hidePeek, true);
   function toggle(number) {
     if (open.has(number)) open.delete(number); else open.add(number);
     keepState();
@@ -438,20 +422,25 @@ export function panelHtml(nonce: string, cspSource: string): string {
   document.addEventListener("click", (e) => { if (menuOpen && !menu.contains(e.target)) { menuOpen = false; focusKey = null; render(); } });
   document.addEventListener("keydown", (e) => { if (menuOpen && e.key === "Escape" && e.target !== input) closeMenu(); });
   // The ▾ of a card's ▶ (#114): it asks the extension for the roles when it opens, and only then; the extension runs
-  // wb start <plan> -n --format json and posts the items back. The menu is drawn only once they come, for the ▾ open.
-  let rolesFor = null, roleItems = null;
+  // wb start <plan> -n --format json and posts the items back. That may take many seconds, so the menu opens at the
+  // click with a line that wb is asked; the items take its place, or a line that says why there are none (#130).
+  const ASKING = "Asking wb\u2026";
+  let rolesFor = null, roleItems = null, roleLine = null;
+  // Where the page was scrolled when the menu was placed.
+  let rolesAt = 0;
+  const rolesButtonOf = (number) => [...list.querySelectorAll(".roles")].find((b) => b.dataset.number === number);
   const roleMenuEl = el("div", "rolemenu");
   roleMenuEl.setAttribute("role", "menu");
   roleMenuEl.hidden = true;
   function closeRoles(refocus) {
-    const was = rolesFor;
+    // The rows are not drawn again: a click that closes the menu goes on to its own control (#130).
+    const back = rolesFor === null ? undefined : rolesButtonOf(rolesFor);
     rolesFor = null;
     roleItems = null;
-    render();
-    if (refocus && was !== null) {
-      const back = [...list.querySelectorAll(".roles")].find((b) => b.dataset.number === was);
-      if (back) back.focus();
-    }
+    roleLine = null;
+    drawRoles(null);
+    if (back) back.setAttribute("aria-expanded", "false");
+    if (refocus && back) back.focus();
   }
   // As VS Code's menus: Up and Down move over every item, a greyed one too, round the ends; Home and End go to the
   // first and the last; Enter or Space picks the focused item where it can be picked; Escape and Tab close the menu.
@@ -479,10 +468,21 @@ export function panelHtml(nonce: string, cspSource: string): string {
       closeRoles(false);
     }
   };
-  // Escape closes the ▾'s menu in every state, also while wb is asked and nothing is drawn yet, and gives the focus back
-  // to the ▾ (the review of PR #116, f2). The menu's own keys stop it before it comes here.
+  // Escape closes the ▾'s menu in every state, also while wb is asked, and gives the focus back to the ▾ (the review of
+  // PR #116, f2); Tab from the ▾ closes it too, and goes on. The menu's own keys stop Escape before it comes here.
   document.addEventListener("keydown", (e) => { if (rolesFor !== null && e.key === "Escape" && e.target !== input) { e.preventDefault(); closeRoles(true); } });
-  document.addEventListener("click", (e) => { if (rolesFor !== null && !roleMenuEl.contains(e.target)) closeRoles(false); });
+  document.addEventListener("keydown", (e) => { if (rolesFor !== null && e.key === "Tab") closeRoles(false); });
+  // Heard on its way down, since the row's controls stop their clicks; a ▾ opens and closes by its own click.
+  document.addEventListener("click", (e) => { if (rolesFor !== null && !roleMenuEl.contains(e.target) && !e.target.closest(".roles")) closeRoles(false); }, true);
+  // As VS Code's menus, it closes when the person goes to another part of the window, whatever it shows, so that roles
+  // that come late never take the keyboard; a ▾ opened again waits for the same dry run (the review of PR #131, f1).
+  window.addEventListener("blur", () => { if (rolesFor !== null) closeRoles(false); });
+  // And when what is under it scrolls (the review of PR #131, f2). A redraw puts the page's scroll back where it was,
+  // and the menu's own scroll leaves the page's alone: neither moves the ▾ from its menu.
+  window.addEventListener("scroll", () => {
+    const scroller = document.scrollingElement;
+    if (rolesFor !== null && scroller && scroller.scrollTop !== rolesAt) closeRoles(false);
+  }, true);
   // A role is picked only where wb would start it: a greyed item does nothing, and the menu stays open, as VS Code's.
   function pickRole(b) {
     const item = roleItems && roleItems.find((i) => i.role === b.dataset.role);
@@ -496,23 +496,26 @@ export function panelHtml(nonce: string, cspSource: string): string {
     const active = document.activeElement;
     const had = active && roleMenuEl.contains(active) && active.dataset ? active.dataset.role : undefined;
     roleMenuEl.replaceChildren();
-    if (!button || roleItems === null) { roleMenuEl.hidden = true; return; }
-    roleMenuEl.setAttribute("aria-label", "Roles to start");
-    roleItems.forEach((item, i) => {
+    if (!button) { roleMenuEl.hidden = true; return; }
+    // A menu holds items: while there are none, it is read as a status.
+    roleMenuEl.setAttribute("role", roleItems ? "menu" : "status");
+    if (roleItems) roleMenuEl.setAttribute("aria-label", "Roles to start"); else roleMenuEl.removeAttribute("aria-label");
+    if (!roleItems) roleMenuEl.append(el("div", "asked", roleLine));
+    (roleItems || []).forEach((item, i) => {
       const b = el("button", [item.next ? "next" : "", item.refused ? "refused" : ""].filter((c) => c).join(" "));
       b.setAttribute("role", "menuitem");
       b.dataset.role = item.role;
       b.tabIndex = -1;
+      b.setAttribute("aria-label", item.label + (item.next ? ", next" : ""));
       b.append(el("span", "", item.label));
       if (item.next) b.append(el("span", "mark", "next"));
       if (item.refused) {
-        // Greyed, with wb's words as its hover and its description, read where the item is reached: wb would not
-        // start it now. Not disabled, which would take it out of the keys, as VS Code's menus keep a greyed item.
+        // Greyed, with wb's words under its name (#130), as its hover and as its description, read where the item is
+        // reached: wb would not start it now. Not disabled, which would take it out of the keys, as VS Code's menus keep a greyed item.
         b.setAttribute("aria-disabled", "true");
         b.title = item.refused;
-        const why = el("span", "", item.refused);
+        const why = el("span", "why", item.refused);
         why.id = "role-why-" + i;
-        why.hidden = true;
         b.append(why);
         b.setAttribute("aria-describedby", why.id);
       } else {
@@ -526,12 +529,24 @@ export function panelHtml(nonce: string, cspSource: string): string {
       const again = [...roleMenuEl.querySelectorAll("button")].find((b) => b.dataset.role === had);
       if (again) again.focus();
     }
+  }
+  // Placed once the page's scroll is back where it was, or the menu would stand where the ▾ was while it was drawn.
+  function placeRoles() {
+    const button = rolesFor === null ? undefined : rolesButtonOf(rolesFor);
+    if (!button || roleMenuEl.hidden) return;
+    const scroller = document.scrollingElement;
+    rolesAt = scroller ? scroller.scrollTop : 0;
     // Under the ▾, its right edge with the ▾'s, as VS Code opens a split button's menu; above it where it does not fit.
+    // Where it fits neither way, as with many reasons, it stays within the page, and scrolls past the page's height.
     const at = button.getBoundingClientRect();
+    // Measured from the left, as the room of the page's scrollbar is at the right.
+    roleMenuEl.style.left = "0px";
+    roleMenuEl.style.maxWidth = Math.min(360, at.right - 8) + "px";
+    roleMenuEl.style.left = Math.max(8, at.right - roleMenuEl.getBoundingClientRect().width) + "px";
     const high = roleMenuEl.offsetHeight;
-    const below = at.bottom + 2 + high <= window.innerHeight || at.top - 2 - high < 0;
-    roleMenuEl.style.top = (below ? at.bottom + 2 : at.top - 2 - high) + "px";
-    roleMenuEl.style.right = Math.max(0, (window.innerWidth || at.right) - at.right) + "px";
+    const under = at.bottom + 2, over = at.top - 2 - high;
+    const y = under + high <= window.innerHeight ? under : over >= 0 ? over : Math.max(8, window.innerHeight - high - 8);
+    roleMenuEl.style.top = y + "px";
   }
   const search = el("div", "search");
   search.append(input, clear, funnel);
@@ -579,11 +594,10 @@ export function panelHtml(nonce: string, cspSource: string): string {
   };
   // As the Extensions view's gear: VS Code's menu of the row opens under it, from the row's data-vscode-context.
   function openMenu(gear) {
-    hidePeek();
     const at = gear.getBoundingClientRect();
     gear.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: at.left, clientY: at.bottom }));
   }
-  root.append(top, search, list, peek, roleMenuEl);
+  root.append(top, search, list, roleMenuEl);
   // A click on the empty area, not on a row, a group header or a control, clears the selection, as the Explorer does.
   // The selection is never kept in the webview's state, so nothing of it survives a clear.
   function clearSelection() { if (selected === null) return; selected = null; render(); }
@@ -603,18 +617,16 @@ export function panelHtml(nonce: string, cspSource: string): string {
     refocus = null;
     const scroller = document.scrollingElement;
     const scrolled = scroller ? scroller.scrollTop : 0;
-    const peekWas = peek.hidden ? null : peekNumber;
-    let peekAgain = null;
-    draw((r, row) => { if (r.number === peekWas) peekAgain = [r, row]; });
+    draw();
     keep = null;
-    if (refocus) refocus.focus();
+    // An icon the row shows only with the focus must be shown to take it (#140): then the row's focus shows it.
+    if (refocus) { refocus.classList.toggle("shown", true); refocus.focus(); refocus.classList.toggle("shown", false); }
     refocus = null;
     if (scroller) scroller.scrollTop = scrolled;
-    if (peekAgain) showPeek(peekAgain[0], peekAgain[1]);
+    placeRoles();
   }
 
-  function draw(drawn) {
-    hidePeek();
+  function draw() {
     let rolesButton = null;
     top.replaceChildren();
     list.replaceChildren();
@@ -678,23 +690,18 @@ export function panelHtml(nonce: string, cspSource: string): string {
         const row = el("div", "row" + (isOpen ? " open" : "") + (selected === r.number ? " selected" : ""));
         row.dataset.number = r.number;
         // VS Code's own menu of the row, on a right click or the gear: it holds the row's commands (#61).
-        row.dataset.vscodeContext = JSON.stringify({ webviewSection: "job", job: r.number, action: r.action ? r.action.kind : "", preventDefaultContextMenuItems: true });
+        // A done card offers no action, Add a job… included (#126): its menu reads done.
+        row.dataset.vscodeContext = JSON.stringify({ webviewSection: "job", job: r.number, action: r.action ? r.action.kind : "", done: r.category === "done", preventDefaultContextMenuItems: true });
         row.id = "row-" + r.number;
         row.setAttribute("role", "treeitem");
         row.setAttribute("aria-level", "2");
         row.setAttribute("aria-selected", String(selected === r.number));
         // The letters of wb status -s are read with the name, as the icon is not.
-        row.setAttribute("aria-label", [r.title + ", " + r.foldOut.letters, r.said, r.stage, r.subtitle].filter((x) => x).join(", "));
+        row.setAttribute("aria-label", [r.title + ", " + r.foldOut.letters, r.said, r.terminal === "elsewhere" ? ELSEWHERE : null, r.stage, r.subtitle].filter((x) => x).join(", "));
         row.setAttribute("aria-expanded", String(isOpen));
         // A click selects this row alone, drawn solid; opening it in the editor is the job's page (#2).
         // The extension brings the job's terminal forward, as the Explorer brings a file's editor forward (#85).
         row.onclick = () => { selected = r.number; render(); list.focus(); vscode.postMessage({ type: "select", number: r.number }); };
-        row.onmouseenter = () => {
-          clearTimeout(hoverTimer);
-          if (open.has(r.number)) return;
-          hoverTimer = setTimeout(() => showPeek(r, row), 500);
-        };
-        row.onmouseleave = (e) => { if (!peek.contains(e.relatedTarget)) hidePeek(); };
         const state = el("span", "state" + (r.tone ? " " + r.tone : ""));
         const stateIcon = codicon(ICONS[r.icon] || ICONS.other);
         // VS Code's sync~spin: the icon of a session that runs turns, unless the person asks for reduced motion.
@@ -731,23 +738,48 @@ export function panelHtml(nonce: string, cspSource: string): string {
         mark(chevron, r.number, "chevron");
         line1.append(chevron);
         body.append(line1);
-        // Line 2: what it waits for, in plain words, cut with an ellipsis.
-        body.append(el("div", "says", r.says));
+        // Line 2: what it waits for, in plain words, cut with an ellipsis; whole on hover (#103).
+        const says = el("div", "says", r.says);
+        cutTitle(says, r.says);
+        body.append(says);
         // Line 3, quiet: the stage and the branch; on the right the person's action and the gear.
         const line3 = el("div", "line3");
         const where = el("span", "where");
-        if (r.stage) where.append(el("span", "", r.stage + (r.subtitle ? " \u00B7" : "")));
+        if (r.stage) {
+          // The stage word alone takes the row's green, where the plan is accepted and ready to go on (#150).
+          const stage = el("span", "");
+          stage.append(el("span", "stage" + (r.tone === "ready" ? " ready" : ""), r.stage));
+          if (r.subtitle) stage.append(document.createTextNode(" \u00B7"));
+          where.append(stage);
+        }
         if (r.subtitle) where.append(svgOf(BRANCH), el("span", "", r.subtitle));
         line3.append(where);
+        // The plan's terminal in this window (#140), before the action, so that the icons always shown stay in place as
+        // it shows. Where its round runs outside this window, words stand in its place.
+        if (r.terminal === "here") {
+          const tab = el("button", "terminal tab");
+          tab.setAttribute("aria-label", "Show terminal");
+          tab.title = "Show terminal";
+          tab.append(codicon(TERMINAL, 24));
+          tab.onclick = (e) => { e.stopPropagation(); vscode.postMessage({ type: "terminal", number: r.number }); };
+          mark(tab, r.number, "terminal");
+          line3.append(tab);
+        } else if (r.terminal === "elsewhere") {
+          const words = el("span", "elsewhere", ELSEWHERE);
+          cutTitle(words, ELSEWHERE);
+          line3.append(words);
+        }
         if (r.action) {
-          // The action is an icon, drawn as the gear and always shown; its name is the action in words (#75).
+          // The action is an icon, drawn as the gear and always shown; its name is the action in words (#75), and its tooltip the step and its command (#106).
           const kind = r.action.kind;
-          const name = kind === "answer" ? r.chip.text : kind === "start" ? "Start " + r.action.role : "Accept";
-          const cls = kind === "answer" ? "reply" : kind === "start" ? "play" : "check";
+          // A session that is done: its terminal comes forward, where the person exits it (#104).
+          const session = kind === "session";
+          const name = session ? "Show session" : kind === "answer" ? r.chip.text : kind === "start" ? "Start " + r.action.role : "Accept";
+          const cls = session ? "terminal" : kind === "answer" ? "question" : kind === "start" ? "play" : "check";
           const b = el("button", cls);
           b.setAttribute("aria-label", name);
-          b.title = name;
-          b.append(codicon(kind === "answer" ? REPLY : kind === "start" ? PLAY : CHECK));
+          b.title = r.step;
+          b.append(session ? codicon(TERMINAL, 24) : codicon(kind === "answer" ? QUESTION : kind === "start" ? PLAY : CHECK));
           b.onclick = (e) => { e.stopPropagation(); vscode.postMessage({ type: "act", number: r.number }); };
           mark(b, r.number, "act");
           line3.append(b);
@@ -758,14 +790,18 @@ export function panelHtml(nonce: string, cspSource: string): string {
             more.setAttribute("aria-label", "Start another role of " + r.title);
             more.title = "Start another role";
             more.setAttribute("aria-haspopup", "menu");
-            more.setAttribute("aria-expanded", String(rolesFor === r.number && roleItems !== null));
+            more.setAttribute("aria-expanded", String(rolesFor === r.number));
             more.append(codicon(CHEVRON_DOWN));
             more.onclick = (e) => {
               e.stopPropagation();
               if (rolesFor === r.number) { closeRoles(false); return; }
               rolesFor = r.number;
               roleItems = null;
+              roleLine = ASKING;
               render();
+              // The focus is on the ▾, as after a click in VS Code, so that the keys reach the menu's line.
+              const again = rolesButtonOf(r.number);
+              if (again) again.focus({ preventScroll: true });
               vscode.postMessage({ type: "roles", number: r.number });
             };
             mark(more, r.number, "roles");
@@ -786,7 +822,6 @@ export function panelHtml(nonce: string, cspSource: string): string {
         // Folded out by its icon: in place, under the row, as one block with it, and the rows below move down.
         if (isOpen) row.append(foldOut(r, "out inplace"));
         list.append(row);
-        drawn(r, row);
       }
     }
     // The ▾ open is no longer drawn (its row went, or was filtered out or folded): its menu closes.
@@ -813,11 +848,21 @@ export function panelHtml(nonce: string, cspSource: string): string {
     // The roles of the ▾ that is open, from wb's dry run (#114); an answer for another plan, or none open, draws nothing.
     if (e.data && e.data.type === "roles") {
       if (rolesFor === null || e.data.number !== rolesFor) return;
-      if (!Array.isArray(e.data.items) || e.data.items.length === 0) { closeRoles(true); return; }
+      // No role to draw: the menu stays open and says why, never nothing (#130).
+      if (!Array.isArray(e.data.items) || e.data.items.length === 0) {
+        roleItems = null;
+        roleLine = e.data.line || ${JSON.stringify(NO_ROLE)};
+        render();
+        return;
+      }
+      // The keyboard goes to the roles only from the ▾, or where a redraw lost it to the body, and only in a window
+      // that has it: never from where the person went on to (the review of PR #131, f1).
+      const at = document.activeElement;
+      const waits = document.hasFocus() && (!at || at === document.body || at === rolesButtonOf(rolesFor));
       roleItems = e.data.items;
       render();
       const first = roleMenuEl.querySelector("button");
-      if (first) first.focus();
+      if (first && waits) first.focus();
       return;
     }
     // A Start selects its job's row (#85): the focus stays where it is, and it is no reading.

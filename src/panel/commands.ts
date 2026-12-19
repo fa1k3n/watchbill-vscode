@@ -1,20 +1,22 @@
 import { checkWhere, Io, runVisible, WbRefusal, Where } from "../wb/run";
 import { readStarts } from "../wb/start";
-import { RoleItem, roleMenu } from "./roles";
+import { NO_ROLE, RoleItem, roleMenu, RolesAnswer } from "./roles";
 import { JobTerminalLike, JobTerminals } from "../wb/jobterminals";
 import { Terminals } from "../wb/terminals";
-import { Action, Panel, sessionRuns } from "./model";
+import { Action, Command, Panel, sessionRuns, shortPlan } from "./model";
+import { noticeWord } from "../wb/quote";
+import { atLeast, PUSHES_REMOVAL, Version } from "../version";
 
 /** The arguments of `wb` that an action runs. Each value is quoted as one word of the shell. */
-export function argsOf(job: string, action: Action): string[] {
+export function argsOf(job: string, action: Command): string[] {
   switch (action.kind) {
     case "start":
       return ["start", action.role, job];
     case "accept":
       return ["accept", job];
     case "answer":
-      // Until the answer panel of #5 is built.
-      return ["answer", job, "--show"];
+      // `wb` asks each question in the terminal, until the answer panel of #5 is built (#133).
+      return ["answer", job];
   }
 }
 
@@ -29,10 +31,10 @@ export interface Runtime {
 /**
  * Runs `action` as #58 decided (#79). Start types its stage into the job's terminal in the editor area, where the session
  * runs in its view, with its command line in the Output channel (#85). Accept is a process with progress on the view.
- * Answer is typed into a terminal until the answer panel of #5. Refuses, and runs nothing, in a workspace that is not
- * trusted, in a Flatpak VS Code, and for a value that cannot be typed safely.
+ * Answer is typed into a terminal, where `wb` asks the person each question, until the answer panel of #5. Refuses, and
+ * runs nothing, in a workspace that is not trusted, in a Flatpak VS Code, and for a value that cannot be typed safely.
  */
-export async function doAction(rt: Runtime, where: Where, job: string, action: Action): Promise<void> {
+export async function doAction(rt: Runtime, where: Where, job: string, action: Command): Promise<void> {
   checkWhere(where);
   const args = argsOf(job, action);
   switch (action.kind) {
@@ -90,8 +92,84 @@ export async function initialise(where: Where, ui: InitUi, io: Io): Promise<void
   await runVisible(["init", "--yes"], where, io);
 }
 
-/** Runs `action` as `doAction` does; a Start whose stage is typed then selects its job's row (#85). */
+/** The dialog and the notification of Remove plan…: VS Code's `showWarningMessage` with `modal`, and `showInformationMessage` (#99). */
+export interface RemoveUi {
+  confirm(message: string, options: { modal?: boolean; detail?: string }, ...buttons: string[]): PromiseLike<string | undefined>;
+  inform(message: string, ...buttons: string[]): PromiseLike<string | undefined>;
+}
+
+/** The button of the dialog of Remove plan…, as Git's Delete Branch has its own word. */
+export const REMOVE = "Remove";
+
+/** The button of the notification after a removal `wb` did not push. */
+export const PUSH = "Push to origin";
+
+/**
+ * Remove plan…, a card's menu (#99). Refuses, and asks nothing, where no `wb` runs; nothing where the reading shown has
+ * no row of the plan. Otherwise a modal dialog names the plan, by the name `wb` gives where it gives one, and Remove runs
+ * `wb plan remove <plan>` as a process, as Accept, with the view's progress, its command line and what `wb` wrote in the
+ * Output channel, a failure said with "Show Output", and `wb` read again after; the row goes at that read. Where `wb`
+ * removed it and does not push a removal itself (before 0.14.0, fa1k3n/watchbill#790), as `wb --version` says, a
+ * notification says the removal is local, and its button types `git push origin refs/watchbill/plans/<plan>` in a
+ * terminal of the extension's own in the folder of the removal, never in one where a session runs. A version that
+ * cannot be read then is said as every failure.
+ */
+export async function removePlan(
+  where: Where,
+  panel: Panel | undefined,
+  job: unknown,
+  ui: RemoveUi,
+  io: Io,
+  terminals: Terminals,
+  version: () => Promise<Version>,
+): Promise<void> {
+  checkWhere(where);
+  // The plan is the reading's, never the webview's word alone.
+  const row = typeof job === "string" ? panel?.groups.flatMap((g) => g.rows).find((r) => r.number === job) : undefined;
+  if (!row) {
+    return;
+  }
+  const plan = row.number;
+  const shown = noticeWord(row.name ?? shortPlan(plan));
+  const answer = await ui.confirm(`Remove plan ${shown}?`, { modal: true, detail: "Its records are kept; it leaves the list." }, REMOVE);
+  if (answer !== REMOVE || !(await runVisible(["plan", "remove", plan], where, io))) {
+    return;
+  }
+  let pushes: boolean;
+  try {
+    pushes = atLeast(await version(), PUSHES_REMOVAL);
+  } catch (err) {
+    // Said as every failure: whether the removal reached origin is not known (the review of PR #153, f3).
+    const said = err instanceof Error ? err.message : String(err);
+    io.log(said);
+    io.fail(`Plan ${shown} is removed, but whether the removal reached origin is not known: wb --version failed. ${said}`);
+    return;
+  }
+  if (pushes) {
+    return;
+  }
+  const pressed = await ui.inform(
+    `Plan ${shown} is removed here only. This wb does not push the removal, and the next fetch brings the plan back.`,
+    PUSH,
+  );
+  if (pressed === PUSH) {
+    // In the folder the removal ran in, though the panel may have moved to another repository since (#88; the review
+    // of PR #153, f1); `where` is that folder's.
+    checkWhere(where);
+    terminals.type(["push", "origin", `refs/watchbill/plans/${plan}`], "git", where.folder);
+  }
+}
+
+/**
+ * Runs `action` as `doAction` does; a Start whose stage is typed then selects its job's row (#85). The action of a session
+ * that is done runs nothing: it brings the job's terminal forward with the focus where a session runs in it, and
+ * throws where none does in this window (#104).
+ */
 export async function actOn(rt: Runtime, where: Where, job: string, action: Action, select: (job: string) => void): Promise<void> {
+  if (action.kind === "session") {
+    rt.jobs.showDone(job);
+    return;
+  }
   await doAction(rt, where, job, action);
   if (action.kind === "start") {
     select(job);
@@ -102,17 +180,57 @@ export async function actOn(rt: Runtime, where: Where, job: string, action: Acti
  * A card's ▾ was opened (#114): `wb start <plan> -n --format json` is run once, through the one module that runs `wb`,
  * with progress on the view, and its items are given, the next role first. A failure of `wb` is said as any other, as
  * `runVisible` says it: what `wb` wrote in the Output channel and an error notification with "Show Output"; then no
- * item is given, which closes the ▾ (the review of PR #116, f1).
+ * item is given (the review of PR #116, f1), and the first line of the failure is given for the menu to say (#130).
  */
-export async function askRoles(plan: string, next: string | null, where: Where, io: Io): Promise<RoleItem[]> {
+export async function askRoles(plan: string, next: string | null, where: Where, io: Io): Promise<RolesAnswer> {
   const words = `wb start ${plan} -n --format json`;
   try {
     const starts = await io.progress(() => readStarts(plan, where, io.exec));
     // No launcher is named by anything yet (#112): each item says Start.
-    return roleMenu(plan, next, starts, null);
+    const items = roleMenu(plan, next, starts, null);
+    return { items, line: items.length > 0 ? null : NO_ROLE };
   } catch (err) {
     sayFailure(io, words, err);
-    return [];
+    const said = (err instanceof Error ? err.message : String(err)).split("\n", 1)[0];
+    return { items: [], line: `wb start -n failed. ${said}` };
+  }
+}
+
+/**
+ * What the page is told when the ▾ of `number` opens (#130). The plan is the row of the reading shown whose step is a
+ * start, never the webview's word alone; where there is none, or nothing can run yet, a line says so, since the page's
+ * menu is open and waits. The dry run may take many seconds: a ▾ closed and opened again while `wb` is asked waits for
+ * the same run, kept in `asking`, and `undefined` is given, as where no plan is named. So it is where the panel has
+ * moved to another repository when `wb` has answered: `where` is asked again then (the review of PR #131, f3).
+ */
+export async function openRoles(
+  panel: Panel | undefined,
+  number: unknown,
+  where: () => Where,
+  io: Io | undefined,
+  asking: Set<string>,
+): Promise<({ number: string } & RolesAnswer) | undefined> {
+  if (typeof number !== "string") {
+    return undefined;
+  }
+  const row = panel?.groups.flatMap((g) => g.rows).find((r) => r.number === number);
+  if (row?.action?.kind !== "start") {
+    return { number, items: [], line: "The last reading of wb names no role to start on this plan." };
+  }
+  if (!io) {
+    return { number, items: [], line: "The extension cannot run wb yet. Try again in a moment." };
+  }
+  const asked = where();
+  const key = `${asked.folder ?? ""}\n${number}`;
+  if (asking.has(key)) {
+    return undefined;
+  }
+  asking.add(key);
+  try {
+    const answer = await askRoles(number, row.action.role, asked, io);
+    return where().folder === asked.folder ? { number, ...answer } : undefined;
+  } finally {
+    asking.delete(key);
   }
 }
 
@@ -185,6 +303,14 @@ export function revealJob<T extends JobTerminalLike>(jobs: JobTerminals<T>, pane
     jobs.select(named, runs);
   } else {
     jobs.showSession(named, runs);
+  }
+}
+
+/** "Show terminal" of a card (#140): the plan's terminal comes forward. Nothing where the reading shown has no such row. */
+export function showTerminal<T extends JobTerminalLike>(jobs: JobTerminals<T>, panel: Panel | undefined, job: unknown): void {
+  const named = jobIn(panel, job);
+  if (named !== undefined) {
+    jobs.show(named);
   }
 }
 
