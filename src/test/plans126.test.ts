@@ -146,10 +146,10 @@ test("#126 done when: the planner's next round after a needs_person shows ▶ pl
   assert.deepEqual(rowOf(plan).action, { kind: "start", role: "planner" });
 });
 
-// A guard: it passes before the change, and holds what #126 keeps.
-test("#126: a card to look at where wb names no role but the person has no ▶, as before", () => {
+// #157 changes it: a card to look at where wb names no role but the person has ▶, which opens the menu of roles.
+test("#126: a card to look at where wb names no role but the person has ▶ that opens the menu of roles (#157)", () => {
   const plan: Line = { ...planOf("no_file"), waits_for: { role: "person", reason: "look", name: null } };
-  assert.equal(rowOf(plan).action, null);
+  assert.equal(rowOf(plan).action?.kind, "roles");
   assert.equal(rowOf(planOf("not_read")).action, null);
 });
 
