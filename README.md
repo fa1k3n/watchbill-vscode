@@ -31,7 +31,7 @@ Each of the three has one purpose. An idea that fails the test of the tool it is
 
 ## What is built
 
-- **The panel.** One row to a plan, from `wb status --format json`: its name, what it waits for, its stage in `wb`'s words and its branch, and an icon for its state, under Plans, or Not read where `wb` could not read it (#126). Done plans are hidden, behind Show done plans in the view's title bar. A row folds out to its rounds, its jobs and the next step. The rows come as `wb` prints them, and the last reading shows at once.
+- **The panel.** One row to a plan, from `wb status --format json`: its name, what it waits for, its stage in `wb`'s words and its branch, and an icon for its state, under Plans until a round of the tester, the coder, the reviewer or the fixer has run, then under In the flow, or Not read where `wb` could not read it (#126, #159). Done plans are hidden, behind Show done plans in the view's title bar, and shown at the bottom of In the flow. A row folds out to its rounds, its jobs and the next step. The rows come as `wb` prints them, and the last reading shows at once.
 - **The actions.** Start a role, in the plan's terminal, titled with the plan's name where `wb` gives one; Accept, as a process; Answer, `wb answer <plan>` in a terminal, where `wb` asks each question, until the answer panel (#5) is built. Each is an icon by the row's gear, and in the gear's menu. The ▶ of a start has a ▾ beside it that lists every role `wb start <plan> -n` gives, greyed with `wb`'s words where it would not start one (#114).
 - **A plan before it is accepted.** "Show the plan", an icon beside the gear of each card and in its menu, opens what `wb plan show <plan>` prints in a read-only tab named for the plan; ↻ reads it again. Accept on a card whose plan is not open shows it first, and asks "Accept the plan <name> as shown?" (#149).
 - **Removing a plan.** Remove plan…, last in a card's menu, asks in a modal dialog, then runs `wb plan remove <plan>` as a process; the row goes at the next read. Before `wb` 0.14.0, which does not push a removal, a notification says it is local and offers the push in a terminal (#99).
@@ -48,7 +48,7 @@ Each of the three has one purpose. An idea that fails the test of the tool it is
 
 The pictures below are the target ([docs/target](docs/target/README.md)). Each element has a row there, with the `wb` issue it comes from and the version of `wb` that brings it.
 
-The panel's groups are Plans and Not read (#126), with each plan's stage on its card.
+The panel's groups are Plans, In the flow and Not read (#126, #159), with each plan's stage on its card.
 
 **The main view.** The plans, what blocks first, a plan's stages, each opening to its rounds and stamps. Its history needs `wb log --format json`, planned for `wb` 0.15.0.
 

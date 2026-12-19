@@ -19,17 +19,17 @@ function shown(plans: Line[], showDone = false): Page {
 
 const heads = (p: Page) => p.$$(".fold").map((e) => e.dataset.key);
 
-test("#126: the page draws the header Plans, then Not read, and no other", () => {
+test("#126, #159: the page draws the headers Plans, In the flow, then Not read, and no other", () => {
   const p = shown(["waiting_on_a_person", "plan_to_accept", "in_the_flow", "running", "not_read"].map(planOf));
-  assert.deepEqual(heads(p), ["plans", "not_read"]);
+  assert.deepEqual(heads(p), ["plans", "in_the_flow", "not_read"]);
   assert.ok(p.$$(".fold")[0].textContent.includes("Plans"), p.$$(".fold")[0].textContent);
 });
 
-test("#126: Collapse All folds Plans and Not read, and Expand All opens them", () => {
+test("#126, #159: Collapse All folds Plans, In the flow and Not read, and Expand All opens them", () => {
   const p = shown([planOf("in_the_flow"), planOf("not_read")]);
   p.post({ type: "fold", all: "collapse" });
   assert.equal(p.$$(".row").length, 0);
-  assert.deepEqual(p.states.at(-1)?.folded.sort(), ["not_read", "plans"]);
+  assert.deepEqual(p.states.at(-1)?.folded.sort(), ["in_the_flow", "not_read", "plans"]);
   p.post({ type: "fold", all: "expand" });
   assert.equal(p.$$(".row").length, 2);
 });
@@ -64,7 +64,7 @@ test("#126 done when: a plan to accept shows Planned and Accept; an accepted pla
   assert.equal(next.querySelector(".play")!.attrs["aria-label"], "Start coder");
 });
 
-test("#126 done when: with Show done plans on, a done plan is drawn last in Plans with Done and no action", () => {
+test("#126 done when: with Show done plans on, a done plan is drawn last (in In the flow since #159) with Done and no action", () => {
   const p = shown([planOf("done"), planOf("in_the_flow")], true);
   const numbers = p.$$(".row").map((r) => r.dataset.number);
   assert.deepEqual(numbers, ["183", "9"]);

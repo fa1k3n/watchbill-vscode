@@ -109,7 +109,8 @@ test("#103: of two sessions, the age is of the one whose since is known", () => 
 });
 
 test("#103: a card with no known since comes after those with one, not first as the longest wait", () => {
-  const unknown = { ...FIRST, number: "39-watchdog", name: null, running: [{ ...FIRST.running[0], since: null }] };
+  // Both in the flow (#159): each has a tester's round that runs.
+  const unknown = { ...SECOND, number: "39-watchdog", name: null, running: [{ ...SECOND.running[0], since: null }] };
   const panel = buildPanel(parseStatus(together([unknown, SECOND])), seconds(NOW));
   assert.deepEqual(panel.groups[0]!.rows.map((r) => r.number), [PLAN, "39-watchdog"]);
 });
@@ -231,9 +232,10 @@ test("#103: the card's title is the plan's name, not its hash, where wb gives it
 const isDone = (line: Line): Line => ({ ...line, running: line.running.map((r: Line) => ({ ...r, quiet: 600, done: true })) });
 
 test("#103, #104: a done session with no since has no age; its card comes after those with one that need you, before one that runs", () => {
-  const unknown: Line = { ...isDone(FIRST), number: "39-watchdog", name: null };
+  // All three in the flow (#159): each has a tester's round, done or running.
+  const unknown: Line = { ...isDone(SECOND), number: "39-watchdog", name: null };
   unknown.running = [{ ...unknown.running[0], since: null }];
-  const known = { ...isDone(FIRST), number: "42-debounce", name: null };
+  const known = { ...isDone(SECOND), number: "42-debounce", name: null };
   const rows = buildPanel(parseStatus(together([SECOND, unknown, known])), seconds(NOW)).groups[0]!.rows;
   assert.deepEqual(rows.map((r) => r.number), ["42-debounce", "39-watchdog", PLAN]);
   assert.equal(rows[1]!.says, "Done: exit the session to bring its work back");

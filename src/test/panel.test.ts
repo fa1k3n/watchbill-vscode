@@ -43,25 +43,27 @@ test("the strip counts what needs the person (a question, a session that needs a
   assert.deepEqual(counts, { needs_you: 3, running: 1, not_started: 1, not_read: 1 });
 });
 
-test("the groups are Plans, then what is not read (#126; the four groups of #108 before)", () => {
+test("the groups are Plans, In the flow, then what is not read (#159; one group Plans of #126, the four groups of #108 before)", () => {
   const panel = panelOf(together(allPlans()));
   assert.deepEqual(
     panel.groups.map((g) => [g.key, g.title]),
     [
       ["plans", "Plans"],
+      ["in_the_flow", "In the flow"],
       ["not_read", "Not read"],
     ],
   );
   const numbers = (key: string) => panel.groups.find((g) => g.key === key)!.rows.map((r) => r.number).sort();
-  assert.deepEqual(numbers("plans"), ["176", "183", "184", "3", "54", "56"]);
+  assert.deepEqual(numbers("plans"), ["184", "56"]);
+  assert.deepEqual(numbers("in_the_flow"), ["176", "183", "3", "54"]);
   // A plan wb could not read is in no other group, though its line says the person's move.
   assert.equal(planOf("not_read").move, "person");
   assert.deepEqual(numbers("not_read"), ["7"]);
 });
 
 test("a group with no plan is left out", () => {
-  const panel = panelOf(together([planOf("running")]));
-  assert.deepEqual(panel.groups.map((g) => g.key), ["plans"]);
+  assert.deepEqual(panelOf(together([planOf("running")])).groups.map((g) => g.key), ["in_the_flow"]);
+  assert.deepEqual(panelOf(together([planOf("plan_to_accept")])).groups.map((g) => g.key), ["plans"]);
 });
 
 test("each strip count is a filter: the rows of that kind, in the order shown", () => {
@@ -213,10 +215,10 @@ test("in a group the jobs that block come first, then the longest wait; a plan w
   const waits = { ...at(planOf("in_the_flow"), 0), number: "56", move: "person", person_move: "waits", waits_for: planOf("waits").waits_for };
   const later = at(planOf("waiting_on_a_person"), 0); // 176 again, as a second question
   const panel = panelOf(together([waits, accept, question, needs, { ...later, number: "177" }]), now);
-  assert.deepEqual(
-    panel.groups[0].rows.map((r) => r.number),
-    ["54", "176", "177", "55", "56"],
-  );
+  // 55, accepted with no round yet, is under Plans since #159; the others are in the flow.
+  const numbers = (key: string) => panel.groups.find((g) => g.key === key)!.rows.map((r) => r.number);
+  assert.deepEqual(numbers("in_the_flow"), ["54", "176", "177", "56"]);
+  assert.deepEqual(numbers("plans"), ["55"]);
 });
 
 test("a plan named for itself shows its name, and keeps its branch for the filter and the details (#155)", () => {
@@ -275,7 +277,8 @@ test("the status bar says how many need the person, with the reasons beside it, 
   const accept = planOf("plan_to_accept");
   const bar = statusBar(panelOf(together([accept, question]), now));
   assert.equal(bar.text, "wb: 2 need you");
-  assert.deepEqual(bar.reasons, ["176 answer", "184 accept"]);
+  // The plan to accept is under Plans, above the plan in the flow that waits for an answer (#159).
+  assert.deepEqual(bar.reasons, ["184 accept", "176 answer"]);
   assert.equal(bar.attention, true);
 });
 

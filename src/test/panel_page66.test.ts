@@ -334,7 +334,7 @@ test("Collapse All and Expand All, as the extension posts them, fold or open eve
   const p = shown(["plan_to_accept", "running"]);
   p.post({ type: "fold", all: "collapse" });
   assert.equal(p.$$(".row").length, 0);
-  assert.deepEqual(p.states.at(-1)?.folded.sort(), ["not_read", "plans"]);
+  assert.deepEqual(p.states.at(-1)?.folded.sort(), ["in_the_flow", "not_read", "plans"]);
   p.post({ type: "fold", all: "expand" });
   assert.equal(p.$$(".row").length, 2);
   assert.deepEqual(p.states.at(-1)?.folded, []);
