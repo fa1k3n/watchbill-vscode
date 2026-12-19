@@ -437,7 +437,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
   let rolesFor = null, roleItems = null, roleLine = null;
   // Where the page was scrolled when the menu was placed.
   let rolesAt = 0;
-  const rolesButtonOf = (number) => [...list.querySelectorAll(".roles")].find((b) => b.dataset.number === number);
+  // The control whose menu it is: a card's ▾, or the single ▶ of a card that waits for a person (#157).
+  const rolesButtonOf = (number) => [...list.querySelectorAll(".roles, .opens")].find((b) => b.dataset.number === number);
   const roleMenuEl = el("div", "rolemenu");
   roleMenuEl.setAttribute("role", "menu");
   roleMenuEl.hidden = true;
@@ -492,14 +493,14 @@ export function panelHtml(nonce: string, cspSource: string): string {
     const scroller = document.scrollingElement;
     if (rolesFor !== null && scroller && scroller.scrollTop !== rolesAt) closeRoles(false);
   }, true);
-  // The ▾ of a card opens its menu, or closes it where it is open; so does the ▶ of a card where wb names no role (#157).
+  // The ▾ of a card opens its menu, or closes it where it is open; so does the ▶ of a card that waits for a person (#157).
   function toggleRoles(number) {
     if (rolesFor === number) { closeRoles(false); return; }
     rolesFor = number;
     roleItems = null;
     roleLine = ASKING;
     render();
-    // The focus is on the ▾, as after a click in VS Code, so that the keys reach the menu's line.
+    // The focus is on the control clicked, as after a click in VS Code, so that the keys reach the menu's line.
     const again = rolesButtonOf(number);
     if (again) again.focus({ preventScroll: true });
     vscode.postMessage({ type: "roles", number });
@@ -793,7 +794,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
           const kind = r.action.kind;
           // A session that is done: its terminal comes forward, where the person exits it (#104).
           const session = kind === "session";
-          // A card that waits for a person where wb names no role: its ▶ opens the menu of roles, as its ▾ does (#157).
+          // A card that waits for a person: wb names no role to start, so its ▶ only opens the menu of roles. With nothing
+          // to split, it is a single dropdown button, as VS Code's, with no ▾ (#157; the first look at PR #160, f5).
           const choose = kind === "roles";
           const play = kind === "start" || choose;
           const name = session ? "Show session" : kind === "answer" ? r.chip.text : kind === "start" ? "Start " + r.action.role : choose ? "Choose a role to start" : "Accept";
@@ -803,6 +805,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
           b.title = r.step;
           b.append(session ? codicon(TERMINAL, 24) : codicon(kind === "answer" ? QUESTION : play ? PLAY : CHECK));
           if (choose) {
+            b.dataset.number = r.number;
             b.setAttribute("aria-haspopup", "menu");
             b.setAttribute("aria-expanded", String(rolesFor === r.number));
             b.onclick = (e) => { e.stopPropagation(); toggleRoles(r.number); };
@@ -811,7 +814,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
           }
           mark(b, r.number, "act");
           line3.append(b);
-          if (play) {
+          if (choose && rolesFor === r.number) rolesButton = b;
+          if (kind === "start") {
             // The ▾ of the split button: every role wb would start now, asked of wb when it opens (#114).
             const more = el("button", "roles");
             more.dataset.number = r.number;
