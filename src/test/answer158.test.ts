@@ -90,10 +90,13 @@ test("#158: a card whose answer is in says so, by the question, and offers ▷ t
   assert.deepEqual(r.action, { kind: "roles" });
   // It runs no command itself: the role is picked from wb's dry run.
   assert.equal(r.foldOut.next, null);
-  assert.equal(r.step, "Pick the role that folds your answer in (wb start <role> 56)");
+  // The tooltip names the command the ▷ runs, and says no more than wb does: it lists the roles, and does not say which folds
+  // the answer in.
+  assert.equal(r.step, "Show the roles wb would start (wb start 56 -n)");
   const h = rowOf({ ...hashed(), answered: [`${HASH}.q14`] });
   assert.equal(h.says, "Your answer to q14 is in");
   assert.deepEqual(h.action, { kind: "roles" });
+  assert.equal(h.step, `Show the roles wb would start (wb start ${HASH.slice(0, 7)}… -n)`);
 });
 
 test("#158: where waits_for names a role for the round, the ▷ of a card whose answer is in starts it", () => {
@@ -164,7 +167,7 @@ test("#158: on the page, the ▷ of a card whose answer is in opens the menu of 
   assert.equal(play!.attrs["aria-label"], "Start a role");
   assert.equal(play!.attrs["aria-haspopup"], "menu");
   assert.equal(play!.attrs["aria-expanded"], "false");
-  assert.equal(play!.title, "Pick the role that folds your answer in (wb start <role> 56)");
+  assert.equal(play!.title, "Show the roles wb would start (wb start 56 -n)");
   p.click(play!);
   assert.deepEqual(p.sent.filter((m) => m.type === "roles"), [{ type: "roles", number: "56" }]);
   assert.deepEqual(p.sent.filter((m) => m.type === "act"), []);
