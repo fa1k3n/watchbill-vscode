@@ -69,6 +69,11 @@
         "category": "Watchbill"
       },
       {
+        "command": "watchbill.showPlan",
+        "title": "Show the plan",
+        "category": "Watchbill"
+      },
+      {
         "command": "watchbill.showSession",
         "title": "Show session",
         "category": "Watchbill"
@@ -210,6 +215,11 @@
       ],
       "webview/context": [
         {
+          "command": "watchbill.showPlan",
+          "when": "webviewId == 'watchbill.panel' && webviewSection == 'job'",
+          "group": "1_wb@0"
+        },
+        {
           "command": "watchbill.jobStatus",
           "when": "webviewId == 'watchbill.panel' && webviewSection == 'job'",
           "group": "1_wb@1"
@@ -326,6 +336,10 @@
         },
         {
           "command": "watchbill.accept",
+          "when": "false"
+        },
+        {
+          "command": "watchbill.showPlan",
           "when": "false"
         },
         {

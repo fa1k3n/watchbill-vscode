@@ -5,7 +5,9 @@ import { handshake, versionLine } from "./wb/handshake";
 import { PanelView, VIEW_ID } from "./panel/view";
 import { terminalName } from "./panel/model";
 import { WELCOME_ID } from "./panel/load";
-import { actOn, initialise, removePlan } from "./panel/commands";
+import { actOn, initialise, readTab, removePlan } from "./panel/commands";
+import { PlanDocuments } from "./panel/plandocs";
+import { PLAN_SCHEME } from "./panel/planshow";
 import { addIssueToPlan, addJob, addSelectionToPlan, newPlan, openPlans, planIssue, sendSelection, TrackerSource } from "./panel/takein";
 import { readRemotes, readSelection, reviewUi, takeUi } from "./panel/takeui";
 import { ChangeRole, changeRole } from "./panel/review";
@@ -139,6 +141,14 @@ export function activate(context: vscode.ExtensionContext): void {
   };
   // Taking a job in (#122): each way runs `wb plan -b` as a process, as Accept, with the view's progress bar.
   const takeIo = panel.runtime.io;
+  // The plans' tabs (#149): `wb plan show` in a read-only document, read again by ↻; Accept shows the plan first.
+  // A tab is read again as Show the plan reads it: in the repository shown, of a plan of the reading shown (#151, f4, f5).
+  const planDocs = new PlanDocuments((address) => readTab(address, where(), panel.shownPanel(), takeIo, (line) => output.appendLine(line)));
+  panel.runtime.plans = {
+    tabs: planDocs,
+    name: (job) => terminalName(panel.shownPanel(), job),
+    confirm: (message, options, ...buttons) => vscode.window.showWarningMessage(message, options, ...buttons),
+  };
   // The tracker's word of an issue (#122, deviation 6): none with wb 0.15.0 or later, as `wb --version` says; before it,
   // the workspace setting, since the extension reads no file of `.watchbill/`, asked once where it is empty.
   const tracker: TrackerSource = {
@@ -188,7 +198,13 @@ export function activate(context: vscode.ExtensionContext): void {
         say(err);
       }
     }),
-    vscode.commands.registerCommand("watchbill.refresh", () => panel.refresh()),
+    planDocs,
+    vscode.workspace.registerTextDocumentContentProvider(PLAN_SCHEME, planDocs),
+    vscode.workspace.onDidOpenTextDocument((doc) => void planDocs.opened(doc)),
+    // ↻ reads wb status again, and each plan's tab open (#149).
+    vscode.commands.registerCommand("watchbill.refresh", () => Promise.all([panel.refresh(), planDocs.refresh()])),
+    // The gear's menu of a card (#149).
+    vscode.commands.registerCommand("watchbill.showPlan", (context?: { job?: unknown }) => panel.showPlan(context?.job)),
     // The gear's menu of a row, and its right click (#61): VS Code gives the row's data-vscode-context.
     vscode.commands.registerCommand("watchbill.jobStatus", (context?: { job?: unknown }) => panel.jobStatus(context?.job)),
     // The gear's menu of a row holds its action, as the row's icon does (#75).

@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import { Throttle } from "../wb/throttle";
 import { Terminals } from "../wb/terminals";
 import { Where, WbRefusal } from "../wb/run";
-import { activeJob, actOn, openRoles, revealJob, Runtime, showTerminal, startRole, typeStatus } from "./commands";
+import { activeJob, actOn, openRoles, revealJob, Runtime, showPlan, showTerminal, startRole, typeStatus } from "./commands";
 import { makeNonce, panelHtml } from "./html";
 import { FOLDER_KEY, fromKept, keepShowDone, KEY, keptFor, Showing, SHOW_DONE_KEY, showDoneOf } from "./last";
 import { existsSync } from "node:fs";
@@ -137,6 +137,8 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
         this.select(m.number);
       } else if (m.type === "terminal") {
         this.showTerminal(m.number);
+      } else if (m.type === "showPlan") {
+        void this.showPlan(m.number);
       } else if (m.type === "roles") {
         this.roles(m.number);
       } else if (m.type === "start") {
@@ -510,6 +512,22 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     }
     try {
       showTerminal(this.runtime.jobs, this.shownPanel(), job);
+    } catch (err) {
+      this.say(err);
+    }
+  }
+
+  /**
+   * "Show the plan", the icon of a card and its gear's menu (#149): `wb plan show <plan>` in a read-only tab named for the
+   * plan. The plan is the reading's, never the webview's word alone. It acts at once, also while a read runs (#64).
+   */
+  async showPlan(job: unknown): Promise<void> {
+    const plans = this.runtime?.plans;
+    if (!this.runtime || !plans) {
+      return;
+    }
+    try {
+      await showPlan(this.where(), this.shownPanel(), job, this.runtime.io, plans.tabs);
     } catch (err) {
       this.say(err);
     }
