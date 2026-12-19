@@ -111,10 +111,11 @@ test("a plan that waits for an answer is the person's move but does not block, a
   assert.equal(plan.waits_for.reason, "answer");
   const panel = panelOf(together([plan]));
   const r = row(panel, plan.number);
-  assert.equal(r.chip.text, `Waits for answer ${plan.waits_for.name}`);
+  // #158: its answer is in (`answered` holds the question); the card names the question and offers ▷ for the next round.
+  assert.equal(r.chip.text, "Your answer to q3 is in");
   assert.equal(r.chip.blocks, false);
   assert.equal(r.category, "other");
-  assert.equal(r.action, null);
+  assert.deepEqual(r.action, { kind: "roles" });
   assert.equal(panel.strip.find((s) => s.key === "needs_you")!.count, 0);
   assert.equal(panel.groups[0].key, "plans");
 });
