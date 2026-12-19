@@ -8,22 +8,23 @@ import { Exec, Io } from "../wb/run";
 import { parseStatus } from "../wb/status";
 import { Line, planOf, together } from "./golden";
 
-// #157: a plan that waits for a person has ▶ on its card, with its ▾ of roles, as a card whose next is a round does.
-// The person acts or looks, then starts the round they choose. The JSON holds no next role beyond `waits_for.role` and
-// `needs_person.role`, and no sentence for the hover (the session's comment on #157, options a for q1 and q2):
-// - needs_person: the main part starts `needs_person.role`, first in the menu and marked next.
+// #157: a plan that waits for a person has a ▶ that opens the menu of roles. The person acts or looks, then starts the
+// round they choose. The JSON names no role `wb` would start after a person acts: `needs_person.role` is the role whose
+// session needed a person, and in 822 `wb status` names the coder where it is the tester (the first look at PR #160, f1).
+// So no role is guessed (fa1k3n/watchbill#900 asks for the field):
+// - needs_person, and look where `waits_for.role` is person: one ▶ that opens the menu of roles, in wb's order, none
+//   marked next. It starts nothing itself.
 // - look, where `waits_for.role` is a role other than person: as before (#126).
-// - look, where `waits_for.role` is person and `needs_person` is set: as needs_person.
-// - look, where `waits_for.role` is person and `needs_person` is null: no role is guessed; ▶ opens the menu of roles,
-//   none marked next.
-// The hover of ▶ says what the person is asked, from the JSON's fields alone, then the step and its command (#106).
+// - look with no role at all: no action, as before.
+// The hover of ▶ says only what the JSON gives, in the card's words, then "Choose the role to start"; the sentence
+// `wb status` prints waits for fa1k3n/watchbill#900 (f3).
 
 const PLAN = "brake-controller";
 const trusted = { trusted: true, flatpak: false, folder: "/work/brake" };
 const WHOLE = readFileSync(join(__dirname, "..", "..", "test", "golden", "start", "whole_plan.json"), "utf8").replaceAll("<plan>", PLAN);
 
-/** The action of a ▶ that opens the menu of roles; cast, so that this file compiles before the code of #157. */
-const OPENS_MENU = { kind: "roles" } as unknown as Action;
+/** The action of a ▶ that opens the menu of roles. */
+const OPENS_MENU: Action = { kind: "roles" };
 
 const panelOf = (plans: Line[]): Panel => buildPanel(parseStatus(together(plans)), 0);
 const rowOf = (plan: Line): Row => panelOf([plan]).groups.flatMap((g) => g.rows)[0];
@@ -54,13 +55,12 @@ const gives = (code: number, stdout: string): Exec => async () => ({ code, stdou
 
 // The card of a session that needs a person
 
-test("#157: a card whose session needs a person offers ▶ for needs_person.role", () => {
-  const r = rowOf(needsCoder());
-  assert.deepEqual(r.action, { kind: "start", role: "coder" });
-  assert.equal(r.foldOut.next, `wb start coder ${PLAN}`);
-  assert.deepEqual(rowOf(needsTester()).action, { kind: "start", role: "tester" });
-  // wb's review_findings_open.json: the reviewer's session needs a person.
-  assert.deepEqual(rowOf(planOf("review_findings_open")).action, { kind: "start", role: "reviewer" });
+test("#157: a card whose session needs a person offers ▶ that opens the menu of roles, and names no role (f1)", () => {
+  for (const plan of [needsCoder(), needsTester(), planOf("review_findings_open"), { ...needsCoder(), needs_person: null }]) {
+    const r = rowOf(plan);
+    assert.deepEqual(r.action, OPENS_MENU, plan.number);
+    assert.equal(r.foldOut.next, null, "no command is named, as none is guessed");
+  }
 });
 
 // A guard: it passes before the change, and holds what #157 keeps.
@@ -75,30 +75,31 @@ test("#157: that card still says who and which round, with the person icon, and 
   assert.deepEqual(statusBar(panel).reasons, [`${PLAN} needs you`]);
 });
 
-test("#157: the hover of its ▶ says what the person is asked, from the JSON, then the step and its command", () => {
-  assert.equal(rowOf(needsCoder()).step, `Needs you: coder, round 1. A person acts, then starts a round. Start the coder (wb start coder ${PLAN})`);
-  assert.equal(rowOf(needsTester()).step, `Needs you: tester, round 1. A person acts, then starts a round. Start the tester (wb start tester ${PLAN})`);
-  const noRound = rowOf({ ...needsCoder(), needs_person: { role: "coder", round: null } });
-  assert.equal(noRound.step, `Needs you: coder. A person acts, then starts a round. Start the coder (wb start coder ${PLAN})`);
+test("#157: the hover of its ▶ says only what the JSON gives, then Choose the role to start (f3)", () => {
+  assert.equal(rowOf(needsCoder()).step, "Needs you: coder, round 1. Choose the role to start");
+  assert.equal(rowOf(needsTester()).step, "Needs you: tester, round 1. Choose the role to start");
+  assert.equal(rowOf({ ...needsCoder(), needs_person: { role: "coder", round: null } }).step, "Needs you: coder. Choose the role to start");
 });
 
 // The card of a plan to look at
 
-test("#157: a card to look at whose needs_person is set offers ▶ for needs_person.role, and still says look at it", () => {
+test("#157: a card to look at waiting for the person offers ▶ that opens the menu, with needs_person's role and round in its hover where set", () => {
   const r = rowOf(lookNeeds());
-  assert.deepEqual(r.action, { kind: "start", role: "coder" });
+  assert.deepEqual(r.action, OPENS_MENU);
   assert.equal(r.says, "Needs you: look at it");
   assert.equal(r.icon, "look");
-  assert.equal(r.step, `Needs you: look at it, coder, round 2. A person looks, then starts a round. Start the coder (wb start coder ${PLAN})`);
+  assert.equal(r.step, "Needs you: look at it, coder, round 2. Choose the role to start");
+  const none = rowOf(lookNoRole());
+  assert.deepEqual(none.action, OPENS_MENU);
+  assert.equal(none.foldOut.next, null);
+  assert.equal(none.step, "Needs you: look at it. Choose the role to start");
+  assert.equal(none.category, "needs_you");
 });
 
-test("#157: a card to look at where wb names no role and no needs_person offers ▶ that opens the menu of roles, with no role guessed", () => {
-  const r = rowOf(lookNoRole());
-  assert.deepEqual(r.action, OPENS_MENU);
-  assert.equal(r.foldOut.next, null, "no command is named, as none is guessed");
-  assert.equal(r.step, "Needs you: look at it. A person looks, then starts a round. Choose the role to start");
-  assert.equal(r.says, "Needs you: look at it");
-  assert.equal(r.category, "needs_you");
+test("#157: a card to look at whose waits_for names no role, or is null, has no action (f4)", () => {
+  for (const waits_for of [null, { role: null, reason: "look", name: null }, { role: "", reason: "look", name: null }]) {
+    assert.equal(rowOf({ ...lookNoRole(), waits_for }).action, null, JSON.stringify(waits_for));
+  }
 });
 
 // A guard: it passes before the change, and holds what #126 keeps.
@@ -110,24 +111,24 @@ test("#157: a card to look at where wb names a role other than person keeps ▶ 
 
 // The menu of roles
 
-test("#157: the ▾ of a card whose session needs a person lists needs_person.role first, marked next", async () => {
-  const { io, runs } = ioOf(gives(1, WHOLE));
-  const answer = await openRoles(panelOf([needsCoder()]), PLAN, () => trusted, io, new Set());
-  assert.equal(answer?.line, null);
-  assert.equal(answer?.items[0].role, "coder");
-  assert.equal(answer?.items[0].next, true);
-  assert.equal(answer?.items.filter((i) => i.next).length, 1);
-  assert.deepEqual(runs, [["start", PLAN, "-n", "--format", "json"]]);
+const ROLES = WHOLE.split("\n").filter((l) => l.trim() !== "").map((l) => JSON.parse(l).role);
+
+test("#157: the menu of a card whose session needs a person lists wb's roles in wb's order, none marked next (f1)", async () => {
+  for (const plan of [needsCoder(), needsTester()]) {
+    const { io, runs } = ioOf(gives(1, WHOLE));
+    const answer = await openRoles(panelOf([plan]), PLAN, () => trusted, io, new Set());
+    assert.equal(answer?.line, null);
+    assert.deepEqual(answer?.items.map((i) => i.role), ROLES);
+    assert.equal(answer?.items.some((i) => i.next), false);
+    assert.deepEqual(runs, [["start", PLAN, "-n", "--format", "json"]]);
+  }
 });
 
 test("#157: the menu of a card to look at with no role named lists wb's roles in wb's order, none marked next", async () => {
   const { io, runs } = ioOf(gives(1, WHOLE));
   const answer = await openRoles(panelOf([lookNoRole()]), PLAN, () => trusted, io, new Set());
   assert.equal(answer?.line, null);
-  assert.deepEqual(
-    answer?.items.map((i) => i.role),
-    WHOLE.split("\n").filter((l) => l.trim() !== "").map((l) => JSON.parse(l).role),
-  );
+  assert.deepEqual(answer?.items.map((i) => i.role), ROLES);
   assert.equal(answer?.items.some((i) => i.next), false);
   assert.deepEqual(runs, [["start", PLAN, "-n", "--format", "json"]]);
 });
@@ -145,8 +146,4 @@ test("#157: the action of a ▶ that opens the menu runs nothing of its own", as
   assert.equal(started.length, 0);
   assert.equal(typed.length, 0);
   assert.equal(selected.length, 0);
-  // And ▶ of a needs_person card starts its role in the job's terminal, as on any other card.
-  await actOn(rt, trusted, PLAN, { kind: "start", role: "coder" }, (job) => selected.push(job));
-  assert.deepEqual(started, [["coder", PLAN]]);
-  assert.deepEqual(selected, [PLAN]);
 });
