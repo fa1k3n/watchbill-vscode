@@ -117,7 +117,8 @@ test("#159: In the flow is sorted as Plans is: what blocks first, then the longe
   const plans: Line[] = [
     at("short", "2026-12-19T09:00:00Z"),
     at("long", "2026-12-18T09:00:00Z"),
-    { ...tested("none"), rounds: [{ ...round("tester"), time: "unknown" }] },
+    // A round that runs with no since has no wait known (#103).
+    { ...tested("none"), running: [{ role: "coder", round: 1, runner: null, since: null, quiet: null, done: false }] },
     at("blocks", "2026-12-19T10:00:00Z", { move: "person", person_move: "question", questions: [{ id: 1, text: "?" }] }),
   ];
   const panel = panelOf(plans, false, Date.parse("2026-12-19T12:00:00Z") / 1000);

@@ -81,7 +81,10 @@ test("#104: where several sessions of a plan run, one that is done is enough", (
 });
 
 test("#104: the plan comes before one that runs", () => {
-  const rows = panelOf(planOf("running"), { ...done(), number: "4" }).groups[0].rows;
+  // Both in the flow (#159): a built plan whose reviewer's session is done, beside wb's example whose reviewer runs.
+  const running = planOf("running");
+  const doneThere: Line = { ...running, number: "4", running: [{ ...running.running[0], quiet: 600, done: true }] };
+  const rows = panelOf(running, doneThere).groups[0].rows;
   assert.deepEqual(rows.map((r) => r.number), ["4", "3"]);
 });
 

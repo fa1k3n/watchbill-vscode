@@ -7,7 +7,8 @@ import { Line, planOf, together } from "./golden";
 
 // #126: one group of plans, each plan's stage on its card, ▶ where wb names a role, the plan's name, and done plans
 // behind a filter (the owner, 2026-12-14). "Plans" holds every plan wb read, sorted as before: what blocks first, then
-// the longest wait. "Not read" stays a group of its own. The stage is wb's word (STEPS and DONE in src/status.rs of
+// the longest wait. "Not read" stays a group of its own. Since #159 (the owner, 2026-12-19) Plans splits in two: an
+// accepted plan with a round of the tester, the coder, the reviewer or the fixer is under In the flow, as are done plans. The stage is wb's word (STEPS and DONE in src/status.rs of
 // watchbill). Every plan here is one of wb's example files at the commit test/golden/WATCHBILL names (wb 0.14.1,
 // fa1k3n/watchbill#810), or made up from one where no example holds it.
 
@@ -21,28 +22,29 @@ const rowOf = (plan: Line, showDone = false): Row => {
 
 // The groups
 
-test("#126: the groups are Plans, then Not read; Collapse All folds these two", () => {
-  assert.deepEqual(GROUP_KEYS, ["plans", "not_read"]);
+test("#126, #159: the groups are Plans, In the flow, then Not read; Collapse All folds these three", () => {
+  assert.deepEqual(GROUP_KEYS, ["plans", "in_the_flow", "not_read"]);
   const all = ["waiting_on_a_person", "plan_to_accept", "in_the_flow", "running", "waits", "no_file", "not_read"].map(planOf);
   assert.deepEqual(
     panelOf(all).groups.map((g) => [g.key, g.title]),
     [
       ["plans", "Plans"],
+      ["in_the_flow", "In the flow"],
       ["not_read", "Not read"],
     ],
   );
 });
 
-test("#126: Plans holds every plan wb read; Not read only the plan it could not read", () => {
+test("#126, #159: Plans and In the flow hold every plan wb read; Not read only the plan it could not read", () => {
   const names = ["waiting_on_a_person", "needs_person_no_question", "plan_to_accept", "in_the_flow", "running", "waits", "no_next_role"];
   const panel = panelOf([...names.map(planOf), planOf("not_read")]);
-  const plans = panel.groups.find((g) => g.key === "plans")!;
-  assert.equal(plans.rows.length, names.length);
+  const read = panel.groups.filter((g) => g.key !== "not_read").flatMap((g) => g.rows);
+  assert.equal(read.length, names.length);
   assert.deepEqual(panel.groups.find((g) => g.key === "not_read")!.rows.map((r) => r.number), ["7"]);
 });
 
 test("#126: Not read is shown only where a plan could not be read", () => {
-  assert.deepEqual(panelOf([planOf("in_the_flow"), planOf("running")]).groups.map((g) => g.key), ["plans"]);
+  assert.deepEqual(panelOf([planOf("in_the_flow"), planOf("running")]).groups.map((g) => g.key), ["in_the_flow"]);
   assert.deepEqual(panelOf([planOf("not_read")]).groups.map((g) => g.key), ["not_read"]);
 });
 
@@ -55,11 +57,13 @@ test("#126: no group is Waiting for you, Planned, Ready to start or Running", ()
 });
 
 test("#126: Plans is sorted as before: what blocks first, then the longest wait, a plan with no wait last", () => {
-  const at = (iso: string) => [{ role: "coder", round: 1, model: null, ran: null, time: iso }];
+  // Accepted plans with the planner's round alone, so under Plans since #159.
+  const at = (iso: string) => [{ role: "planner", round: 1, model: null, ran: null, time: iso }];
+  const accepted: Line = { ...planOf("in_the_flow"), stage: "accepted" };
   const plans: Line[] = [
-    { ...planOf("in_the_flow"), number: "short", rounds: at("2026-12-14T09:00:00Z") },
-    { ...planOf("in_the_flow"), number: "long", rounds: at("2026-12-13T09:00:00Z") },
-    { ...planOf("in_the_flow"), number: "none", rounds: [] },
+    { ...accepted, number: "short", rounds: at("2026-12-14T09:00:00Z") },
+    { ...accepted, number: "long", rounds: at("2026-12-13T09:00:00Z") },
+    { ...accepted, number: "none", rounds: [] },
     { ...planOf("plan_to_accept"), number: "blocks", rounds: at("2026-12-14T10:00:00Z") },
   ];
   const panel = buildPanel(parseStatus(together(plans)), Date.parse("2026-12-14T12:00:00Z") / 1000);
@@ -191,12 +195,13 @@ test("#126: a done plan is hidden by default", () => {
   assert.deepEqual(rowsOf(panelOf([planOf("in_the_flow"), planOf("done")])).map((r) => r.number), ["183"]);
 });
 
-test("#126 done when: with Show done plans on, a done plan is at the bottom of Plans with the stage Done and no action", () => {
+test("#126 done when: with Show done plans on, a done plan is at the bottom, of In the flow since #159, with the stage Done and no action", () => {
   const panel = panelOf([planOf("done"), planOf("plan_to_accept"), planOf("in_the_flow"), planOf("not_read")], true);
-  assert.deepEqual(panel.groups.map((g) => g.key), ["plans", "not_read"]);
-  const plans = panel.groups[0].rows;
-  assert.deepEqual(plans.map((r) => r.number), ["184", "183", "9"]);
-  const done = plans[2];
+  assert.deepEqual(panel.groups.map((g) => g.key), ["plans", "in_the_flow", "not_read"]);
+  assert.deepEqual(panel.groups[0].rows.map((r) => r.number), ["184"]);
+  const flow = panel.groups[1].rows;
+  assert.deepEqual(flow.map((r) => r.number), ["183", "9"]);
+  const done = flow[1];
   assert.equal(done.stage, "Done");
   assert.equal(done.action, null);
   assert.equal(done.category, "done");

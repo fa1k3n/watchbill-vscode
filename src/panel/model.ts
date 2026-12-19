@@ -8,7 +8,7 @@ import { argsOf } from "./commands";
  */
 
 export type Category = "needs_you" | "running" | "not_started" | "not_read" | "done" | "other";
-export type GroupKey = "plans" | "not_read";
+export type GroupKey = "plans" | "in_the_flow" | "not_read";
 
 /** What a button types: `wb start <role> <job>`, `wb accept <job>`, `wb answer <job>`. */
 export type Command = { kind: "start"; role: string } | { kind: "accept" } | { kind: "answer" };
@@ -453,19 +453,32 @@ function rowOf(plan: Plan, now: number): Row {
 }
 
 /**
- * The groups, in their order (the owner, 2026-12-14, #126): Plans holds every plan `wb` read; Not read those it could
- * not. The four groups of #108 go: each plan's stage is on its card.
+ * The groups, in their order (the owner, 2026-12-19, #159; one group Plans before, 2026-12-14, #126): Plans holds a plan
+ * not accepted, or accepted with no round of the flow yet; In the flow an accepted plan with one, and the done plans;
+ * Not read those `wb` could not read. A plan's group is by how far it has got, not by whose move it is.
  */
 const GROUPS: { key: GroupKey; title: string }[] = [
   { key: "plans", title: "Plans" },
+  { key: "in_the_flow", title: "In the flow" },
   { key: "not_read", title: "Not read" },
 ];
 
 /** The keys of the groups, which Collapse All folds (#54). */
 export const GROUP_KEYS: GroupKey[] = GROUPS.map((g) => g.key);
 
-function groupOf(row: Row): GroupKey {
-  return row.category === "not_read" ? "not_read" : "plans";
+/** The roles of the flow after an acceptance (#159): a round of one of them, ended or running, puts a plan in the flow. */
+const FLOW_ROLES = new Set(["tester", "coder", "reviewer", "fixer"]);
+
+/** Whether an accepted plan has had a round of the flow, by `rounds[].role`, or by `running[].role` for one that runs (#159). */
+const isInTheFlow = (plan: Plan): boolean =>
+  ACCEPTED_STAGES.has(plan.stage ?? "") && [...(plan.rounds ?? []), ...(plan.running ?? [])].some((r) => FLOW_ROLES.has(r.role));
+
+function groupOf(row: Row, plan: Plan): GroupKey {
+  if (row.category === "not_read") {
+    return "not_read";
+  }
+  // A done plan is shown at the bottom of In the flow, where Show done plans is on (#159).
+  return row.category === "done" || isInTheFlow(plan) ? "in_the_flow" : "plans";
 }
 
 /**
@@ -510,7 +523,7 @@ export function buildPanel(status: Status, nowSeconds: number, options: PanelOpt
       continue;
     }
     const row = rowOf(plan, nowSeconds);
-    const key = groupOf(row);
+    const key = groupOf(row, plan);
     buckets.set(key, [...(buckets.get(key) ?? []), row]);
   }
   const groups: Group[] = [];

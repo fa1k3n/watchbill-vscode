@@ -101,7 +101,7 @@ test("plans waiting for a reason the extension does not know sit beside known on
 });
 
 // A guard: it passes before the change, and keeps an agent's move with a reason not known from throwing or hiding.
-test("an agent's move that waits for a reason the extension does not know does not throw and is shown under Plans (#126; Ready to start of #108 before)", () => {
+test("an agent's move that waits for a reason the extension does not know does not throw and is shown under In the flow (#159; Plans of #126, Ready to start of #108 before)", () => {
   const plan: Line = { ...planOf("in_the_flow"), waits_for: { role: "coder", reason: WORD, name: null } };
   let panel: Panel | undefined;
   assert.doesNotThrow(() => {
@@ -110,7 +110,7 @@ test("an agent's move that waits for a reason the extension does not know does n
   });
   const rows = rowsOf(panel!);
   assert.equal(rows.length, 1);
-  assert.equal(groupOfRow(panel!, plan.number), "plans");
+  assert.equal(groupOfRow(panel!, plan.number), "in_the_flow");
 });
 
 // A guard: it passes before the change, and keeps a whole status with a reason not known from throwing.
