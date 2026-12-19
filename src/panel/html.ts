@@ -84,6 +84,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .roles svg { width: 12px; height: 12px; }
   .row.selected .roles { color: inherit; }
   .roles:hover, .roles[aria-expanded="true"] { background: var(--vscode-toolbar-hoverBackground); }
+  .opens[aria-expanded="true"] { background: var(--vscode-toolbar-hoverBackground); }
   .roles:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
   .rolemenu { position: fixed; z-index: 4; box-sizing: border-box; min-width: 180px; max-height: calc(100vh - 16px); overflow-y: auto; padding: 4px 0; background: var(--vscode-menu-background); color: var(--vscode-menu-foreground); border: 1px solid var(--vscode-menu-border, var(--vscode-widget-border, transparent)); border-radius: 3px; box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent); }
   .rolemenu[hidden] { display: none; }
@@ -493,7 +494,8 @@ export function panelHtml(nonce: string, cspSource: string): string {
     const scroller = document.scrollingElement;
     if (rolesFor !== null && scroller && scroller.scrollTop !== rolesAt) closeRoles(false);
   }, true);
-  // The ▾ of a card opens its menu, or closes it where it is open; so does the ▶ of a card that waits for a person (#157).
+  // The ▾ of a card opens its menu, or closes it where it is open; so does the ▶ of a card that waits for a person (#157),
+  // or whose answer is in (#158).
   function toggleRoles(number) {
     if (rolesFor === number) { closeRoles(false); return; }
     rolesFor = number;
@@ -872,6 +874,11 @@ export function panelHtml(nonce: string, cspSource: string): string {
     if (e.data && e.data.type === "filter") {
       kind = kind === e.data.kind ? null : e.data.kind;
       render();
+      return;
+    }
+    // Choose a role to start… of the gear's menu (#158): the menu opens at the card's ▶, as its click opens it, where the card has one.
+    if (e.data && e.data.type === "openRoles") {
+      if (rolesFor !== e.data.number && [...list.querySelectorAll(".opens")].some((b) => b.dataset.number === e.data.number)) toggleRoles(e.data.number);
       return;
     }
     // The roles of the ▾ that is open, from wb's dry run (#114); an answer for another plan, or none open, draws nothing.

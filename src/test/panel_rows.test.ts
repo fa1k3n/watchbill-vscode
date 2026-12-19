@@ -25,7 +25,8 @@ test("line 2 says what the job waits for, in plain words", () => {
   assert.equal(rowOf({ ...planOf("needs_person_no_question"), needs_person: { role: "coder", round: null } }).says, "Needs you: coder");
   assert.equal(rowOf(planOf("running")).says, "Running: reviewer round 1 · since 11-14 22:13");
   assert.equal(rowOf(planOf("in_the_flow")).says, "Next: coder, not started");
-  assert.equal(rowOf(planOf("waits")).says, "Waits for answer 56.coder.q3");
+  // #158: its answer is in (`answered` holds 56.coder.q3), and the question is named in people's words.
+  assert.equal(rowOf(planOf("waits")).says, "Your answer to q3 is in");
   assert.equal(rowOf(planOf("named_by_its_job")).says, "Needs you: look at it");
   // #108: the words of move go (the owner, fa1k3n/watchbill#787): a card with no next role and no session says what holds.
   assert.equal(rowOf({ ...planOf("in_the_flow"), waits_for: null }).says, "No next role");

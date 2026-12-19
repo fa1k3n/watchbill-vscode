@@ -317,11 +317,12 @@ export async function askRoles(plan: string, next: string | null, where: Where, 
 }
 
 /**
- * What the page is told when the ▾ of `number` opens (#130). The plan is the row of the reading shown whose step is a
- * start, never the webview's word alone; where there is none, or nothing can run yet, a line says so, since the page's
- * menu is open and waits. The dry run may take many seconds: a ▾ closed and opened again while `wb` is asked waits for
- * the same run, kept in `asking`, and `undefined` is given, as where no plan is named. So it is where the panel has
- * moved to another repository when `wb` has answered: `where` is asked again then (the review of PR #131, f3).
+ * What the page is told when the ▾ of `number` opens (#130), or the ▷ of a card whose answer is in (#158). The plan is
+ * the row of the reading shown whose step is a start or the menu of roles, never the webview's word alone; where there
+ * is none, or nothing can run yet, a line says so, since the page's menu is open and waits. The dry run may take many
+ * seconds: a ▾ closed and opened again while `wb` is asked waits for the same run, kept in `asking`, and `undefined` is
+ * given, as where no plan is named. So it is where the panel has moved to another repository when `wb` has answered:
+ * `where` is asked again then (the review of PR #131, f3).
  */
 export async function openRoles(
   panel: Panel | undefined,
@@ -334,7 +335,7 @@ export async function openRoles(
     return undefined;
   }
   const row = panel?.groups.flatMap((g) => g.rows).find((r) => r.number === number);
-  // A card whose ▶ opens the menu has roles too, with none marked next, as `wb` names none (#157).
+  // A card whose ▶ opens the menu has roles too, with none marked next, as `wb` names none (#157, #158).
   const action = row?.action;
   if (action?.kind !== "start" && action?.kind !== "roles") {
     return { number, items: [], line: "The last reading of wb names no role to start on this plan." };

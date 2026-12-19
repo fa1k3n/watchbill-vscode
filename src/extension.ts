@@ -210,6 +210,7 @@ export function activate(context: vscode.ExtensionContext): void {
     // The gear's menu of a row holds its action, as the row's icon does (#75).
     vscode.commands.registerCommand("watchbill.answer", (context?: { job?: unknown }) => panel.answer(context?.job)),
     vscode.commands.registerCommand("watchbill.start", (context?: { job?: unknown }) => panel.start(context?.job)),
+    vscode.commands.registerCommand("watchbill.pickRole", (context?: { job?: unknown }) => panel.pickRole(context?.job)),
     vscode.commands.registerCommand("watchbill.accept", (context?: { job?: unknown }) => panel.accept(context?.job)),
     // The gear's menu of a row: the job's terminal, with the focus (#85).
     vscode.commands.registerCommand("watchbill.showSession", (context?: { job?: unknown }) => panel.showSession(context?.job)),

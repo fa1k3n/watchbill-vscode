@@ -51,6 +51,8 @@ export interface Plan {
   waits_for: { role: string; reason: string | null; name: string | null } | null;
   changes: unknown[];
   questions: string[];
+  /** The questions answered, by the name `waits_for.name` gives (#158); absent before `wb` gives it, read as none. */
+  answered?: string[];
   /** The role whose session needs a person, and its round; null where none does. */
   needs_person: { role: string; round: number | null } | null;
   unpushed: number;

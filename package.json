@@ -59,6 +59,11 @@
         "category": "Watchbill"
       },
       {
+        "command": "watchbill.pickRole",
+        "title": "Choose a role to start…",
+        "category": "Watchbill"
+      },
+      {
         "command": "watchbill.accept",
         "title": "Accept",
         "category": "Watchbill"
@@ -230,6 +235,11 @@
           "group": "1_wb@3"
         },
         {
+          "command": "watchbill.pickRole",
+          "when": "webviewId == 'watchbill.panel' && webviewSection == 'job' && action == 'roles'",
+          "group": "1_wb@3"
+        },
+        {
           "command": "watchbill.accept",
           "when": "webviewId == 'watchbill.panel' && webviewSection == 'job' && action == 'accept'",
           "group": "1_wb@4"
@@ -318,6 +328,10 @@
         },
         {
           "command": "watchbill.start",
+          "when": "false"
+        },
+        {
+          "command": "watchbill.pickRole",
           "when": "false"
         },
         {

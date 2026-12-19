@@ -613,6 +613,20 @@ export class PanelView implements vscode.WebviewViewProvider, vscode.Disposable 
     this.actOn(job, "accept");
   }
 
+  /**
+   * Choose a role to start… of the gear's menu, on a card whose ▶ opens the menu of roles (#157, #158): the
+   * page opens the card's menu of roles, as its ▷ does. The row is the last reading's.
+   */
+  pickRole(job: unknown): void {
+    if (this.loaded?.state !== "shown" || typeof job !== "string" || !this.view) {
+      return;
+    }
+    const row = this.loaded.panel.groups.flatMap((g) => g.rows).find((r) => r.number === job);
+    if (row?.action?.kind === "roles") {
+      void this.view.webview.postMessage({ type: "openRoles", number: row.number });
+    }
+  }
+
   private actOn(job: unknown, kind: Action["kind"]): void {
     if (this.loaded?.state !== "shown" || typeof job !== "string") {
       return;

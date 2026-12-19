@@ -15,7 +15,7 @@ export type Command = { kind: "start"; role: string } | { kind: "accept" } | { k
 
 /**
  * What a card's button does: a command of `wb`, the job's terminal brought forward, which runs none (#104), or the menu
- * of roles opened, where the card waits for a person and `wb` names no role to start (#157).
+ * of roles opened, where the card waits for a person, or its answer is in, and `wb` names no role to start (#157, #158).
  */
 export type Action = Command | { kind: "session" } | { kind: "roles" };
 
@@ -449,6 +449,9 @@ function rowOf(plan: Plan, now: number): Row {
   if (plan.move === "person" && typeof reason === "string" && reason !== "" && !KNOWN_REASONS.has(reason)) {
     return row("needs_you", `Needs you: ${reason}`, false, `Needs you: ${reason}`, "person", { reason });
   }
+  if (plan.move === "person" && plan.waits_for?.reason === "answer") {
+    return answerRow(plan, row);
+  }
   if (plan.person_move === "waits" && plan.waits_for) {
     const { reason, name } = plan.waits_for;
     const waits = `Waits for ${[reason, name].filter((x) => x).join(" ")}`;
@@ -475,6 +478,36 @@ function rowOf(plan: Plan, now: number): Row {
     });
   }
   return row("other", "Look at it", false, "Look at it", "other");
+}
+
+/**
+ * A card that waits for the person's answer (#158). The question is named by the last part of `waits_for.name`, "q14",
+ * never by the plan's hash before it. Where the answer is not in, the card shows ?, `wb answer <plan>`, whether or not
+ * `questions` lists the question. Where `answered` holds it, the answer is in, and the card offers ▷ for the round that
+ * folds it in: the role `waits_for` names, or, where it names the person, the card's menu of roles, since `wb status`
+ * names no role for that round. The category and the icon stay as before.
+ */
+function answerRow(plan: Plan, row: (category: Category, text: string, blocks: boolean, says: string, icon: Icon, more?: Partial<Row> & { asked?: string }) => Row): Row {
+  const { role, name } = plan.waits_for!;
+  const question = questionOf(name);
+  const answered = typeof name === "string" && Array.isArray(plan.answered) && plan.answered.includes(name);
+  if (answered) {
+    const says = question ? `Your answer to ${question} is in` : "Your answer is in";
+    const action: Action = typeof role === "string" && role !== "" && role !== "person" ? { kind: "start", role } : { kind: "roles" };
+    // The hover says the answer is in, then "Choose the role to start", as the ▶ of a card that waits for a person (#157).
+    return row("other", says, false, says, "waits", action.kind === "roles" ? { action, asked: says } : { action });
+  }
+  const says = question ? `Waits for your answer to ${question}` : "Waits for your answer";
+  return row("other", question ? `Answer ${question}` : "Answer", false, says, "waits", { action: { kind: "answer" } });
+}
+
+/** The question in a question's name, its last part after a dot: "q14" of "<plan>.q14"; null where there is none. */
+function questionOf(name: string | null): string | null {
+  if (typeof name !== "string") {
+    return null;
+  }
+  const dot = name.lastIndexOf(".");
+  return dot < 0 || dot === name.length - 1 ? null : name.slice(dot + 1);
 }
 
 /**
