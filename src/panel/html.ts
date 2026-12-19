@@ -44,6 +44,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .fold:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
   .list { outline: none; }
   .row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 10px; padding: 6px 6px 6px 8px; cursor: pointer; --line: calc(var(--vscode-font-size, 13px) + 5px); }
+  .row:hover { background: var(--vscode-list-hoverBackground); }
   .row.selected { background: var(--vscode-list-inactiveSelectionBackground); color: var(--vscode-list-inactiveSelectionForeground, var(--vscode-foreground)); }
   .list:focus-within .row.selected { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
   .list:focus .row.selected { outline: 1px solid var(--vscode-list-focusOutline, var(--vscode-focusBorder)); outline-offset: -1px; }
@@ -118,7 +119,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .out dl { display: grid; grid-template-columns: minmax(84px, max-content) 1fr; gap: 3px 8px; margin: 0; padding: 8px 0; }
   .out.inplace { box-sizing: border-box; position: relative; flex-basis: calc(100% - 42px); margin-left: 42px; margin-top: 2px; background: none; border: 0; border-radius: 0; box-shadow: none; color: inherit; }
   .row.open { --guide: var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35))); }
-  .row.open.selected { --guide: var(--vscode-tree-indentGuidesStroke, var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35)))); }
+  .row.open:hover, .row.open.selected { --guide: var(--vscode-tree-indentGuidesStroke, var(--vscode-widget-border, var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, .35)))); }
   .out.inplace::before { content: ""; position: absolute; left: -27px; top: 0; bottom: 1px; width: 1px; background: var(--guide); }
   .out.inplace::after { content: ""; position: absolute; left: -27px; right: 0; bottom: 0; height: 1px; background: var(--guide); }
   .row.open .state { position: relative; }
