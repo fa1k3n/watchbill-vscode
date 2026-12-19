@@ -13,8 +13,11 @@ export type GroupKey = "plans" | "not_read";
 /** What a button types: `wb start <role> <job>`, `wb accept <job>`, `wb answer <job>`. */
 export type Command = { kind: "start"; role: string } | { kind: "accept" } | { kind: "answer" };
 
-/** What a card's button does: a command of `wb`, or the job's terminal brought forward, which runs none (#104). */
-export type Action = Command | { kind: "session" };
+/**
+ * What a card's button does: a command of `wb`, the job's terminal brought forward, which runs none (#104), or the menu
+ * of roles opened, where the card waits for a person and `wb` names no role to start (#157).
+ */
+export type Action = Command | { kind: "session" } | { kind: "roles" };
 
 export interface Row {
   /** The plan's name, which is the job a button names. */
@@ -171,6 +174,9 @@ function titleOf(plan: Plan): string {
 function stepOf(number: string, action: Action, text: string): string {
   if (action.kind === "session") {
     return "Show session";
+  }
+  if (action.kind === "roles") {
+    return "Choose the role to start";
   }
   const words = action.kind === "start" ? `Start the ${action.role}` : action.kind === "accept" ? "Accept the plan" : text;
   const plan = isHash(number) && number.length > 7 ? `${number.slice(0, 7)}…` : number;
@@ -353,9 +359,12 @@ function rowOf(plan: Plan, now: number): Row {
     blocks: boolean,
     says: string,
     icon: Icon,
-    more: Partial<Row> = {},
+    more: Partial<Row> & { asked?: string } = {},
   ): Row => {
-    const action = more.action ?? null;
+    // What the JSON gives of what the person is asked, said before the step on the hover of ▶ (#157). `wb`'s own
+    // sentence waits for fa1k3n/watchbill#900.
+    const { asked, ...rest } = more;
+    const action = rest.action ?? null;
     const foldOut: FoldOut = {
       letters: base.badge,
       meaning: meaningOf(plan),
@@ -366,11 +375,12 @@ function rowOf(plan: Plan, now: number): Row {
       jobs: (plan.jobs ?? []).map((j) => j.hash.slice(0, 12)),
       rounds: roundsOf(plan),
       last: lastOf(plan),
-      next: action && action.kind !== "session" ? ["wb", ...argsOf(plan.number, action)].join(" ") : null,
+      next: action && action.kind !== "session" && action.kind !== "roles" ? ["wb", ...argsOf(plan.number, action)].join(" ") : null,
     };
-    const step = action ? stepOf(plan.number, action, text) : null;
+    const stepped = action ? stepOf(plan.number, action, text) : null;
+    const step = stepped !== null && asked ? `${asked}. ${stepped}` : stepped;
     const tone = category === "needs_you" ? "needs" : category === "not_read" ? "unread" : null;
-    return { ...base, category, chip: { text, blocks }, says, said: says, questions: null, stage: stageOf(plan), icon, tone, step, foldOut, ...more };
+    return { ...base, category, chip: { text, blocks }, says, said: says, questions: null, stage: stageOf(plan), icon, tone, step, foldOut, ...rest };
   };
 
   if (plan.not_read !== null && plan.not_read !== undefined) {
@@ -400,11 +410,14 @@ function rowOf(plan: Plan, now: number): Row {
       action: { kind: "accept" },
     });
   }
+  // A session needs a person: the person acts, then starts a round. The JSON names no role `wb` would start then:
+  // `needs_person.role` is the role whose session needed a person, which is not always the next (822, the first look at
+  // PR #160, f1). So no role is guessed: ▶ opens the menu of roles, none marked next, until fa1k3n/watchbill#900 (#157).
   if (plan.person_move === "needs_person") {
     const n = plan.needs_person;
     const chip = n ? `Needs you: ${n.role}${n.round === null ? "" : ` round ${n.round}`}` : "Needs you";
     const says = n ? `Needs you: ${n.role}${n.round === null ? "" : `, round ${n.round}`}` : "Needs you";
-    return row("needs_you", chip, true, says, "person", { reason: "needs you" });
+    return row("needs_you", chip, true, says, "person", { reason: "needs you", action: { kind: "roles" }, asked: says });
   }
   // The session is done and quiet, and its work comes back when the person exits it (#104).
   if (isSessionDone(plan)) {
@@ -443,11 +456,23 @@ function rowOf(plan: Plan, now: number): Row {
   }
   // A plan to look at is the person's move: counted in Needs you, though it blocks nothing (#46). Where `wb` names a role
   // other than the person (a plan with no file, a stale one, the planner's round after a needs_person), the card offers
-  // ▶ for that role, as an agent's move does (fa1k3n/watchbill#810, #126).
+  // ▶ for that role, as an agent's move does (fa1k3n/watchbill#810, #126). Where it names the person, the person looks,
+  // then starts a round (#157): no role is guessed, and ▶ opens the menu of roles. Where it names no role, no action.
   if (plan.person_move === "look") {
     const role = plan.waits_for?.role;
-    const action: Action | null = typeof role === "string" && role !== "" && role !== "person" ? { kind: "start", role } : null;
-    return row("needs_you", "Look at it", false, "Needs you: look at it", "look", { reason: "look at it", action });
+    if (typeof role === "string" && role !== "" && role !== "person") {
+      return row("needs_you", "Look at it", false, "Needs you: look at it", "look", { reason: "look at it", action: { kind: "start", role } });
+    }
+    if (role !== "person") {
+      return row("needs_you", "Look at it", false, "Needs you: look at it", "look", { reason: "look at it" });
+    }
+    const n = plan.needs_person;
+    const who = n && n.role !== "" ? `, ${n.role}${n.round === null ? "" : `, round ${n.round}`}` : "";
+    return row("needs_you", "Look at it", false, "Needs you: look at it", "look", {
+      reason: "look at it",
+      action: { kind: "roles" },
+      asked: `Needs you: look at it${who}`,
+    });
   }
   return row("other", "Look at it", false, "Look at it", "other");
 }
