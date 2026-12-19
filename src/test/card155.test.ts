@@ -81,24 +81,26 @@ function hidesShowTerminal(page: string): string[] {
     .map((r) => r.selector);
 }
 
-// The rules that would cut the stage: a rule on the stage's place that clips or ellipsises, or lets it shrink.
-function cutsTheStage(page: string): string[] {
-  return rulesOf(page)
-    .filter((r) => reaches(r.selector, "where") || reaches(r.selector, "stage"))
-    .filter((r) => r.decls.has("text-overflow") || r.decls.get("overflow") === "hidden" || r.decls.get("min-width") === "0")
-    .map((r) => r.selector);
-}
+const rule = (selector: string) => rulesOf(html).find((r) => r.selector === selector);
 
-test("#155: the stage is never cut: no rule on it clips, ellipsises or lets it shrink, on every card", () => {
-  assert.deepEqual(cutsTheStage(html), []);
-  const whole = rulesOf(html).find((r) => r.selector === ".line3 .where > span");
-  assert.equal(whole?.decls.get("flex"), "none", "the stage keeps its width on every card, not only beside the words of a terminal elsewhere");
+// f4 of the review of PR #156: the stage is whole at any usual width, yet like the text of VS Code's rows it gives way
+// with an ellipsis where nothing else is left, so that the row's actions never pass the card's edge.
+test("#155: line 3's text gives way last: its place can shrink and clips, the stage ends in an ellipsis, the words of a terminal elsewhere shrink first", () => {
+  const where = rule(".line3 .where");
+  assert.equal(where?.decls.get("min-width"), "0", "the place can shrink below the stage, so the actions stay in the card");
+  assert.equal(where?.decls.get("overflow"), "hidden");
+  assert.match(where?.decls.get("flex") ?? "", /^1 1 auto$/);
+  const stage = rule(".line3 .where > span");
+  assert.equal(stage?.decls.get("overflow"), "hidden");
+  assert.equal(stage?.decls.get("text-overflow"), "ellipsis");
+  assert.equal(stage?.decls.get("flex"), "0 1 auto");
+  const shrink = (r?: { decls: Map<string, string> }) => Number((r?.decls.get("flex") ?? "").split(/\s+/)[1]);
+  assert.ok(shrink(rule(".line3 .elsewhere")) > shrink(stage), "the words of a terminal elsewhere give way before the stage");
   assert.deepEqual(rulesOf(html).filter((r) => /\.where svg/.test(r.selector)).map((r) => r.selector), [], "no rule for a branch icon that is no longer drawn");
 });
 
-test("#155: the check of the stage's rules finds the rules that cut it before #155", () => {
-  const before = `<style>.line3 .where { flex: 1; min-width: 0; overflow: hidden; } .line3 .where span { overflow: hidden; text-overflow: ellipsis; }</style>`;
-  assert.deepEqual(cutsTheStage(before), [".line3 .where", ".line3 .where span"]);
+test("#155: the actions of line 3 never shrink: Show terminal, the step, its ▾ and the gear keep their place", () => {
+  for (const sel of [".gear", ".question, .play, .check, .terminal", ".roles"]) assert.equal(rule(sel)?.decls.get("flex"), "none", sel);
 });
 
 test("#155: Show terminal always shows on a card that has one: no rule that reaches it hides it, at any state", () => {

@@ -71,9 +71,10 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .age svg { width: 12px; height: 12px; flex: none; }
   .says { line-height: var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .line3 { display: flex; align-items: center; gap: 6px; min-height: 20px; font-size: 11px; }
-  /* The stage is never cut, on every card (#155): its place takes the room left and does not shrink below the stage. */
-  .line3 .where { flex: 1 0 auto; display: inline-flex; align-items: center; gap: 3px; opacity: .7; white-space: nowrap; }
-  .line3 .where > span { flex: none; }
+  /* The stage is whole at any usual width (#155). As the text of VS Code's rows it gives way, with an ellipsis, only where
+     nothing else is left, so that the row's actions stay in the card (the review of PR #156, f4). */
+  .line3 .where { flex: 1 1 auto; min-width: 0; overflow: hidden; display: inline-flex; align-items: center; gap: 3px; opacity: .7; white-space: nowrap; }
+  .line3 .where > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .gear { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
   .question, .play, .check, .terminal { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
   /* The ▶ and its ▾ are one split button, as VS Code's own (Source Control's Commit, Run and Debug's start) (#114). */
@@ -106,7 +107,7 @@ export function panelHtml(nonce: string, cspSource: string): string {
   .chevron svg { width: 16px; height: 16px; }
   /* The words of a terminal elsewhere are cut beside the stage, which is not. Show terminal (#140) is always shown on a
      card that has one (#155). */
-  .line3 .elsewhere { flex: 0 1 auto; min-width: 0; max-width: 65%; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .line3 .elsewhere { flex: 0 4 auto; min-width: 0; max-width: 65%; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .badge { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 16px; line-height: 16px; min-width: 22px; text-align: center; font-family: var(--vscode-editor-font-family); font-size: 11px; padding: 0 4px; border-radius: 3px; background: var(--vscode-textCodeBlock-background); color: inherit; }
   .badge.bad { background: transparent; color: var(--vscode-errorForeground); border: 1px solid var(--vscode-errorForeground); }
   .badge.bad .glyph { display: inline-block; transform: translateY(0.2em); }
