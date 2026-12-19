@@ -189,13 +189,13 @@ test("#158: on the page, a click on the ▷ of an open menu closes it, as the �
   assert.equal(p.sent.filter((m) => m.type === "roles").length, 1);
 });
 
-test("#158: the card's context says its action is roles, and the gear's menu has Start a role… on such a card alone", () => {
+test("#158: the card's context says its action is roles, and the gear's menu has Choose a role to start… on such a card alone", () => {
   const context = JSON.parse(shown([planOf("waits")]).row("56").dataset.vscodeContext) as { action: string };
   assert.equal(context.action, "roles");
   const root = join(__dirname, "..", "..");
   const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   const command = pkg.contributes.commands.find((c: { command: string }) => c.command === "watchbill.pickRole");
-  assert.equal(command?.title, "Start a role…");
+  assert.equal(command?.title, "Choose a role to start…", "the gear's item is named as the ▶ it stands for (#75; the third look at PR #162, f9)");
   const menu = pkg.contributes.menus["webview/context"].find((m: { command: string }) => m.command === "watchbill.pickRole");
   assert.equal(menu?.when, "webviewId == 'watchbill.panel' && webviewSection == 'job' && action == 'roles'");
   const palette = pkg.contributes.menus.commandPalette.find((m: { command: string }) => m.command === "watchbill.pickRole");
@@ -209,7 +209,7 @@ test("#158: the card's context says its action is roles, and the gear's menu has
   assert.ok(body.includes('type: "openRoles"'), body);
 });
 
-test("#158: Start a role… of the gear's menu opens the card's menu of roles on the page, as its ▷ does", () => {
+test("#158: Choose a role to start… of the gear's menu opens the card's menu of roles on the page, as its ▷ does", () => {
   const p = shown([planOf("waits")]);
   p.post({ type: "openRoles", number: "56" });
   assert.deepEqual(p.sent.filter((m) => m.type === "roles"), [{ type: "roles", number: "56" }]);
@@ -220,7 +220,7 @@ test("#158: Start a role… of the gear's menu opens the card's menu of roles on
   assert.deepEqual(q.sent.filter((m) => m.type === "roles"), []);
 });
 
-test("#158 with #157: Start a role… of the gear's menu opens the menu of a card that waits for a person too", () => {
+test("#158 with #157: Choose a role to start… of the gear's menu opens the menu of a card that waits for a person too", () => {
   const p = shown([{ ...planOf("waits"), number: "57", move: "person", person_move: "needs_person", waits_for: { role: "person", reason: "needs_person", name: null }, needs_person: { role: "coder", round: 1 } }]);
   assert.deepEqual(JSON.parse(p.row("57").dataset.vscodeContext).action, "roles");
   p.post({ type: "openRoles", number: "57" });
