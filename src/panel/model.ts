@@ -176,9 +176,9 @@ function stepOf(number: string, action: Action, text: string): string {
     return "Show session";
   }
   const plan = isHash(number) && number.length > 7 ? `${number.slice(0, 7)}…` : number;
-  // No role is named: the person picks it from the menu of roles (#158).
+  // No role is named: the ▷ runs wb's dry run, and the person picks a role from its menu (#158).
   if (action.kind === "roles") {
-    return `Pick the role that folds your answer in (wb start <role> ${plan})`;
+    return `Show the roles wb would start (wb start ${plan} -n)`;
   }
   const words = action.kind === "start" ? `Start the ${action.role}` : action.kind === "accept" ? "Accept the plan" : text;
   return `${words} (${["wb", ...argsOf(plan, action)].join(" ")})`;
